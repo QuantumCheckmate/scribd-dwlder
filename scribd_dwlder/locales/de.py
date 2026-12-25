@@ -282,7 +282,9 @@ TRANSLATIONS = {
     "gui.merged_title": "PDFs zusammengeführt",
     "gui.merged_body": "Das zusammengeführte PDF wurde gespeichert:\n\n{path}",
     "gui.merge_error": "Die PDFs konnten nicht zusammengeführt werden:\n{error}",
+    "gui.merging_status": "PDFs werden zusammengeführt…",
     "gui.export_pages": "Seiten exportieren…",
+    "gui.exporting_pages_status": "Seiten werden exportiert…",
     "gui.pages_dialog_title": "Seitenbereich exportieren",
     "gui.pages_prompt": "Zu exportierende Seiten (z. B. 1-3,5,8-):",
     "gui.pages_exported_log": "Seiten {spec} exportiert nach: {path}",
@@ -404,6 +406,7 @@ TRANSLATIONS = {
     "gui.folder_set": (
         "Ziel für {count} Element(e) festgelegt auf: {folder}"
     ),
+    "gui.pdf_missing": "Das fertige PDF wurde nicht gefunden:\n{path}",
     "gui.open_pdf_error": "Das PDF konnte nicht geöffnet werden:\n{error}",
     "gui.open_folder_error": "Der Ordner konnte nicht geöffnet werden:\n{error}",
     "gui.all_done_info": (
@@ -491,6 +494,11 @@ TRANSLATIONS = {
     "gui.error_log": "Fehler: {error}",
     "gui.close_confirm": (
         "Downloads laufen noch.\n\nAbbrechen und beenden?"
+    ),
+    "gui.settings_save_failed": "Die Einstellungsdatei konnte nicht geschrieben werden.",
+    "gui.settings_save_error": (
+        "Einstellungen und Download-Warteschlange konnten nicht gespeichert werden:\n\n"
+        "{error}"
     ),
     "gui.unknown_error": "Unbekannter Fehler",
     "gui.language_changed_log": "Sprache auf {language} geändert.",

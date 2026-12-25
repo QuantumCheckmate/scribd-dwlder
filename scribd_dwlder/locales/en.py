@@ -252,7 +252,9 @@ TRANSLATIONS = {
     "gui.merged_title": "PDFs merged",
     "gui.merged_body": "Saved the merged PDF:\n\n{path}",
     "gui.merge_error": "Could not merge the PDFs:\n{error}",
+    "gui.merging_status": "Merging PDFs…",
     "gui.export_pages": "Export pages…",
+    "gui.exporting_pages_status": "Exporting pages…",
     "gui.pages_dialog_title": "Export page range",
     "gui.pages_prompt": "Pages to export (e.g. 1-3,5,8-):",
     "gui.pages_exported_log": "Exported pages {spec} to: {path}",
@@ -355,6 +357,7 @@ TRANSLATIONS = {
         "{count} item(s) now follow the shared folder: {folder}"
     ),
     "gui.folder_set": "Destination for {count} item(s) set to: {folder}",
+    "gui.pdf_missing": "The completed PDF could not be found:\n{path}",
     "gui.open_pdf_error": "Could not open the PDF:\n{error}",
     "gui.open_folder_error": "Could not open the folder:\n{error}",
     "gui.all_done_info": (
@@ -430,6 +433,10 @@ TRANSLATIONS = {
     "gui.error_log": "Error: {error}",
     "gui.close_confirm": (
         "Downloads are still in progress.\n\nCancel them and exit?"
+    ),
+    "gui.settings_save_failed": "The settings file could not be written.",
+    "gui.settings_save_error": (
+        "Could not save your settings and download queue:\n\n{error}"
     ),
     "gui.unknown_error": "Unknown error",
     "gui.language_changed_log": "Language changed to {language}.",

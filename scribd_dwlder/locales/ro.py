@@ -282,7 +282,9 @@ TRANSLATIONS = {
     "gui.merged_title": "PDF-uri unite",
     "gui.merged_body": "PDF-ul unit a fost salvat:\n\n{path}",
     "gui.merge_error": "Nu s-au putut uni PDF-urile:\n{error}",
+    "gui.merging_status": "Se unesc PDF-urile…",
     "gui.export_pages": "Exportă paginile…",
+    "gui.exporting_pages_status": "Se exportă paginile…",
     "gui.pages_dialog_title": "Exportă interval de pagini",
     "gui.pages_prompt": "Pagini de exportat (ex. 1-3,5,8-):",
     "gui.pages_exported_log": "Pagini {spec} exportate în: {path}",
@@ -400,6 +402,7 @@ TRANSLATIONS = {
     "gui.folder_set": (
         "Destinația pentru {count} element(e) a fost setată: {folder}"
     ),
+    "gui.pdf_missing": "PDF-ul finalizat nu a fost găsit:\n{path}",
     "gui.open_pdf_error": "Nu s-a putut deschide PDF-ul:\n{error}",
     "gui.open_folder_error": "Nu s-a putut deschide dosarul:\n{error}",
     "gui.all_done_info": (
@@ -482,6 +485,10 @@ TRANSLATIONS = {
     "gui.error_log": "Eroare: {error}",
     "gui.close_confirm": (
         "Descărcările sunt încă în curs.\n\nLe anulezi și închizi?"
+    ),
+    "gui.settings_save_failed": "Fișierul de setări nu a putut fi scris.",
+    "gui.settings_save_error": (
+        "Setările și coada de descărcare nu au putut fi salvate:\n\n{error}"
     ),
     "gui.unknown_error": "Eroare necunoscută",
     "gui.language_changed_log": "Limba a fost schimbată în {language}.",

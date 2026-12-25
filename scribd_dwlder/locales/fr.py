@@ -284,7 +284,9 @@ TRANSLATIONS = {
     "gui.merged_title": "PDF fusionnés",
     "gui.merged_body": "Le PDF fusionné a été enregistré :\n\n{path}",
     "gui.merge_error": "Impossible de fusionner les PDF :\n{error}",
+    "gui.merging_status": "Fusion des PDF…",
     "gui.export_pages": "Exporter des pages…",
+    "gui.exporting_pages_status": "Exportation des pages…",
     "gui.pages_dialog_title": "Exporter une plage de pages",
     "gui.pages_prompt": "Pages à exporter (ex. 1-3,5,8-) :",
     "gui.pages_exported_log": "Pages {spec} exportées dans : {path}",
@@ -402,6 +404,7 @@ TRANSLATIONS = {
     "gui.folder_set": (
         "Destination des {count} élément(s) définie sur : {folder}"
     ),
+    "gui.pdf_missing": "Le PDF terminé est introuvable :\n{path}",
     "gui.open_pdf_error": "Impossible d’ouvrir le PDF :\n{error}",
     "gui.open_folder_error": "Impossible d’ouvrir le dossier :\n{error}",
     "gui.all_done_info": (
@@ -488,6 +491,11 @@ TRANSLATIONS = {
     "gui.close_confirm": (
         "Des téléchargements sont encore en cours.\n\n"
         "Les annuler et quitter ?"
+    ),
+    "gui.settings_save_failed": "Le fichier de paramètres n’a pas pu être écrit.",
+    "gui.settings_save_error": (
+        "Impossible d’enregistrer vos paramètres et la file de téléchargement :\n\n"
+        "{error}"
     ),
     "gui.unknown_error": "Erreur inconnue",
     "gui.language_changed_log": "Langue changée en {language}.",

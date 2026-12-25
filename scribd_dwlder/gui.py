@@ -196,6 +196,10 @@ class ScribdDownloaderGUI:
         self.paused = False
         self.last_pdf: Path | None = None
         self.busy = False
+        self._run_id = 0
+        self._closing = False
+        self._pdf_operation_busy = False
+        self._pdf_operation_id = 0
 
         self.tasks: list[QueueTask] = []
         self.task_by_id: dict[int, QueueTask] = {}
@@ -1345,7 +1349,7 @@ class ScribdDownloaderGUI:
 
     # ------------------------------------------------------------ helpers
     def _hover_download(self, entering: bool) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         palette = self._palette()
         self.download_btn.configure(
@@ -1531,7 +1535,7 @@ class ScribdDownloaderGUI:
         )
 
     def _load_links(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         path = filedialog.askopenfilename(
             parent=self.root,
@@ -1657,7 +1661,7 @@ class ScribdDownloaderGUI:
             return 0
         existing_urls: set[str] = set()
         restored = 0
-        for record in saved_queue[:500]:
+        for record in saved_queue:
             if not isinstance(record, dict):
                 continue
             url = record.get("url")
@@ -1842,7 +1846,7 @@ class ScribdDownloaderGUI:
         return added
 
     def _add_links_clicked(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         if not self.links_text.get("1.0", "end").strip():
             messagebox.showinfo(
@@ -1877,7 +1881,7 @@ class ScribdDownloaderGUI:
         self._update_footer_buttons()
 
     def _on_tree_double_click(self, event):
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return "break"
         iid = self.tree.identify_row(event.y)
         if not iid:
@@ -1888,15 +1892,18 @@ class ScribdDownloaderGUI:
             return "break"
         if task is None:
             return "break"
-        if task.status == "Done" and task.result_path and task.result_path.is_file():
-            try:
-                _open_path(task.result_path)
-            except Exception as exc:
-                messagebox.showerror(
-                    APP_NAME,
-                    t("gui.open_pdf_error", error=exc),
-                    parent=self.root,
-                )
+        if task.status == "Done" and task.result_path:
+            if task.result_path.is_file():
+                try:
+                    _open_path(task.result_path)
+                except Exception as exc:
+                    messagebox.showerror(
+                        APP_NAME,
+                        t("gui.open_pdf_error", error=exc),
+                        parent=self.root,
+                    )
+            else:
+                self._show_missing_pdf(task.result_path)
         else:
             self.tree.selection_set(iid)
             self.tree.focus(iid)
@@ -1927,7 +1934,7 @@ class ScribdDownloaderGUI:
         selected = self._selected_tasks()
         editable = self._editable_selected_tasks()
         runnable = [task for task in editable if task.status in RUNNABLE_STATUSES]
-        idle = not self.busy
+        idle = not self.busy and not self._pdf_operation_busy
         if self.busy:
             cancellable = [
                 task
@@ -2047,7 +2054,7 @@ class ScribdDownloaderGUI:
         self._update_footer_buttons()
 
     def _set_selected_folder(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         selected = self._editable_selected_tasks()
         if not selected:
@@ -2086,7 +2093,7 @@ class ScribdDownloaderGUI:
         self._update_queue_controls()
 
     def _use_shared_folder(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         selected = [
             task for task in self._editable_selected_tasks() if task.custom_dir
@@ -2104,7 +2111,7 @@ class ScribdDownloaderGUI:
         self._update_queue_controls()
 
     def _set_selected_name(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         selected = self._editable_selected_tasks()
         if not selected:
@@ -2151,7 +2158,7 @@ class ScribdDownloaderGUI:
         self._update_queue_controls()
 
     def _default_selected_name(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         selected = self._editable_selected_tasks()
         if selected:
@@ -2175,7 +2182,7 @@ class ScribdDownloaderGUI:
         self._update_queue_controls()
 
     def _remove_selected(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         selected = self._selected_tasks()
         if not selected:
@@ -2193,7 +2200,7 @@ class ScribdDownloaderGUI:
         )
 
     def _clear_tasks(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         count = len(self.tasks)
         if not count:
@@ -2208,7 +2215,7 @@ class ScribdDownloaderGUI:
         self._set_status_key("gui.queue_cleared")
 
     def _retry_failed(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         targets = [
             task
@@ -2225,7 +2232,7 @@ class ScribdDownloaderGUI:
         self._start_tasks(targets)
 
     def _remove_finished(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         done = [task for task in self.tasks if task.status == "Done"]
         if not done:
@@ -2319,11 +2326,12 @@ class ScribdDownloaderGUI:
             else:
                 widget.state(["disabled"])
 
-        idle = not self.busy
+        idle = not self.busy and not self._pdf_operation_busy
         retryable = any(
             task.status in ("Failed", "Cancelled") for task in self.tasks
         )
         has_done = any(task.status == "Done" for task in self.tasks)
+        self.download_btn.configure(state="normal" if idle else "disabled")
         set_enabled(self.add_btn, idle)
         set_enabled(self.paste_btn, idle)
         set_enabled(self.load_links_btn, idle)
@@ -2340,6 +2348,21 @@ class ScribdDownloaderGUI:
         has_log = bool(self._log_entries)
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)
+        self._update_footer_buttons()
+
+    def _first_missing_selected_pdf(self) -> Path | None:
+        for task in self._selected_tasks():
+            path = task.result_path
+            if task.status == "Done" and path is not None and not path.is_file():
+                return path
+        return None
+
+    def _show_missing_pdf(self, path: Path) -> None:
+        messagebox.showerror(
+            APP_NAME,
+            t("gui.pdf_missing", path=path),
+            parent=self.root,
+        )
         self._update_footer_buttons()
 
     def _selected_done_pdfs(self) -> list[Path]:
@@ -2365,12 +2388,14 @@ class ScribdDownloaderGUI:
             return
         has_pdf = bool(self.last_pdf and self.last_pdf.is_file())
         if not has_pdf:
-            for task in self.tasks:
+            self.last_pdf = None
+            for task in reversed(self.tasks):
                 if (
                     task.status == "Done"
                     and task.result_path
                     and task.result_path.is_file()
                 ):
+                    self.last_pdf = task.result_path
                     has_pdf = True
                     break
         if has_pdf:
@@ -2378,7 +2403,11 @@ class ScribdDownloaderGUI:
         else:
             self.open_pdf_btn.state(["disabled"])
         if hasattr(self, "merge_btn"):
-            if not self.busy and len(self._selected_done_pdfs()) >= 2:
+            if (
+                not self.busy
+                and not self._pdf_operation_busy
+                and len(self._selected_done_pdfs()) >= 2
+            ):
                 self.merge_btn.state(["!disabled"])
             else:
                 self.merge_btn.state(["disabled"])
@@ -2405,7 +2434,7 @@ class ScribdDownloaderGUI:
 
     # ----------------------------------------------------------- download
     def start_download(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         box_text = self.links_text.get("1.0", "end").strip()
         if box_text:
@@ -2434,7 +2463,7 @@ class ScribdDownloaderGUI:
         self._start_tasks(runnable)
 
     def start_selected_download(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
             return
         selected_ids = {task.id for task in self._selected_tasks()}
         runnable = [
@@ -2452,26 +2481,29 @@ class ScribdDownloaderGUI:
         self._start_tasks(runnable)
 
     def _start_tasks(self, runnable: list[QueueTask]) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
         shared_text = self._shared_folder_text()
         shared_dir = Path(shared_text).expanduser()
-        try:
-            shared_dir.mkdir(parents=True, exist_ok=True)
-            shared_dir = shared_dir.resolve()
-        except OSError as exc:
-            messagebox.showerror(
-                APP_NAME,
-                t("gui.shared_folder_error", path=shared_dir, error=exc),
-                parent=self.root,
-            )
-            return
-        if not shared_dir.is_dir():
-            messagebox.showerror(
-                APP_NAME,
-                t("gui.shared_not_folder", path=shared_dir),
-                parent=self.root,
-            )
-            return
-        self.shared_folder_var.set(str(shared_dir))
+        if any(not task.custom_dir for task in runnable):
+            try:
+                shared_dir.mkdir(parents=True, exist_ok=True)
+                shared_dir = shared_dir.resolve()
+            except OSError as exc:
+                messagebox.showerror(
+                    APP_NAME,
+                    t("gui.shared_folder_error", path=shared_dir, error=exc),
+                    parent=self.root,
+                )
+                return
+            if not shared_dir.is_dir():
+                messagebox.showerror(
+                    APP_NAME,
+                    t("gui.shared_not_folder", path=shared_dir),
+                    parent=self.root,
+                )
+                return
+            self.shared_folder_var.set(str(shared_dir))
 
         # Validate/create every custom destination for the runnable tasks.
         for task in runnable:
@@ -2514,6 +2546,8 @@ class ScribdDownloaderGUI:
         self.cancel_event = threading.Event()
         self.pause_event = threading.Event()
         self.paused = False
+        self._run_id += 1
+        run_id = self._run_id
         self.run_task_ids = [t.id for t in runnable]
         self.item_cancel_events = {
             t.id: threading.Event() for t in runnable
@@ -2545,6 +2579,7 @@ class ScribdDownloaderGUI:
                 self.cancel_event,
                 self.pause_event,
                 dict(self.item_cancel_events),
+                run_id,
             ),
             daemon=True,
         )
@@ -2591,6 +2626,7 @@ class ScribdDownloaderGUI:
         cancel: threading.Event,
         pause: threading.Event,
         item_events: dict[int, threading.Event],
+        run_id: int,
     ) -> None:
         index_to_task = {
             i: tid
@@ -2606,20 +2642,30 @@ class ScribdDownloaderGUI:
             for _tid, url, custom, name in items
         ]
 
+        def emit(kind: str, *payload) -> None:
+            self.queue.put((kind, run_id, *payload))
+
         def item_progress(index: int, percent: float, message: str) -> None:
-            self.queue.put(
-                ("item_progress", index_to_task[index], float(percent), str(message))
+            emit(
+                "item_progress",
+                index_to_task[index],
+                float(percent),
+                str(message),
             )
 
         def item_status(index: int, message: str) -> None:
-            self.queue.put(("item_status", index_to_task[index], str(message)))
+            emit("item_status", index_to_task[index], str(message))
 
         def log(index: int, message: str) -> None:
-            self.queue.put(("log", f"[{index_to_task[index]}] {message}"))
+            emit("log", f"[{index_to_task[index]}] {message}")
 
         def progress(index: int, total: int, overall: float, message: str) -> None:
-            self.queue.put(
-                ("batch_progress", float(overall), int(index), int(total), str(message))
+            emit(
+                "batch_progress",
+                float(overall),
+                int(index),
+                int(total),
+                str(message),
             )
 
         try:
@@ -2635,45 +2681,79 @@ class ScribdDownloaderGUI:
                 pause_event=pause,
                 item_cancel_events=item_cancel_events,
             )
-            self.queue.put(("batch_done", summary))
+            emit("batch_done", summary)
         except CancelledError:
-            self.queue.put(("batch_cancelled",))
+            emit("batch_cancelled")
         except DownloadError as exc:
-            self.queue.put(("batch_error", str(exc), None))
+            emit("batch_error", str(exc), None)
         except Exception as exc:  # unexpected bug / environment error
-            self.queue.put(
-                (
-                    "batch_error",
-                    t("gui.worker_unexpected", error=exc),
-                    traceback.format_exc(),
-                )
+            emit(
+                "batch_error",
+                t("gui.worker_unexpected", error=exc),
+                traceback.format_exc(),
             )
 
     def _poll_queue(self) -> None:
+        batch_kinds = {
+            "item_progress",
+            "item_status",
+            "log",
+            "batch_progress",
+            "batch_done",
+            "batch_cancelled",
+            "batch_error",
+        }
+        terminal_kinds = {"batch_done", "batch_cancelled", "batch_error"}
         try:
             while True:
-                item = self.queue.get_nowait()
-                kind = item[0]
-                if kind == "item_progress":
-                    self._handle_item_progress(item[1], item[2], item[3])
-                elif kind == "item_status":
-                    self._handle_item_status(item[1], item[2])
-                elif kind == "log":
-                    self._append_log(item[1])
-                elif kind == "batch_progress":
-                    self._handle_batch_progress(item[1])
-                elif kind == "batch_done":
-                    self._handle_batch_done(item[1])
-                elif kind == "batch_cancelled":
-                    self._handle_batch_cancelled()
-                elif kind == "batch_error":
-                    self._handle_batch_error(item[1], item[2])
-        except queue.Empty:
-            pass
-        try:
-            self._poll_after_id = self.root.after(80, self._poll_queue)
-        except tk.TclError:
+                try:
+                    item = self.queue.get_nowait()
+                except queue.Empty:
+                    break
+                terminal = False
+                try:
+                    kind = item[0]
+                    if kind in batch_kinds:
+                        if len(item) < 2 or item[1] != self._run_id:
+                            continue
+                        payload = item[2:]
+                        terminal = kind in terminal_kinds
+                        if kind == "item_progress":
+                            self._handle_item_progress(*payload)
+                        elif kind == "item_status":
+                            self._handle_item_status(*payload)
+                        elif kind == "log":
+                            self._append_log(*payload)
+                        elif kind == "batch_progress":
+                            self._handle_batch_progress(payload[0])
+                        elif kind == "batch_done":
+                            self._handle_batch_done(payload[0])
+                        elif kind == "batch_cancelled":
+                            self._handle_batch_cancelled()
+                        elif kind == "batch_error":
+                            self._handle_batch_error(*payload)
+                    elif kind == "pdf_operation_done":
+                        self._handle_pdf_operation_done(*item[1:])
+                    elif kind == "pdf_operation_error":
+                        self._handle_pdf_operation_error(*item[1:])
+                except Exception as exc:
+                    try:
+                        self._append_log_key(
+                            "gui.worker_unexpected", tag="error", error=exc
+                        )
+                        self._append_log(traceback.format_exc(), "muted")
+                    except Exception:
+                        pass
+                finally:
+                    if terminal:
+                        self._finish_pending_close()
+        finally:
             self._poll_after_id = None
+            try:
+                if self.root.winfo_exists():
+                    self._poll_after_id = self.root.after(80, self._poll_queue)
+            except (tk.TclError, AttributeError):
+                pass
 
     def _handle_item_status(self, task_id: int, message: str) -> None:
         task = self.task_by_id.get(task_id)
@@ -2700,7 +2780,7 @@ class ScribdDownloaderGUI:
         overall = max(0.0, min(100.0, overall))
         self.progress["value"] = overall
         self.percent_label.configure(text=f"{overall:.0f}%")
-        if self.busy and not self.paused:
+        if self.busy and not self.paused and not self.cancel_event.is_set():
             self._set_status_key(
                 "gui.downloading_status",
                 count=len(self.run_task_ids),
@@ -2791,6 +2871,7 @@ class ScribdDownloaderGUI:
                 cancelled=cancelled,
                 failed=failed,
             )
+            self._finish_pending_close()
             return
 
         self.progress["value"] = 100.0
@@ -2869,6 +2950,7 @@ class ScribdDownloaderGUI:
                     )
         finally:
             self._after_batch_complete(run_tasks)
+        self._finish_pending_close()
 
     def _play_completion_alert(self) -> None:
         try:
@@ -2953,13 +3035,18 @@ class ScribdDownloaderGUI:
         self._set_status_key("gui.cancelled_status")
         self._update_queue_controls()
         self._update_footer_buttons()
+        self._finish_pending_close()
 
     def _handle_batch_error(self, message: str, details: str | None) -> None:
         run_ids = list(self.run_task_ids)
         self._finalize_running_tasks()
         for task_id in run_ids:
             task = self.task_by_id.get(task_id)
-            if task is not None and task.status not in ("Done", "Failed"):
+            if task is not None and task.status not in (
+                "Done",
+                "Failed",
+                "Cancelled",
+            ):
                 task.status = "Failed"
                 task.message = "Failed"
                 task.error = message
@@ -2974,9 +3061,120 @@ class ScribdDownloaderGUI:
         messagebox.showerror(
             t("gui.download_failed_status"), message, parent=self.root
         )
+        self._finish_pending_close()
+
+    def _start_pdf_operation(self, operation: str, function, context: dict) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        self._pdf_operation_busy = True
+        self._pdf_operation_id += 1
+        operation_id = self._pdf_operation_id
+        self._set_status_key(
+            "gui.merging_status"
+            if operation == "merge"
+            else "gui.exporting_pages_status"
+        )
+        self._update_queue_controls()
+
+        def run() -> None:
+            try:
+                result = function()
+            except DownloadError as exc:
+                self.queue.put(
+                    (
+                        "pdf_operation_error",
+                        operation_id,
+                        operation,
+                        str(exc),
+                        None,
+                    )
+                )
+            except Exception as exc:
+                key = "gui.merge_error" if operation == "merge" else "gui.pages_error"
+                self.queue.put(
+                    (
+                        "pdf_operation_error",
+                        operation_id,
+                        operation,
+                        t(key, error=exc),
+                        traceback.format_exc(),
+                    )
+                )
+            else:
+                self.queue.put(
+                    (
+                        "pdf_operation_done",
+                        operation_id,
+                        operation,
+                        result,
+                        context,
+                    )
+                )
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _handle_pdf_operation_done(
+        self,
+        operation_id: int,
+        operation: str,
+        result: Path,
+        context: dict,
+    ) -> None:
+        if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
+            return
+        self._pdf_operation_busy = False
+        result = Path(result)
+        self._update_queue_controls()
+        if operation == "merge":
+            self._append_log_key(
+                "gui.merged_log",
+                tag="muted",
+                count=context["count"],
+                path=result,
+            )
+            self._set_status_key("gui.merged_title")
+            messagebox.showinfo(
+                t("gui.merged_title"),
+                t("gui.merged_body", path=result),
+                parent=self.root,
+            )
+        else:
+            self._append_log_key(
+                "gui.pages_exported_log",
+                tag="muted",
+                spec=context["spec"],
+                path=result,
+            )
+            self._set_status_key("gui.pages_exported_title")
+            messagebox.showinfo(
+                t("gui.pages_exported_title"),
+                t("gui.pages_exported_body", path=result),
+                parent=self.root,
+            )
+
+    def _handle_pdf_operation_error(
+        self,
+        operation_id: int,
+        operation: str,
+        message: str,
+        details: str | None,
+    ) -> None:
+        if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
+            return
+        self._pdf_operation_busy = False
+        self._update_queue_controls()
+        self._append_log(message, "error")
+        if details:
+            self._append_log(details.strip(), "muted")
+        self._set_status_text(message)
+        messagebox.showerror(APP_NAME, message, parent=self.root)
 
     def _merge_selected(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
+            return
+        missing = self._first_missing_selected_pdf()
+        if missing is not None:
+            self._show_missing_pdf(missing)
             return
         paths = self._selected_done_pdfs()
         if len(paths) < 2:
@@ -2999,32 +3197,18 @@ class ScribdDownloaderGUI:
         )
         if not chosen:
             return
-        try:
-            merged = merge_pdfs(paths, chosen)
-        except DownloadError as exc:
-            messagebox.showerror(APP_NAME, str(exc), parent=self.root)
-            return
-        except Exception as exc:
-            messagebox.showerror(
-                APP_NAME,
-                t("gui.merge_error", error=exc),
-                parent=self.root,
-            )
-            return
-        self._append_log_key(
-            "gui.merged_log",
-            tag="muted",
-            count=len(paths),
-            path=merged,
-        )
-        messagebox.showinfo(
-            t("gui.merged_title"),
-            t("gui.merged_body", path=merged),
-            parent=self.root,
+        self._start_pdf_operation(
+            "merge",
+            lambda: merge_pdfs(paths, chosen),
+            {"count": len(paths)},
         )
 
     def _export_pages(self) -> None:
-        if self.busy:
+        if self.busy or self._pdf_operation_busy:
+            return
+        missing = self._first_missing_selected_pdf()
+        if missing is not None:
+            self._show_missing_pdf(missing)
             return
         paths = self._selected_done_pdfs()
         if len(paths) != 1:
@@ -3052,28 +3236,10 @@ class ScribdDownloaderGUI:
         )
         if not chosen:
             return
-        try:
-            exported = extract_pdf_pages(source, chosen, spec)
-        except DownloadError as exc:
-            messagebox.showerror(APP_NAME, str(exc), parent=self.root)
-            return
-        except Exception as exc:
-            messagebox.showerror(
-                APP_NAME,
-                t("gui.pages_error", error=exc),
-                parent=self.root,
-            )
-            return
-        self._append_log_key(
-            "gui.pages_exported_log",
-            tag="muted",
-            spec=spec,
-            path=exported,
-        )
-        messagebox.showinfo(
-            t("gui.pages_exported_title"),
-            t("gui.pages_exported_body", path=exported),
-            parent=self.root,
+        self._start_pdf_operation(
+            "pages",
+            lambda: extract_pdf_pages(source, chosen, spec),
+            {"spec": spec},
         )
 
     # ------------------------------------------------------------- footer
@@ -3086,7 +3252,10 @@ class ScribdDownloaderGUI:
                 target = task.result_path
         if target is None:
             target = self.last_pdf
-        if target and target.is_file():
+        if target is not None:
+            if not target.is_file():
+                self._show_missing_pdf(target)
+                return
             try:
                 _open_path(target)
             except Exception as exc:
@@ -3102,9 +3271,10 @@ class ScribdDownloaderGUI:
         selected = self._selected_tasks()
         if selected:
             task = selected[0]
-            if task.status == "Done" and task.result_path and task.result_path.exists():
-                target_file = task.result_path
-                folder = target_file.parent
+            if task.status == "Done" and task.result_path:
+                folder = task.result_path.parent
+                if task.result_path.is_file():
+                    target_file = task.result_path
             else:
                 folder = Path(task.custom_dir or self._shared_folder_text()).expanduser()
         elif self.last_pdf and self.last_pdf.exists():
@@ -3187,13 +3357,41 @@ class ScribdDownloaderGUI:
             },
         }
 
-    def _save_settings(self) -> None:
+    def _save_settings(self) -> bool:
+        error: str | None = None
         try:
-            settings_store.save_settings(self._collect_settings())
-        except Exception:
+            saved = settings_store.save_settings(self._collect_settings())
+            if not saved:
+                error = t("gui.settings_save_failed")
+        except Exception as exc:
+            error = str(exc) or exc.__class__.__name__
+        if error is None:
+            return True
+        messagebox.showerror(
+            APP_NAME,
+            t("gui.settings_save_error", error=error),
+            parent=self.root,
+        )
+        return False
+
+    def _finish_pending_close(self) -> None:
+        if not self._closing or self.busy:
+            return
+        if not self._save_settings():
+            self._closing = False
+            return
+        try:
+            if self._poll_after_id is not None:
+                self.root.after_cancel(self._poll_after_id)
+        except tk.TclError:
             pass
+        self._poll_after_id = None
+        self._closing = False
+        self.root.destroy()
 
     def _on_close(self) -> None:
+        if self._closing:
+            return
         if self.busy:
             if not messagebox.askyesno(
                 APP_NAME,
@@ -3201,14 +3399,11 @@ class ScribdDownloaderGUI:
                 parent=self.root,
             ):
                 return
-            self.cancel_event.set()
-        self._save_settings()
-        try:
-            if self._poll_after_id is not None:
-                self.root.after_cancel(self._poll_after_id)
-        except tk.TclError:
-            pass
-        self.root.destroy()
+            self._closing = True
+            self.cancel_download()
+            return
+        self._closing = True
+        self._finish_pending_close()
 
 
 def main() -> None:
