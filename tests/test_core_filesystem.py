@@ -1,0 +1,179 @@
+"""Filesystem transaction regressions for :mod:`scribd_dwlder.core`."""
+
+from __future__ import annotations
+
+import tempfile
+import threading
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest import mock
+
+import pymupdf
+
+from scribd_dwlder import core
+
+
+def _write_pdf(path: Path, page_count: int = 1) -> None:
+    doc = pymupdf.open()
+    try:
+        for _ in range(page_count):
+            doc.new_page(width=200, height=200)
+        doc.save(str(path))
+    finally:
+        doc.close()
+
+
+class CoreFilesystemTests(unittest.TestCase):
+    def test_extract_accepts_source_at_legacy_part_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            output = root / "output.pdf"
+            # This used to be deleted as output.pdf's predictable temp file.
+            source = root / "output.pdf.part"
+            _write_pdf(source, page_count=2)
+            original = source.read_bytes()
+
+            result = core.extract_pdf_pages(source, output, "2")
+
+            self.assertEqual(result, output)
+            self.assertEqual(source.read_bytes(), original)
+            with pymupdf.open(output) as extracted:
+                self.assertEqual(extracted.page_count, 1)
+
+    def test_merge_rejects_output_aliasing_any_input(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = root / "first.pdf"
+            second = root / "second.pdf"
+            _write_pdf(first)
+            _write_pdf(second)
+            first_bytes = first.read_bytes()
+            second_bytes = second.read_bytes()
+
+            # Aliasing the last input verifies that every source is checked.
+            with self.assertRaises(core.DownloadError):
+                core.merge_pdfs([first, second], second)
+
+            self.assertEqual(first.read_bytes(), first_bytes)
+            self.assertEqual(second.read_bytes(), second_bytes)
+
+    def test_merge_preserves_foreign_legacy_part(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = root / "first.pdf"
+            second = root / "second.pdf"
+            output = root / "merged.pdf"
+            foreign_part = root / "merged.pdf.part"
+            _write_pdf(first)
+            _write_pdf(second)
+            foreign_part.write_bytes(b"another operation's partial file")
+
+            core.merge_pdfs([first, second], output)
+
+            self.assertEqual(
+                foreign_part.read_bytes(), b"another operation's partial file"
+            )
+            with pymupdf.open(output) as merged:
+                self.assertEqual(merged.page_count, 2)
+
+    def test_concurrent_direct_downloads_use_distinct_names(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            foreign_part = root / "Same title.pdf.part"
+            foreign_part.write_bytes(b"keep me")
+            both_assembling = threading.Barrier(2)
+
+            def fake_fetch(url, doc_id, log, cancel):
+                return "", url
+
+            def fake_parse(html):
+                page = core.Page(
+                    num=1,
+                    width=900,
+                    height=1200,
+                    orig_width=900,
+                    orig_height=1200,
+                    content_url=None,
+                )
+                return [page], {}, None, [], "Same title"
+
+            def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress):
+                both_assembling.wait(timeout=10)
+                _write_pdf(path)
+
+            with (
+                mock.patch.object(core, "_fetch_document_html", fake_fetch),
+                mock.patch.object(core, "parse_document_html", fake_parse),
+                mock.patch.object(core, "_assemble_pdf", fake_assemble),
+                ThreadPoolExecutor(max_workers=2) as executor,
+            ):
+                futures = [
+                    executor.submit(
+                        core.download_document,
+                        "123",
+                        root,
+                        options=core.DownloadOptions(workers=1),
+                    )
+                    for _ in range(2)
+                ]
+                results = [future.result(timeout=15) for future in futures]
+
+            self.assertEqual(
+                {result.path.name for result in results},
+                {"Same title.pdf", "Same title (2).pdf"},
+            )
+            self.assertEqual(foreign_part.read_bytes(), b"keep me")
+            for result in results:
+                with pymupdf.open(result.path) as downloaded:
+                    self.assertEqual(downloaded.page_count, 1)
+            owned_parts = [
+                path
+                for path in root.iterdir()
+                if path.suffix == ".part" and path != foreign_part
+            ]
+            self.assertEqual(owned_parts, [])
+
+    def test_download_late_collision_does_not_clobber_other_file(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            winner = root / "Collision.pdf"
+            foreign_bytes = b"written by another process"
+
+            def fake_fetch(url, doc_id, log, cancel):
+                return "", url
+
+            def fake_parse(html):
+                page = core.Page(
+                    num=1,
+                    width=900,
+                    height=1200,
+                    orig_width=900,
+                    orig_height=1200,
+                    content_url=None,
+                )
+                return [page], {}, None, [], "Collision"
+
+            def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress):
+                _write_pdf(path)
+                # Simulate another process winning the name after selection but
+                # immediately before this operation publishes its completed PDF.
+                winner.write_bytes(foreign_bytes)
+
+            with (
+                mock.patch.object(core, "_fetch_document_html", fake_fetch),
+                mock.patch.object(core, "parse_document_html", fake_parse),
+                mock.patch.object(core, "_assemble_pdf", fake_assemble),
+            ):
+                result = core.download_document(
+                    "123", root, options=core.DownloadOptions(workers=1)
+                )
+
+            self.assertEqual(winner.read_bytes(), foreign_bytes)
+            self.assertEqual(result.path, root / "Collision (2).pdf")
+            with pymupdf.open(result.path) as downloaded:
+                self.assertEqual(downloaded.page_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1359,6 +1359,17 @@ def _render_group(
 # ---------------------------------------------------------------------------
 
 _OUTPUT_NAME_LOCK = threading.Lock()
+_ACTIVE_OUTPUT_NAMES: set[str] = set()
+
+
+def _output_name_key(path: Path) -> str:
+    return os.path.normcase(str(path))
+
+
+def _release_output_path(path: Path) -> None:
+    """Release this process's reservation for a download output path."""
+    with _OUTPUT_NAME_LOCK:
+        _ACTIVE_OUTPUT_NAMES.discard(_output_name_key(path))
 
 
 def _unique_output_path(
@@ -1385,12 +1396,93 @@ def _unique_output_path(
         counter = 2
         while (
             candidate.exists()
-            or os.path.normcase(str(candidate)) in reserved_names
+            or _output_name_key(candidate) in reserved_names
+            or _output_name_key(candidate) in _ACTIVE_OUTPUT_NAMES
         ):
             candidate = output_dir / f"{name} ({counter}).pdf"
             counter += 1
-        reserved_names.add(os.path.normcase(str(candidate)))
+        key = _output_name_key(candidate)
+        reserved_names.add(key)
+        # Keep the reservation until the completed temporary PDF is published.
+        # A shared set supplied by a batch cannot protect separate direct calls.
+        _ACTIVE_OUTPUT_NAMES.add(key)
         return candidate
+
+
+def _create_sibling_temp(output_path: Path) -> Path:
+    """Exclusively create a unique temporary file beside ``output_path``."""
+    fd, name = tempfile.mkstemp(
+        dir=str(output_path.parent),
+        prefix=f".{output_path.name}.",
+        suffix=".part",
+    )
+    os.close(fd)
+    return Path(name)
+
+
+def _cleanup_owned_temp(path: Optional[Path]) -> None:
+    """Remove only a temporary path created by this operation."""
+    if path is None:
+        return
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+
+
+def _paths_alias(first: Path, second: Path) -> bool:
+    """Return whether two paths name the same file, including hard links."""
+    try:
+        if os.path.normcase(str(first.resolve(strict=False))) == os.path.normcase(
+            str(second.resolve(strict=False))
+        ):
+            return True
+    except (OSError, RuntimeError):
+        pass
+    try:
+        return first.samefile(second)
+    except (OSError, ValueError):
+        return False
+
+
+def _reject_source_aliases(
+    output_path: Path,
+    sources: Sequence[Path],
+    temp_path: Optional[Path] = None,
+) -> None:
+    """Do not let an output or its temporary file replace any source PDF."""
+    targets = [output_path] if temp_path is None else [output_path, temp_path]
+    if any(_paths_alias(source, target) for source in sources for target in targets):
+        raise DownloadError(t("pdf.source_alias"))
+
+
+def _publish_download_no_replace(temp_path: Path, final_path: Path) -> bool:
+    """Atomically publish a complete download without clobbering a new file.
+
+    A hard link gives an atomic create-if-absent operation on the same filesystem.
+    Windows rename is a no-replace fallback for filesystems without hard links.
+    ``False`` means another file won the destination name.
+    """
+    try:
+        os.link(temp_path, final_path)
+    except FileExistsError:
+        return False
+    except OSError:
+        if os.name != "nt":
+            raise
+        try:
+            os.rename(temp_path, final_path)
+        except FileExistsError:
+            return False
+        return True
+    try:
+        temp_path.unlink()
+    except OSError:
+        # The complete final link already exists; cleanup remains best-effort.
+        pass
+    return True
 
 
 def _assemble_pdf(
@@ -1570,6 +1662,7 @@ def download_document(
         raise DownloadError(t("doc.output_not_folder", path=out_dir))
 
     temp_dir = Path(tempfile.mkdtemp(prefix="scribd_dl_"))
+    final_path: Optional[Path] = None
     part_path: Optional[Path] = None
     executor: Optional[ThreadPoolExecutor] = None
     profile_lock: Optional[_ProfileLock] = None
@@ -1788,12 +1881,7 @@ def download_document(
         final_path = _unique_output_path(
             out_dir, title, doc_id, reserved_names, output_name=output_name
         )
-        part_path = final_path.with_name(final_path.name + ".part")
-        try:
-            if part_path.exists():
-                part_path.unlink()
-        except OSError:
-            pass
+        part_path = _create_sibling_temp(final_path)
         progress(94.0, t("doc.assembling_progress"))
         try:
             _assemble_pdf(
@@ -1806,14 +1894,15 @@ def download_document(
                 progress,
             )
             _check_cancel(cancel)
-            os.replace(part_path, final_path)
-        except BaseException:
-            try:
-                if part_path.exists():
-                    part_path.unlink()
-            except OSError:
-                pass
-            raise
+            while not _publish_download_no_replace(part_path, final_path):
+                # Another process may have selected the same name while this
+                # download was running.  Keep its file and take the next suffix.
+                _release_output_path(final_path)
+                final_path = _unique_output_path(
+                    out_dir, title, doc_id, reserved_names, output_name=output_name
+                )
+        finally:
+            _cleanup_owned_temp(part_path)
 
         elapsed = time.time() - started
         try:
@@ -1840,6 +1929,9 @@ def download_document(
         )
 
     finally:
+        _cleanup_owned_temp(part_path)
+        if final_path is not None:
+            _release_output_path(final_path)
         if profile_lock is not None:
             profile_lock.release()
         # Remove a private fallback profile if one was created.
@@ -1937,20 +2029,15 @@ def extract_pdf_pages(
     """Write a new PDF with only the pages selected by ``page_spec``."""
     source_path = Path(source)
     out_path = Path(output_path)
-    part_path = out_path.with_name(out_path.name + ".part")
-
-    def cleanup() -> None:
-        try:
-            if part_path.exists():
-                part_path.unlink()
-        except OSError:
-            pass
+    part_path: Optional[Path] = None
 
     try:
         if not source_path.is_file():
             raise DownloadError(t("pages.missing", path=source_path))
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        cleanup()
+        _reject_source_aliases(out_path, [source_path])
+        part_path = _create_sibling_temp(out_path)
+        _reject_source_aliases(out_path, [source_path], part_path)
         with pymupdf.open(str(source_path)) as source_doc:
             indices = parse_page_ranges(page_spec, source_doc.page_count)
             output_doc = pymupdf.open()
@@ -1971,11 +2058,11 @@ def extract_pdf_pages(
                 output_doc.close()
         os.replace(part_path, out_path)
     except DownloadError:
-        cleanup()
         raise
     except Exception as exc:
-        cleanup()
         raise DownloadError(t("pages.failed", error=exc)) from exc
+    finally:
+        _cleanup_owned_temp(part_path)
     return out_path
 
 
@@ -1993,18 +2080,13 @@ def merge_pdfs(
             raise DownloadError(t("merge.missing", path=source_path))
 
     out_path = Path(output_path)
-    part_path = out_path.with_name(out_path.name + ".part")
-
-    def cleanup() -> None:
-        try:
-            if part_path.exists():
-                part_path.unlink()
-        except OSError:
-            pass
+    part_path: Optional[Path] = None
 
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        cleanup()
+        _reject_source_aliases(out_path, sources)
+        part_path = _create_sibling_temp(out_path)
+        _reject_source_aliases(out_path, sources, part_path)
         merged = pymupdf.open()
         try:
             toc: list[list[object]] = []
@@ -2054,11 +2136,11 @@ def merge_pdfs(
             merged.close()
         os.replace(part_path, out_path)
     except DownloadError:
-        cleanup()
         raise
     except Exception as exc:
-        cleanup()
         raise DownloadError(t("merge.failed", error=exc)) from exc
+    finally:
+        _cleanup_owned_temp(part_path)
     return out_path
 
 

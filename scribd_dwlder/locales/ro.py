@@ -63,6 +63,7 @@ TRANSLATIONS = {
     "merge.need_two": "Selectați cel puțin două PDF-uri pentru a le uni.",
     "merge.missing": "Nu se poate uni — fișierul nu a fost găsit:\n{path}",
     "merge.failed": "Nu s-au putut uni PDF-urile: {error}",
+    "pdf.source_alias": "PDF-ul de ieșire trebuie să fie diferit de fiecare PDF sursă.",
     "merge.saved_log": "Unite {count} PDF-uri în {path}.",
     "doc.contacting_log": "Se contactează Scribd: {url}",
     "doc.contacting_progress": "Se contactează Scribd…",
