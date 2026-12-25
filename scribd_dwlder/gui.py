@@ -121,8 +121,19 @@ THEMES = {
 }
 DEFAULT_THEME = "dark"
 MAX_PARALLEL_DOWNLOADS = 2
+MAX_PARALLEL_LIMIT = 8
+DEFAULT_WORKERS = 8
+DEFAULT_BATCH_SIZE = 20
 RUNNABLE_STATUSES = ("Pending", "Failed", "Cancelled")
 DEFAULT_NAME_LABEL = "Default (document title)"
+
+
+def _clamp_int(raw, default: int, low: int, high: int) -> int:
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        value = default
+    return max(low, min(high, value))
 
 if sys.platform.startswith("win"):
     FONT_FAMILY = "Segoe UI"
@@ -224,6 +235,50 @@ class ScribdDownloaderGUI:
         self.open_when_finished_var = tk.BooleanVar(
             value=bool(self._saved_settings.get("open_when_finished", False))
         )
+        saved_advanced = self._saved_settings.get("advanced")
+        if not isinstance(saved_advanced, dict):
+            saved_advanced = {}
+        self.parallel_var = tk.StringVar(
+            value=str(
+                _clamp_int(
+                    saved_advanced.get("parallel"),
+                    MAX_PARALLEL_DOWNLOADS,
+                    1,
+                    MAX_PARALLEL_LIMIT,
+                )
+            )
+        )
+        self.workers_var = tk.StringVar(
+            value=str(
+                _clamp_int(
+                    saved_advanced.get("workers"),
+                    DEFAULT_WORKERS,
+                    1,
+                    32,
+                )
+            )
+        )
+        self.batch_size_var = tk.StringVar(
+            value=str(
+                _clamp_int(
+                    saved_advanced.get("batch_size"),
+                    DEFAULT_BATCH_SIZE,
+                    1,
+                    100,
+                )
+            )
+        )
+        saved_browser = saved_advanced.get("browser_path")
+        self.browser_var = tk.StringVar(
+            value=saved_browser.strip()
+            if isinstance(saved_browser, str)
+            else ""
+        )
+        self.keep_temp_var = tk.BooleanVar(
+            value=bool(saved_advanced.get("keep_temp", False))
+        )
+        self.advanced_visible = False
+        self.run_parallel = MAX_PARALLEL_DOWNLOADS
 
         self._configure_window()
         self._build_ui()
@@ -299,6 +354,7 @@ class ScribdDownloaderGUI:
         self.title_label.configure(text=t("gui.subtitle"))
         self.language_label.configure(text=t("gui.language"))
         self.links_heading_label.configure(text=t("gui.links_heading"))
+        self.load_links_btn.configure(text=t("gui.load_links"))
         self.paste_btn.configure(text=t("gui.paste"))
         self.add_btn.configure(text=t("gui.add_queue"))
         self.links_hint_label.configure(text=t("gui.links_hint"))
@@ -324,6 +380,15 @@ class ScribdDownloaderGUI:
         self.save_log_btn.configure(text=t("gui.save_log"))
         self.notify_finished_check.configure(text=t("gui.notify_finished"))
         self.open_when_finished_check.configure(text=t("gui.open_when_finished"))
+        self.advanced_toggle_btn.configure(text=self._advanced_toggle_text())
+        self.advanced_parallel_label.configure(text=t("gui.advanced_parallel"))
+        self.advanced_workers_label.configure(text=t("gui.advanced_workers"))
+        self.advanced_batch_label.configure(text=t("gui.advanced_batch"))
+        self.advanced_browser_label.configure(text=t("gui.advanced_browser"))
+        self.advanced_browse_btn.configure(text=t("gui.browse"))
+        self.advanced_keep_temp_check.configure(
+            text=t("gui.advanced_keep_temp")
+        )
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
         self.footer_hint_label.configure(text=t("gui.footer_hint"))
@@ -721,8 +786,8 @@ class ScribdDownloaderGUI:
         self.root.grid_rowconfigure(0, weight=1)
         self.root.grid_columnconfigure(0, weight=1)
         outer.grid_columnconfigure(0, weight=1)
-        outer.grid_rowconfigure(8, weight=3)   # download queue
-        outer.grid_rowconfigure(13, weight=2)  # activity log
+        outer.grid_rowconfigure(9, weight=3)   # download queue
+        outer.grid_rowconfigure(14, weight=2)  # activity log
 
         # Header with language selector and theme toggle
         header = ttk.Frame(outer)
@@ -795,13 +860,22 @@ class ScribdDownloaderGUI:
         self.theme_label.bind("<Button-1>", self._toggle_theme)
 
         # Document links input
+        links_header = ttk.Frame(outer)
+        links_header.grid(row=1, column=0, sticky="ew")
+        links_header.grid_columnconfigure(0, weight=1)
         self.links_heading_label = self._make_label(
-            outer,
+            links_header,
             t("gui.links_heading"),
             "heading",
             font=(FONT_FAMILY, 10, "bold"),
         )
-        self.links_heading_label.grid(row=1, column=0, sticky="w")
+        self.links_heading_label.grid(row=0, column=0, sticky="w")
+        self.load_links_btn = ttk.Button(
+            links_header,
+            text=t("gui.load_links"),
+            command=self._load_links,
+        )
+        self.load_links_btn.grid(row=0, column=1, sticky="e")
         links_row = ttk.Frame(outer)
         links_row.grid(row=2, column=0, sticky="ew", pady=(5, 3))
         links_row.grid_columnconfigure(0, weight=1)
@@ -930,7 +1004,7 @@ class ScribdDownloaderGUI:
         # Queue housekeeping + completion options
         tools_row = ttk.Frame(outer)
         tools_row.grid(row=7, column=0, sticky="ew", pady=(0, 8))
-        tools_row.grid_columnconfigure(2, weight=1)
+        tools_row.grid_columnconfigure(3, weight=1)
         self.retry_failed_btn = ttk.Button(
             tools_row,
             text=t("gui.retry_failed"),
@@ -943,8 +1017,17 @@ class ScribdDownloaderGUI:
             command=self._remove_finished,
         )
         self.remove_finished_btn.grid(row=0, column=1, padx=(6, 0), sticky="w")
+        self.advanced_toggle_btn = ttk.Button(
+            tools_row,
+            text=self._advanced_toggle_text(),
+            command=self._toggle_advanced,
+        )
+        self.advanced_toggle_btn.grid(
+            row=0, column=2, padx=(12, 0), sticky="w"
+        )
+        tools_row.grid_columnconfigure(3, weight=1)
         completion_opts = ttk.Frame(tools_row)
-        completion_opts.grid(row=0, column=3, sticky="e")
+        completion_opts.grid(row=0, column=4, sticky="e")
         check_style = {
             "variable": self.notify_finished_var,
             "font": (FONT_FAMILY, 9),
@@ -965,6 +1048,87 @@ class ScribdDownloaderGUI:
         self._themed.append((self.open_when_finished_check, "checkbutton", ""))
         self.open_when_finished_check.pack(side="left", padx=(10, 0))
 
+        # Collapsible advanced download settings
+        self.advanced_frame = ttk.Frame(outer)
+        self.advanced_frame.grid(row=8, column=0, sticky="ew", pady=(0, 8))
+        adv_top = ttk.Frame(self.advanced_frame)
+        adv_top.pack(fill="x")
+        small_label_font = (FONT_FAMILY, 9)
+        self.advanced_parallel_label = self._make_label(
+            adv_top,
+            t("gui.advanced_parallel"),
+            "muted",
+            font=small_label_font,
+        )
+        self.advanced_parallel_label.pack(side="left")
+        self.advanced_parallel_entry = ttk.Entry(
+            adv_top,
+            textvariable=self.parallel_var,
+            width=5,
+            font=small_label_font,
+        )
+        self.advanced_parallel_entry.pack(side="left", padx=(5, 14))
+        self.advanced_workers_label = self._make_label(
+            adv_top,
+            t("gui.advanced_workers"),
+            "muted",
+            font=small_label_font,
+        )
+        self.advanced_workers_label.pack(side="left")
+        self.advanced_workers_entry = ttk.Entry(
+            adv_top,
+            textvariable=self.workers_var,
+            width=5,
+            font=small_label_font,
+        )
+        self.advanced_workers_entry.pack(side="left", padx=(5, 14))
+        self.advanced_batch_label = self._make_label(
+            adv_top,
+            t("gui.advanced_batch"),
+            "muted",
+            font=small_label_font,
+        )
+        self.advanced_batch_label.pack(side="left")
+        self.advanced_batch_entry = ttk.Entry(
+            adv_top,
+            textvariable=self.batch_size_var,
+            width=5,
+            font=small_label_font,
+        )
+        self.advanced_batch_entry.pack(side="left", padx=(5, 0))
+        adv_bottom = ttk.Frame(self.advanced_frame)
+        adv_bottom.pack(fill="x", pady=(6, 0))
+        self.advanced_browser_label = self._make_label(
+            adv_bottom,
+            t("gui.advanced_browser"),
+            "muted",
+            font=small_label_font,
+        )
+        self.advanced_browser_label.pack(side="left")
+        self.advanced_browser_entry = ttk.Entry(
+            adv_bottom,
+            textvariable=self.browser_var,
+            font=small_label_font,
+        )
+        self.advanced_browser_entry.pack(
+            side="left", fill="x", expand=True, padx=(5, 6)
+        )
+        self.advanced_browse_btn = ttk.Button(
+            adv_bottom,
+            text=t("gui.browse"),
+            command=self._browse_advanced_browser,
+        )
+        self.advanced_browse_btn.pack(side="left")
+        self.advanced_keep_temp_check = tk.Checkbutton(
+            adv_bottom, text=t("gui.advanced_keep_temp"), **check_style
+        )
+        self._themed.append(
+            (self.advanced_keep_temp_check, "checkbutton", "")
+        )
+        self.advanced_keep_temp_check.configure(variable=self.keep_temp_var)
+        self.advanced_keep_temp_check.pack(side="left", padx=(12, 0))
+        self.advanced_frame.grid_remove()
+
         # Queue tree
         p = self._palette()
         queue_frame = tk.Frame(
@@ -974,7 +1138,7 @@ class ScribdDownloaderGUI:
             highlightthickness=1,
         )
         self._themed.append((queue_frame, "queue_frame", ""))
-        queue_frame.grid(row=8, column=0, sticky="nsew")
+        queue_frame.grid(row=9, column=0, sticky="nsew")
         queue_frame.grid_rowconfigure(0, weight=1)
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -1013,7 +1177,7 @@ class ScribdDownloaderGUI:
 
         # Action row
         action_row = ttk.Frame(outer)
-        action_row.grid(row=9, column=0, sticky="ew", pady=(0, 8))
+        action_row.grid(row=10, column=0, sticky="ew", pady=(0, 8))
         action_row.grid_columnconfigure(3, weight=1)
         palette = self._palette()
         self.download_btn = tk.Button(
@@ -1063,7 +1227,7 @@ class ScribdDownloaderGUI:
         self.progress = ttk.Progressbar(
             outer, mode="determinate", maximum=100.0, value=0.0
         )
-        self.progress.grid(row=10, column=0, sticky="ew")
+        self.progress.grid(row=11, column=0, sticky="ew")
         self.status_label = self._make_label(
             outer,
             self._status_spec(),
@@ -1071,11 +1235,11 @@ class ScribdDownloaderGUI:
             font=(FONT_FAMILY, 10),
             anchor="w",
         )
-        self.status_label.grid(row=11, column=0, sticky="ew", pady=(6, 10))
+        self.status_label.grid(row=12, column=0, sticky="ew", pady=(6, 10))
 
         # Activity log
         activity_header = ttk.Frame(outer)
-        activity_header.grid(row=12, column=0, sticky="ew", pady=(0, 5))
+        activity_header.grid(row=13, column=0, sticky="ew", pady=(0, 5))
         activity_header.grid_columnconfigure(0, weight=1)
         self.activity_label = self._make_label(
             activity_header,
@@ -1102,7 +1266,7 @@ class ScribdDownloaderGUI:
             highlightthickness=1,
         )
         self._themed.append((log_frame, "log_frame", ""))
-        log_frame.grid(row=13, column=0, sticky="nsew")
+        log_frame.grid(row=14, column=0, sticky="nsew")
         log_frame.grid_rowconfigure(0, weight=1)
         log_frame.grid_columnconfigure(0, weight=1)
         self.log_text = tk.Text(
@@ -1133,7 +1297,7 @@ class ScribdDownloaderGUI:
 
         # Footer
         footer = ttk.Frame(outer)
-        footer.grid(row=14, column=0, sticky="ew", pady=(10, 0))
+        footer.grid(row=15, column=0, sticky="ew", pady=(10, 0))
         footer.grid_columnconfigure(2, weight=1)
         self.open_pdf_btn = ttk.Button(
             footer, text=t("gui.open_pdf"), width=12, command=self._open_pdf
@@ -1264,6 +1428,127 @@ class ScribdDownloaderGUI:
         self.links_text.delete("1.0", "end")
         self.links_text.insert("1.0", (current + "\n" + clip).strip() if current else clip)
         self.links_text.focus_set()
+
+    def _browse_advanced_browser(self) -> None:
+        current = self.browser_var.get().strip()
+        initial_dir = ""
+        if current:
+            try:
+                expanded = Path(current).expanduser()
+                if expanded.parent.is_dir():
+                    initial_dir = str(expanded.parent)
+            except OSError:
+                initial_dir = ""
+        kwargs = {
+            "parent": self.root,
+            "title": t("gui.advanced_browser_title"),
+        }
+        if initial_dir:
+            kwargs["initialdir"] = initial_dir
+        path = filedialog.askopenfilename(**kwargs)
+        if path:
+            self.browser_var.set(str(Path(path)))
+
+    def _advanced_toggle_text(self) -> str:
+        arrow = " ▾" if self.advanced_visible else " ▸"
+        return t("gui.advanced") + arrow
+
+    def _toggle_advanced(self) -> None:
+        self.advanced_visible = not self.advanced_visible
+        if self.advanced_visible:
+            self.advanced_frame.grid()
+        else:
+            self.advanced_frame.grid_remove()
+        self.advanced_toggle_btn.configure(text=self._advanced_toggle_text())
+        if self.advanced_visible:
+            try:
+                self.root.update_idletasks()
+                required = self.root.winfo_reqheight()
+                current = self.root.winfo_height()
+                if 0 < current < required:
+                    height = min(
+                        required,
+                        max(650, self.root.winfo_screenheight() - 80),
+                    )
+                    if height > current:
+                        self.root.geometry(
+                            f"{self.root.winfo_width()}x{height}"
+                            f"+{self.root.winfo_x()}+{self.root.winfo_y()}"
+                        )
+            except tk.TclError:
+                pass
+
+    def _advanced_options(self) -> DownloadOptions:
+        parallel = _clamp_int(
+            self.parallel_var.get(),
+            MAX_PARALLEL_DOWNLOADS,
+            1,
+            MAX_PARALLEL_LIMIT,
+        )
+        workers = _clamp_int(
+            self.workers_var.get(), DEFAULT_WORKERS, 1, 32
+        )
+        batch_size = _clamp_int(
+            self.batch_size_var.get(), DEFAULT_BATCH_SIZE, 1, 100
+        )
+        self.parallel_var.set(str(parallel))
+        self.workers_var.set(str(workers))
+        self.batch_size_var.set(str(batch_size))
+        browser = self.browser_var.get().strip()
+        if browser:
+            browser = os.path.expanduser(browser)
+        return DownloadOptions(
+            workers=workers,
+            batch_size=batch_size,
+            browser_path=browser or None,
+            keep_temp=bool(self.keep_temp_var.get()),
+            max_parallel=parallel,
+        )
+
+    def _load_links(self) -> None:
+        if self.busy:
+            return
+        path = filedialog.askopenfilename(
+            parent=self.root,
+            title=t("gui.load_links_title"),
+            initialdir=self._shared_folder_text(),
+            filetypes=[
+                (t("gui.filetype_text"), "*.txt"),
+                (t("gui.filetype_all"), "*.*"),
+            ],
+        )
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
+                text = fh.read()
+        except OSError as exc:
+            messagebox.showerror(
+                APP_NAME,
+                t("gui.file_read_error", path=path, error=exc),
+                parent=self.root,
+            )
+            return
+        links = list(dict.fromkeys(extract_scribd_links(text)))
+        name = os.path.basename(path)
+        if not links:
+            messagebox.showwarning(
+                APP_NAME,
+                t("gui.file_no_links", name=name),
+                parent=self.root,
+            )
+            return
+        current = self.links_text.get("1.0", "end").strip()
+        loaded = "\n".join(links)
+        self.links_text.delete("1.0", "end")
+        self.links_text.insert(
+            "1.0", (current + "\n" + loaded).strip() if current else loaded
+        )
+        self.links_text.focus_set()
+        self._append_log_key(
+            "gui.links_loaded_log", tag="muted", count=len(links), name=name
+        )
+        self._update_queue_controls()
 
     def _browse_shared_folder(self) -> None:
         initial = self._shared_folder_text()
@@ -1960,6 +2245,7 @@ class ScribdDownloaderGUI:
         has_done = any(task.status == "Done" for task in self.tasks)
         set_enabled(self.add_btn, idle)
         set_enabled(self.paste_btn, idle)
+        set_enabled(self.load_links_btn, idle)
         set_enabled(self.browse_btn, idle)
         set_enabled(self.download_selected_btn, idle and has_runnable)
         set_enabled(self.set_folder_btn, idle and has_editable)
@@ -2123,15 +2409,17 @@ class ScribdDownloaderGUI:
         self._set_busy(True)
         self._clear_log()
         count = len(runnable)
+        options = self._advanced_options()
+        parallel = options.max_parallel
+        self.run_parallel = parallel
         self._set_progress(0.0, t("gui.preparing", count=count))
         self._set_status_key("gui.preparing", count=count)
         self._append_log_key(
             "gui.starting_log",
             count=count,
             folder=shared_dir,
-            parallel=MAX_PARALLEL_DOWNLOADS,
+            parallel=parallel,
         )
-        options = DownloadOptions(max_parallel=MAX_PARALLEL_DOWNLOADS)
         worker = threading.Thread(
             target=self._worker,
             args=(items, str(shared_dir), options, self.cancel_event),
@@ -2260,7 +2548,7 @@ class ScribdDownloaderGUI:
             self._set_status_key(
                 "gui.downloading_status",
                 count=len(self.run_task_ids),
-                parallel=MAX_PARALLEL_DOWNLOADS,
+                parallel=self.run_parallel,
             )
 
     def _finalize_running_tasks(self) -> None:
@@ -2617,6 +2905,22 @@ class ScribdDownloaderGUI:
             "queue": queue_items,
             "notify_finished": bool(self.notify_finished_var.get()),
             "open_when_finished": bool(self.open_when_finished_var.get()),
+            "advanced": {
+                "parallel": _clamp_int(
+                    self.parallel_var.get(),
+                    MAX_PARALLEL_DOWNLOADS,
+                    1,
+                    MAX_PARALLEL_LIMIT,
+                ),
+                "workers": _clamp_int(
+                    self.workers_var.get(), DEFAULT_WORKERS, 1, 32
+                ),
+                "batch_size": _clamp_int(
+                    self.batch_size_var.get(), DEFAULT_BATCH_SIZE, 1, 100
+                ),
+                "browser_path": self.browser_var.get().strip(),
+                "keep_temp": bool(self.keep_temp_var.get()),
+            },
         }
 
     def _save_settings(self) -> None:

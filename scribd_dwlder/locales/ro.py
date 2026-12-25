@@ -210,6 +210,20 @@ TRANSLATIONS = {
     "gui.theme_dark": "Temă întunecată",
     "gui.theme_light": "Temă deschisă",
     "gui.links_heading": "Linkuri documente (unul sau mai multe)",
+    "gui.load_links": "Încarcă linkuri…",
+    "gui.load_links_title": "Alege un fișier text cu linkuri Scribd",
+    "gui.file_read_error": (
+        "Nu s-a putut citi fișierul:\n{path}\n\n{error}"
+    ),
+    "gui.file_no_links": "Nu s-au găsit linkuri Scribd în {name}.",
+    "gui.links_loaded_log": "S-au încărcat {count} link(uri) din {name}.",
+    "gui.advanced": "Avansat",
+    "gui.advanced_parallel": "Documente paralele",
+    "gui.advanced_workers": "Fire de lucru per document",
+    "gui.advanced_batch": "Pagini per trecere a browserului",
+    "gui.advanced_browser": "Cale browser (opțional)",
+    "gui.advanced_browser_title": "Alege msedge.exe sau chrome.exe",
+    "gui.advanced_keep_temp": "Păstrează fișierele temporare",
     "gui.paste": "Lipește",
     "gui.add_queue": "Adaugă în coadă",
     "gui.links_hint": (

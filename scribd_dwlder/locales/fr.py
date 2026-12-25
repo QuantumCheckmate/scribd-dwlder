@@ -209,6 +209,22 @@ TRANSLATIONS = {
     "gui.theme_dark": "Thème sombre",
     "gui.theme_light": "Thème clair",
     "gui.links_heading": "Liens des documents (un ou plusieurs)",
+    "gui.load_links": "Charger des liens…",
+    "gui.load_links_title": (
+        "Choisissez un fichier texte contenant des liens Scribd"
+    ),
+    "gui.file_read_error": (
+        "Impossible de lire le fichier :\n{path}\n\n{error}"
+    ),
+    "gui.file_no_links": "Aucun lien Scribd trouvé dans {name}.",
+    "gui.links_loaded_log": "{count} lien(s) chargé(s) depuis {name}.",
+    "gui.advanced": "Avancé",
+    "gui.advanced_parallel": "Documents en parallèle",
+    "gui.advanced_workers": "Tâches par document",
+    "gui.advanced_batch": "Pages par lot du navigateur",
+    "gui.advanced_browser": "Chemin du navigateur (facultatif)",
+    "gui.advanced_browser_title": "Choisissez msedge.exe ou chrome.exe",
+    "gui.advanced_keep_temp": "Conserver les fichiers temporaires",
     "gui.paste": "Coller",
     "gui.add_queue": "Ajouter à la file",
     "gui.links_hint": (

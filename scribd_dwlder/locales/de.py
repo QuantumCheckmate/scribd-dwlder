@@ -210,6 +210,20 @@ TRANSLATIONS = {
     "gui.theme_dark": "Dunkles Design",
     "gui.theme_light": "Helles Design",
     "gui.links_heading": "Dokumentlinks (einer oder mehrere)",
+    "gui.load_links": "Links laden…",
+    "gui.load_links_title": "Textdatei mit Scribd-Links auswählen",
+    "gui.file_read_error": (
+        "Die Datei konnte nicht gelesen werden:\n{path}\n\n{error}"
+    ),
+    "gui.file_no_links": "In {name} wurden keine Scribd-Links gefunden.",
+    "gui.links_loaded_log": "{count} Link(s) aus {name} geladen.",
+    "gui.advanced": "Erweitert",
+    "gui.advanced_parallel": "Parallele Dokumente",
+    "gui.advanced_workers": "Arbeitsthreads pro Dokument",
+    "gui.advanced_batch": "Seiten pro Browser-Durchlauf",
+    "gui.advanced_browser": "Browser-Pfad (optional)",
+    "gui.advanced_browser_title": "msedge.exe oder chrome.exe auswählen",
+    "gui.advanced_keep_temp": "Temporäre Dateien behalten",
     "gui.paste": "Einfügen",
     "gui.add_queue": "Zur Warteschlange",
     "gui.links_hint": (

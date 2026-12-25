@@ -100,11 +100,21 @@ English, Română, Français and Deutsch at any time. All labels, buttons, statu
 messages, dialogs and the Activity panel are translated, and English is the
 default.
 
-Your language, theme, shared save folder, window size and the queue (including
-per-item folders, file names and failed items) are saved when you close the
-window (in `%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and
-restored the next time you launch the app. Items that were still running when
-the window closed are restored as queued so you can start them again.
+Your language, theme, shared save folder, window size, advanced download
+options and the queue (including per-item folders, file names and failed items)
+are saved when you close the window (in
+`%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and restored the next
+time you launch the app. Items that were still running when the window closed
+are restored as queued so you can start them again.
+
+Click **Load links…** to import Scribd links from a `.txt` file into the
+**Document links** box (you can then review or edit them before clicking
+**Add to queue**). Use the **Advanced** toggle above the queue to change how
+downloads run: **Parallel documents** (default 2), **Workers per document**
+(default 8), **Pages per browser pass** (default 20), an optional **Browser
+path** to `msedge.exe`/`chrome.exe`, and **Keep temporary files** for
+debugging. The chosen values apply to the next batch and are remembered
+between launches.
 
 Progress, page counts and errors are shown in the Activity panel.
 
