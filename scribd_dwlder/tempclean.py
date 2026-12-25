@@ -13,6 +13,18 @@ import os
 import shutil
 import stat
 
+
+def _is_reparse_point(path: str) -> bool:
+    """Return whether *path* itself is a Windows reparse point."""
+    try:
+        info = os.stat(path, follow_symlinks=False)
+    except OSError:
+        return False
+    attributes = getattr(info, "st_file_attributes", 0)
+    reparse_point = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x00000400)
+    return bool(attributes & reparse_point)
+
+
 if os.name == "nt":
     import ctypes
     from ctypes import wintypes
@@ -58,7 +70,11 @@ if os.name == "nt":
 
         Only works when the current process owns the object (or has
         WRITE_DAC); failures are reported as ``False`` and ignored.
+        Reparse points must be unlinked themselves, never have their targets'
+        security descriptors changed.
         """
+        if _is_reparse_point(path):
+            return False
         sddl = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;FA;;;OW)"
         new_sd = ctypes.c_void_p()
         ok = _advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -89,15 +105,34 @@ if os.name == "nt":
 
     def _make_writable(path: str) -> None:
         try:
-            if os.path.lexists(path):
+            if os.path.lexists(path) and not _is_reparse_point(path):
                 os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
         except OSError:
             pass
 
 
+    def _remove_reparse_point(path: str, directory: bool) -> None:
+        """Remove a link/reparse point without changing its target."""
+        removals = (os.rmdir, os.unlink) if directory else (os.unlink, os.rmdir)
+        for remove in removals:
+            try:
+                remove(path)
+                return
+            except OSError:
+                pass
+
 
     def _rmtree_win(path: str) -> None:
         def on_error(func, failed_path, _exc_info):
+            if _is_reparse_point(failed_path):
+                # The shutil operation (unlink/rmdir) removes the link itself.
+                # Do not chmod or change the DACL of its target first.
+                try:
+                    func(failed_path)
+                except OSError:
+                    pass
+                return
+
             # First retry after clearing the read-only flag (handles files
             # whose handles have just been released).
             _make_writable(failed_path)
@@ -124,6 +159,9 @@ if os.name == "nt":
         for dirpath, dirnames, filenames in os.walk(path, topdown=False):
             for name in filenames:
                 full = os.path.join(dirpath, name)
+                if _is_reparse_point(full):
+                    _remove_reparse_point(full, directory=False)
+                    continue
                 _make_writable(full)
                 _reset_dacl(full)
                 try:
@@ -132,6 +170,9 @@ if os.name == "nt":
                     pass
             for name in dirnames:
                 full = os.path.join(dirpath, name)
+                if _is_reparse_point(full):
+                    _remove_reparse_point(full, directory=True)
+                    continue
                 _make_writable(full)
                 _reset_dacl(full)
                 try:
