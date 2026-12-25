@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.pdf
+*.pdf.part
+.venv/
+venv/
+build/
+dist/
+*.spec
+.test-profiles/

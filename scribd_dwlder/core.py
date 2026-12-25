@@ -1,0 +1,1773 @@
+"""Core downloader and PDF builder for Scribd PDF Downloader.
+
+How it works
+------------
+1. The Scribd document page is fetched with a browser-impersonating HTTP
+   client.  The page contains one ``docManager.addPage({...})`` block per
+   page (dimensions, fonts used, URL of the page body), font definitions
+   (``docManager.addFont``) and the font aggregator host.
+2. Every page body is a JSONP file containing the HTML that Scribd uses to
+   display the page: an image layer (full quality JPEGs on html.scribd.com)
+   and/or a text layer (absolutely positioned spans rendered with embedded
+   web fonts).
+3. Image-only pages are put straight into the PDF (original JPEG bytes,
+   no recompression).  Pages with a text layer are rendered to PDF by a
+   headless Chromium browser (Edge/Chrome) so the text stays real,
+   selectable and crisp, then assembled with the scanned pages.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html as html_mod
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Optional
+from urllib.parse import urlparse
+
+import pymupdf
+import requests
+from curl_cffi import requests as cffi_requests
+
+from .tempclean import rmtree_force
+
+APP_NAME = "Scribd PDF Downloader"
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+SCRIBD_REFERER = "https://www.scribd.com/"
+
+ProgressCallback = Callable[[float, str], None]
+LogCallback = Callable[[str], None]
+
+BROWSER_MISSING_MSG = (
+    "Microsoft Edge or Google Chrome is required to render text-based "
+    "documents, but neither was found.\n\n"
+    "Install Edge/Chrome, or point the SCRIBD_BROWSER environment variable "
+    "to the browser executable."
+)
+
+
+class DownloadError(Exception):
+    """An error that can be shown directly to the user."""
+
+
+class CancelledError(Exception):
+    """Raised internally when the user cancels a download."""
+
+
+def _noop(*_args, **_kwargs) -> None:
+    pass
+
+
+# ---------------------------------------------------------------------------
+# URL handling
+# ---------------------------------------------------------------------------
+
+_SCRIBD_URL_RE = re.compile(
+    r"(?:https?://)?((?:[\w-]+\.)*scribd\.com)(/(?:doc|document|read|embeds)/\d+[^\s?#]*)",
+    re.IGNORECASE,
+)
+
+
+def normalize_scribd_url(text: str) -> tuple[str, str]:
+    """Return ``(url, document_id)`` for a Scribd link or numeric id."""
+    raw = (text or "").strip().strip("<>\"'")
+    if not raw:
+        raise DownloadError("Please paste a Scribd document link.")
+
+    if re.fullmatch(r"\d{3,}", raw):
+        return f"https://www.scribd.com/document/{raw}", raw
+
+    match = _SCRIBD_URL_RE.search(raw)
+    if not match:
+        raise DownloadError(
+            "That doesn't look like a Scribd document link.\n\n"
+            "Paste a link such as:\n"
+            "https://www.scribd.com/doc/204300289/Title\n"
+            "or\n"
+            "https://ro.scribd.com/document/490121379/Title"
+        )
+
+    host = match.group(1).lower()
+    if host == "scribd.com":
+        host = "www.scribd.com"
+    path = match.group(2)
+    doc_id_match = re.search(r"/(?:doc|document|read|embeds)/(\d+)", path)
+    if not doc_id_match:
+        raise DownloadError("Could not find a document id in that Scribd link.")
+    doc_id = doc_id_match.group(1)
+    return f"https://{host}{path}", doc_id
+
+
+_RESERVED_WINDOWS_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+_INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def sanitize_filename(title: str, fallback: str) -> str:
+    """Turn a document title into a safe file name (without extension)."""
+    name = html_mod.unescape(title or "").strip()
+    name = re.sub(r"(?i)\.pdf\s*$", "", name)
+    name = _INVALID_FILENAME_CHARS.sub(" ", name)
+    name = re.sub(r"\s+", " ", name).strip(" .")
+    if not name:
+        name = fallback
+    if name.split(".")[0].upper() in _RESERVED_WINDOWS_NAMES:
+        name = "_" + name
+    if len(name) > 120:
+        name = name[:120].rstrip(" .")
+    return name or fallback
+
+
+def default_download_dir() -> str:
+    """Best default output folder for this machine."""
+    home = Path.home()
+    for candidate in (home / "Downloads", home / "Documents"):
+        try:
+            if candidate.is_dir():
+                return str(candidate)
+        except OSError:
+            pass
+    return str(home)
+
+
+# ---------------------------------------------------------------------------
+# Data structures
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class FontDef:
+    id: str
+    short: str
+    family: str
+    fallback: str
+    weight: str
+    style: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.short}{self.id}"
+
+
+@dataclass
+class Page:
+    num: int
+    width: int
+    height: int
+    orig_width: int
+    orig_height: int
+    content_url: Optional[str]
+    font_ids: list[str] = field(default_factory=list)
+    blur: bool = False
+    body_html: str = ""
+    image_urls: list[str] = field(default_factory=list)
+    local_images: list[str] = field(default_factory=list)
+    is_html: bool = False
+
+
+@dataclass
+class DownloadOptions:
+    workers: int = 8
+    batch_size: int = 20
+    browser_path: Optional[str] = None
+    keep_temp: bool = False
+    retries: int = 3
+    timeout: int = 60
+
+
+@dataclass
+class DownloadResult:
+    path: Path
+    title: str
+    page_count: int
+    elapsed: float
+    text_pages: int
+    image_pages: int
+
+
+# ---------------------------------------------------------------------------
+# Document page parsing
+# ---------------------------------------------------------------------------
+
+_ADD_PAGE_RE = re.compile(r"docManager\.addPage\(\s*\{(.*?)\}\s*\);", re.S)
+_ADD_FONT_RE = re.compile(
+    r"docManager\.addFont\(\s*(\d+)\s*,\s*[\"']([^\"']*)[\"']\s*,\s*"
+    r"[\"']([^\"']*)[\"']\s*,\s*[\"']([^\"']*)[\"']\s*,\s*"
+    r"[\"']([^\"']*)[\"']\s*,\s*[\"']([^\"']*)[\"']\s*\)",
+    re.S,
+)
+
+
+def _title_from_html(html: str) -> str:
+    match = re.search(r'"title"\s*:\s*"((?:[^"\\]|\\.)*)"', html)
+    if match:
+        try:
+            title = json.loads('"' + match.group(1) + '"')
+            if isinstance(title, str) and title.strip():
+                return html_mod.unescape(title).strip()
+        except Exception:
+            pass
+
+    for pattern in (
+        r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:title["\']',
+        r"<title[^>]*>(.*?)</title>",
+    ):
+        match = re.search(pattern, html, re.I | re.S)
+        if match:
+            title = html_mod.unescape(re.sub(r"\s+", " ", match.group(1))).strip()
+            if title:
+                return title
+    return ""
+
+
+def parse_document_html(
+    html: str,
+) -> tuple[list[Page], dict[str, FontDef], Optional[str], list[str], str]:
+    """Extract pages, fonts, asset prefix, font hosts and title."""
+    pages: dict[int, Page] = {}
+    for match in _ADD_PAGE_RE.finditer(html):
+        block = match.group(1)
+
+        def grab(pattern: str, default: Optional[str] = None) -> Optional[str]:
+            found = re.search(pattern, block, re.S)
+            return found.group(1) if found else default
+
+        num_s = grab(r"pageNum\s*:\s*(\d+)")
+        if not num_s:
+            continue
+
+        content_url = grab(r'contentUrl\s*:\s*["\']([^"\']+)["\']')
+        if content_url:
+            content_url = content_url.replace("\\/", "/")
+            if content_url.startswith("//"):
+                content_url = "https:" + content_url
+            elif content_url.startswith("/"):
+                content_url = "https://www.scribd.com" + content_url
+
+        fonts_raw = grab(r"fonts\s*:\s*\[([^\]]*)\]", "") or ""
+        font_ids = re.findall(r"\d+", fonts_raw)
+        blur = grab(r"blur\s*:\s*(true|false)", "false") == "true"
+        try:
+            orig_w = int(float(grab(r"origWidth\s*:\s*([\d.]+)", "0") or 0))
+            orig_h = int(float(grab(r"origHeight\s*:\s*([\d.]+)", "0") or 0))
+        except ValueError:
+            orig_w = orig_h = 0
+
+        num = int(num_s)
+        pages[num] = Page(
+            num=num,
+            width=orig_w,
+            height=orig_h,
+            orig_width=orig_w,
+            orig_height=orig_h,
+            content_url=content_url,
+            font_ids=font_ids,
+            blur=blur,
+        )
+
+    fonts: dict[str, FontDef] = {}
+    for match in _ADD_FONT_RE.finditer(html):
+        fid, short, family, fallback, weight, style = match.groups()
+        fonts[fid] = FontDef(
+            id=fid,
+            short=short,
+            family=family or f"ff{fid}",
+            fallback=fallback or "Arial, sans-serif",
+            weight=weight or "normal",
+            style=style or "normal",
+        )
+
+    prefix_match = re.search(
+        r'docManager\.assetPrefix\s*=\s*["\']([^"\']+)["\']', html
+    )
+    asset_prefix = prefix_match.group(1) if prefix_match else None
+
+    hosts_match = re.search(r"fontAggregatorHosts\s*=\s*\[([^\]]*)\]", html)
+    font_hosts = (
+        re.findall(r'["\']([^"\']+)["\']', hosts_match.group(1))
+        if hosts_match
+        else []
+    )
+    if not font_hosts:
+        font_hosts = ["https://html.scribdassets.com"]
+
+    return (
+        sorted(pages.values(), key=lambda p: p.num),
+        fonts,
+        asset_prefix,
+        font_hosts,
+        _title_from_html(html),
+    )
+
+
+# ---------------------------------------------------------------------------
+# HTTP helpers
+# ---------------------------------------------------------------------------
+
+_thread_local = threading.local()
+
+
+def _http() -> requests.Session:
+    """A per-thread requests session with browser-like headers."""
+    session = getattr(_thread_local, "session", None)
+    if session is None:
+        session = requests.Session()
+        session.headers.update(
+            {
+                "User-Agent": BROWSER_USER_AGENT,
+                "Referer": SCRIBD_REFERER,
+                "Accept-Language": "en-US,en;q=0.9",
+            }
+        )
+        _thread_local.session = session
+    return session
+
+
+def _check_cancel(cancel: threading.Event) -> None:
+    if cancel.is_set():
+        raise CancelledError()
+
+
+def _sleep_cancel(seconds: float, cancel: threading.Event) -> None:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        _check_cancel(cancel)
+        time.sleep(min(0.15, max(0.0, deadline - time.time())))
+
+
+def _fetch_document_html(
+    url: str, doc_id: str, log: LogCallback, cancel: threading.Event
+) -> tuple[str, str]:
+    """Fetch the main Scribd document page with browser impersonation."""
+    session = cffi_requests.Session(impersonate="chrome")
+    candidates = [url]
+    canonical = f"https://www.scribd.com/document/{doc_id}"
+    if canonical not in candidates:
+        candidates.append(canonical)
+
+    last_error = ""
+    for candidate_index, candidate in enumerate(candidates):
+        for attempt in range(1, 4):
+            _check_cancel(cancel)
+            try:
+                response = session.get(candidate, timeout=60)
+                text = response.text or ""
+                if (
+                    response.status_code == 200
+                    and "docManager.addPage" in text
+                ):
+                    return text, str(response.url)
+                if response.status_code == 200:
+                    head = text[:6000]
+                    if "Client Challenge" in head or "_fs-ch-" in head:
+                        last_error = "Scribd returned a bot challenge page."
+                    else:
+                        last_error = (
+                            "Scribd returned a page without document data "
+                            "(the document may be private or removed)."
+                        )
+                else:
+                    last_error = f"Scribd returned HTTP {response.status_code}."
+            except CancelledError:
+                raise
+            except Exception as exc:  # network / TLS errors
+                last_error = f"Network error: {exc}"
+            _sleep_cancel(0.8 * attempt, cancel)
+        # If the locale-specific host failed, try the canonical www URL next.
+        if candidate_index + 1 < len(candidates):
+            log("Retrying with the main Scribd site…")
+
+    raise DownloadError(
+        f"Could not load the Scribd document.\n{last_error or 'Unknown error'}"
+    )
+
+
+def decode_jsonp(text: str) -> Optional[str]:
+    """Decode a Scribd page JSONP response into HTML."""
+    stripped = (text or "").strip()
+    if not stripped:
+        return None
+    if stripped.startswith("<"):
+        return stripped
+
+    match = re.search(r"callback\s*\((.*)\)\s*;?\s*$", stripped, re.S)
+    payload = match.group(1).strip() if match else stripped
+    try:
+        data = json.loads(payload)
+    except Exception:
+        return None
+
+    if isinstance(data, list):
+        return "".join(part for part in data if isinstance(part, str))
+    if isinstance(data, str):
+        return data
+    return None
+
+
+def _fetch_page_body(
+    page: Page, cancel: threading.Event, retries: int, timeout: int
+) -> str:
+    if not page.content_url:
+        return ""
+    last_error = ""
+    for attempt in range(1, max(1, retries) + 1):
+        _check_cancel(cancel)
+        try:
+            response = _http().get(page.content_url, timeout=timeout)
+            if response.status_code == 200:
+                # Scribd JSONP is UTF-8; don't let requests guess latin-1.
+                text = response.content.decode("utf-8", errors="replace")
+                html = decode_jsonp(text)
+                if html is not None:
+                    return html
+                last_error = "unexpected page data format"
+            else:
+                last_error = f"HTTP {response.status_code}"
+                if response.status_code in (401, 403, 404, 410):
+                    break
+        except CancelledError:
+            raise
+        except Exception as exc:
+            last_error = str(exc)
+        if attempt < retries:
+            _sleep_cancel(min(0.6 * (2 ** (attempt - 1)), 4.0), cancel)
+    raise DownloadError(
+        f"Could not download page {page.num} from Scribd ({last_error})."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Image extraction / downloading
+# ---------------------------------------------------------------------------
+
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
+_ATTR_ORIG_RE = re.compile(r'(?<![\w-])orig\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
+_ATTR_SRC_RE = re.compile(r'(?<![\w-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
+_ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+
+
+def _img_source(tag: str) -> str:
+    for pattern in (_ATTR_ORIG_RE, _ATTR_SRC_RE):
+        match = pattern.search(tag)
+        if match:
+            return (match.group(1) or match.group(2) or "").strip()
+    return ""
+
+
+def normalize_image_url(raw: str, base_url: str = "https://www.scribd.com/") -> str:
+    url = html_mod.unescape((raw or "").strip())
+    if not url:
+        return ""
+    if url.startswith("//"):
+        url = "https:" + url
+    elif url.startswith("http://"):
+        url = "https://" + url[7:]
+    elif url.startswith("/"):
+        url = base_url.rstrip("/") + url
+    elif not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", url):
+        url = base_url.rstrip("/") + "/" + url
+    # html.scribd.com serves the full-quality JPEGs; html.scribdassets.com
+    # serves smaller WebP versions under the same path.  Always prefer the
+    # full-quality host (download_image falls back to the other host).
+    if (
+        url.startswith("https://html.scribdassets.com/")
+        and "/images/" in url
+    ):
+        url = "https://html.scribd.com/" + url[len("https://html.scribdassets.com/"):]
+    return url
+
+
+def extract_image_urls(body_html: str) -> list[str]:
+    urls: list[str] = []
+    for match in _IMG_TAG_RE.finditer(body_html):
+        src = _img_source(match.group(0))
+        if not src or src.lower().startswith("data:"):
+            continue
+        url = normalize_image_url(src)
+        if url and url not in urls:
+            urls.append(url)
+    return urls
+
+
+def _image_ext_from_bytes(data: bytes, content_type: str, url: str) -> str:
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    if data[:2] == b"BM":
+        return ".bmp"
+    ctype = (content_type or "").split(";")[0].strip().lower()
+    ctype_map = {
+        "image/jpeg": ".jpg",
+        "image/jpg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/gif": ".gif",
+        "image/bmp": ".bmp",
+    }
+    if ctype in ctype_map:
+        return ctype_map[ctype]
+    suffix = Path(urlparse(url).path).suffix.lower()
+    return suffix if suffix in _ALLOWED_IMAGE_EXT else ".jpg"
+
+
+def _image_candidates(url: str) -> list[str]:
+    candidates = [url]
+    if "://html.scribd.com/" in url:
+        candidates.append(url.replace("://html.scribd.com/", "://html.scribdassets.com/"))
+    elif "://html.scribdassets.com/" in url:
+        candidates.append(url.replace("://html.scribdassets.com/", "://html.scribd.com/"))
+    return candidates
+
+
+def download_image(
+    url: str, temp_dir: Path, cancel: threading.Event, retries: int = 3, timeout: int = 60
+) -> str:
+    """Download one image and return its local file name inside temp_dir."""
+    base = "img_" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
+    for ext in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"):
+        existing = temp_dir / (base + ext)
+        if existing.is_file() and existing.stat().st_size > 64:
+            return existing.name
+
+    last_error = ""
+    for candidate in _image_candidates(url):
+        for attempt in range(1, max(1, retries) + 1):
+            _check_cancel(cancel)
+            try:
+                response = _http().get(
+                    candidate,
+                    timeout=timeout,
+                    headers={
+                        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+                    },
+                )
+                data = response.content or b""
+                if response.status_code == 200 and len(data) > 64:
+                    ext = _image_ext_from_bytes(
+                        data, response.headers.get("content-type", ""), candidate
+                    )
+                    dest = temp_dir / (base + ext)
+                    dest.write_bytes(data)
+                    return dest.name
+                last_error = f"HTTP {response.status_code}"
+                if response.status_code in (401, 403, 404, 410):
+                    break
+            except CancelledError:
+                raise
+            except Exception as exc:
+                last_error = str(exc)
+            if attempt < retries:
+                _sleep_cancel(min(0.5 * (2 ** (attempt - 1)), 3.0), cancel)
+    raise DownloadError(
+        f"Could not download a page image from Scribd ({last_error or 'unknown error'})."
+    )
+
+
+def _set_img_local(tag: str, local_name: str) -> str:
+    """Point an <img> tag at a local file, replacing orig/src attributes."""
+    tag = re.sub(
+        r"\s+orig\s*=\s*(?:\"[^\"]*\"|'[^']*')", "", tag, count=1, flags=re.I
+    )
+    if re.search(r"\ssrc\s*=", tag, re.I):
+        tag = re.sub(
+            r"(\ssrc\s*=\s*)(?:\"[^\"]*\"|'[^']*')",
+            lambda m: f'{m.group(1)}"{local_name}"',
+            tag,
+            count=1,
+            flags=re.I,
+        )
+    else:
+        tag = re.sub(
+            r"\s*(/?>)\s*$",
+            lambda m: f' src="{local_name}"{m.group(1)}',
+            tag,
+            count=1,
+        )
+    return tag
+
+
+def rewrite_images(body_html: str, downloaded: dict[str, str]) -> str:
+    """Replace remote image URLs with local files for offline rendering."""
+
+    def repl(match: re.Match) -> str:
+        tag = match.group(0)
+        src = _img_source(tag)
+        if not src or src.lower().startswith("data:"):
+            return tag
+        url = normalize_image_url(src)
+        local = downloaded.get(url)
+        if not local:
+            return tag
+        return _set_img_local(tag, local)
+
+    return _IMG_TAG_RE.sub(repl, body_html)
+
+
+# ---------------------------------------------------------------------------
+# Page HTML preparation
+# ---------------------------------------------------------------------------
+
+_NEWPAGE_OPEN_RE = re.compile(r"<div\b[^>]*\bclass\s*=\s*[\"'][^\"']*\bnewpage\b[^>]*>", re.I)
+_SIZE_STYLE_RE = re.compile(r"width\s*:\s*([\d.]+)\s*px", re.I)
+_HEIGHT_STYLE_RE = re.compile(r"height\s*:\s*([\d.]+)\s*px", re.I)
+
+
+def _sanitize_page_html(body: str) -> str:
+    body = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", body, flags=re.I | re.S)
+    body = re.sub(r"<script\b[^>]*/>", "", body, flags=re.I)
+    body = re.sub(r"<iframe\b[^>]*>.*?</iframe\s*>", "", body, flags=re.I | re.S)
+    body = re.sub(
+        r"\son[a-z]+\s*=\s*(?:\"[^\"]*\"|'[^']*')", "", body, flags=re.I
+    )
+    return body.strip()
+
+
+def _prepare_page_body(body: str, page: Page) -> None:
+    body = _sanitize_page_html(body)
+    if not body:
+        page.body_html = ""
+        page.is_html = False
+        return
+
+    open_tag = _NEWPAGE_OPEN_RE.search(body)
+    if open_tag:
+        tag = open_tag.group(0)
+        wm = re.search(r"style\s*=\s*[\"']([^\"']*)[\"']", tag, re.I)
+        style = wm.group(1) if wm else ""
+        w_match = _SIZE_STYLE_RE.search(style)
+        h_match = _HEIGHT_STYLE_RE.search(style)
+        try:
+            if w_match:
+                page.width = int(round(float(w_match.group(1))))
+            if h_match:
+                page.height = int(round(float(h_match.group(1))))
+        except ValueError:
+            pass
+    else:
+        body = (
+            f'<div class="newpage" id="page{page.num}" '
+            f'style="width: {page.width}px; height:{page.height}px">{body}</div>'
+        )
+
+    if page.width <= 0:
+        page.width = page.orig_width or 900
+    if page.height <= 0:
+        page.height = page.orig_height or 1200
+
+    page.body_html = body
+    page.image_urls = extract_image_urls(body)
+    has_text = ("text_layer" in body) or bool(page.font_ids)
+    img_tag_count = len(_IMG_TAG_RE.findall(body))
+    page.is_html = (
+        has_text
+        or img_tag_count > 1
+        or (img_tag_count > 0 and not page.image_urls)  # e.g. inline data: image
+    )
+
+
+# ---------------------------------------------------------------------------
+# Fonts and CSS used by the headless browser renderer
+# ---------------------------------------------------------------------------
+
+def _fetch_font_group(
+    keys: list[str],
+    prefix: str,
+    host: str,
+    cancel: threading.Event,
+    log: LogCallback,
+    retries: int,
+    timeout: int,
+) -> str:
+    url = f"{host.rstrip('/')}/{prefix}/{','.join(keys)}/12/ttfs.css"
+    last_error = ""
+    for attempt in range(1, max(1, retries) + 1):
+        _check_cancel(cancel)
+        try:
+            response = _http().get(
+                url, timeout=timeout, headers={"Referer": SCRIBD_REFERER}
+            )
+            if response.status_code == 200 and response.text.strip():
+                return response.text
+            last_error = f"HTTP {response.status_code}"
+            if response.status_code in (400, 404, 414):
+                break
+        except CancelledError:
+            raise
+        except Exception as exc:
+            last_error = str(exc)
+        if attempt < retries:
+            _sleep_cancel(min(0.6 * (2 ** (attempt - 1)), 4.0), cancel)
+
+    if len(keys) > 1:
+        mid = len(keys) // 2
+        return (
+            _fetch_font_group(keys[:mid], prefix, host, cancel, log, retries, timeout)
+            + "\n"
+            + _fetch_font_group(keys[mid:], prefix, host, cancel, log, retries, timeout)
+        )
+    log(
+        f"Warning: font {keys[0]} could not be downloaded "
+        f"({last_error}); using a fallback font for it."
+    )
+    return ""
+
+
+def fetch_font_css(
+    used_ids: set[str],
+    fonts: dict[str, FontDef],
+    prefix: Optional[str],
+    hosts: list[str],
+    cancel: threading.Event,
+    log: LogCallback,
+    retries: int = 3,
+    timeout: int = 60,
+) -> str:
+    """Download @font-face CSS (base64 fonts) for all used font ids."""
+    if not used_ids or not prefix or not hosts:
+        return ""
+    keys: list[str] = []
+    for fid in sorted(used_ids, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else 0, x)):
+        font = fonts.get(fid)
+        if font:
+            key = font.key
+            if key not in keys:
+                keys.append(key)
+    if not keys:
+        return ""
+
+    host = hosts[0]
+    chunk_size = 60
+    parts: list[str] = []
+    for start in range(0, len(keys), chunk_size):
+        chunk = keys[start:start + chunk_size]
+        parts.append(
+            _fetch_font_group(chunk, prefix, host, cancel, log, retries, timeout)
+        )
+    return "\n".join(part for part in parts if part)
+
+
+def _build_font_rules(used_ids: set[str], fonts: dict[str, FontDef]) -> str:
+    rules: list[str] = []
+    for fid in sorted(used_ids, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else 0, x)):
+        font = fonts.get(fid)
+        if not font:
+            continue
+        family = font.family or f"ff{fid}"
+        fallback = font.fallback or "Arial, sans-serif"
+        rules.append(
+            f".{family}, .{family} span {{ font-family: {family}, {fallback}; "
+            f"font-weight: {font.weight or 'normal'}; "
+            f"font-style: {font.style or 'normal'}; }}"
+        )
+    return "\n".join(rules)
+
+
+def _build_base_css() -> str:
+    rules = [
+        "html, body { margin: 0; padding: 0; background: #fff; }",
+        "* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }",
+        ".pw { overflow: hidden; position: relative; background: #fff; "
+        "break-after: page; page-break-after: always; contain: strict; }",
+        ".pw:last-child { break-after: auto; page-break-after: auto; }",
+        ".pw > .newpage { position: absolute !important; left: 0 !important; top: 0 !important; }",
+        ".newpage { white-space: nowrap; position: relative; top: 0; left: 0; "
+        "text-rendering: auto; color: #000; overflow: hidden; }",
+        ".image_layer { width: 0; height: 0; position: absolute; top: 0; left: 0; z-index: 1; }",
+        ".image_layer .absimg { position: absolute; pointer-events: none; border: none; "
+        "left: 0; -webkit-user-drag: none; }",
+        ".image_layer .absimg::selection { background-color: transparent; }",
+        ".link_layer, .text_layer { width: 0; height: 0; position: absolute; top: 0; left: 0; }",
+        ".text_layer { transform: scale(.2); transform-origin: top left; z-index: 2; }",
+        ".text_layer div, .text_layer span { white-space: nowrap; padding: 0; margin: 0; "
+        "border: none; line-height: 1; }",
+        ".text_layer span { height: 1px; }",
+        ".text_layer span.a, .text_layer span.g { position: absolute; border: none; left: 0; }",
+        ".text_layer span.w { white-space: nowrap; padding: 0; margin: 0; border: none; "
+        "height: 1px; line-height: 1; display: inline-block; }",
+        ".text_layer a.ll { position: absolute; display: block; color: inherit; "
+        "text-decoration: none; }",
+        ".text_layer span.l { white-space: nowrap; padding: 0; border: none; height: 1px; "
+        "line-height: 1; display: inline; margin: 0; }",
+        ".text_layer span.l1 { white-space: nowrap; padding: 0; border: none; height: 1px; "
+        "line-height: 1; display: inline; margin: 0 0 0 -1px; }",
+        ".text_layer span.extracted_term_highlight { cursor: pointer; }",
+    ]
+    for i in range(2, 65):
+        rules.append(
+            f".text_layer span.l{i} {{ white-space: nowrap; padding: 0; border: none; "
+            f"height: 1px; line-height: 1; display: inline; margin: 0 0 0 -{i}px; }}"
+        )
+    for i in range(1, 65):
+        rules.append(
+            f".text_layer span.w{i} {{ white-space: nowrap; padding: 0; margin: 0; "
+            f"border: none; height: 1px; line-height: 1; display: inline-block; "
+            f"width: {i}px; }}"
+        )
+    return "\n".join(rules)
+
+
+# ---------------------------------------------------------------------------
+# Browser detection / headless rendering
+# ---------------------------------------------------------------------------
+
+def _browser_candidates(explicit: Optional[str] = None):
+    if explicit:
+        yield Path(explicit).expanduser()
+    for env_name in ("SCRIBD_BROWSER", "CHROME_PATH", "BROWSER_PATH"):
+        value = os.environ.get(env_name)
+        if value:
+            yield Path(value).expanduser()
+
+    if sys.platform.startswith("win"):
+        pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+        pf86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+        local = os.environ.get("LOCALAPPDATA", "")
+        rels = [
+            r"Microsoft\Edge\Application\msedge.exe",
+            r"Google\Chrome\Application\chrome.exe",
+            r"Chromium\Application\chrome.exe",
+            r"BraveSoftware\Brave-Browser\Application\brave.exe",
+        ]
+        for base in (pf86, pf, local):
+            if not base:
+                continue
+            for rel in rels:
+                yield Path(base) / rel
+        for exe in ("msedge", "chrome", "chromium", "brave"):
+            found = shutil.which(exe)
+            if found:
+                yield Path(found)
+    elif sys.platform == "darwin":
+        for path in (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        ):
+            yield Path(path)
+    else:
+        for exe in (
+            "google-chrome",
+            "google-chrome-stable",
+            "chromium",
+            "chromium-browser",
+            "microsoft-edge",
+            "microsoft-edge-stable",
+            "brave-browser",
+            "chrome",
+        ):
+            found = shutil.which(exe)
+            if found:
+                yield Path(found)
+
+
+def find_browser(explicit: Optional[str] = None) -> Optional[str]:
+    """Locate a Chromium-based browser (Edge, Chrome, Chromium, Brave)."""
+    if explicit:
+        path = Path(explicit).expanduser()
+        if path.is_file():
+            return str(path)
+        raise DownloadError(f"Browser executable not found at:\n{path}")
+    seen: set[str] = set()
+    for candidate in _browser_candidates():
+        try:
+            key = str(candidate).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            if candidate.is_file():
+                return str(candidate)
+        except OSError:
+            continue
+    return None
+
+
+if os.name == "nt":
+    import ctypes
+    from ctypes import wintypes
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class _JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class _IO_COUNTERS(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class _JOBOBJECT_EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _JOBOBJECT_BASIC_LIMIT_INFORMATION),
+            ("IoInfo", _IO_COUNTERS),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    class _JOBOBJECT_BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("TotalUserTime", ctypes.c_int64),
+            ("TotalKernelTime", ctypes.c_int64),
+            ("ThisPeriodTotalUserTime", ctypes.c_int64),
+            ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+            ("TotalPageFaultCount", wintypes.DWORD),
+            ("TotalProcesses", wintypes.DWORD),
+            ("ActiveProcesses", wintypes.DWORD),
+            ("TotalTerminatedProcesses", wintypes.DWORD),
+        ]
+
+    _k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    _k32.CreateJobObjectW.restype = wintypes.HANDLE
+    _k32.SetInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    ]
+    _k32.SetInformationJobObject.restype = wintypes.BOOL
+    _k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    _k32.AssignProcessToJobObject.restype = wintypes.BOOL
+    _k32.QueryInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    _k32.QueryInformationJobObject.restype = wintypes.BOOL
+    _k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    _k32.TerminateJobObject.restype = wintypes.BOOL
+    _k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _k32.CloseHandle.restype = wintypes.BOOL
+
+    def _attach_kill_job(proc: subprocess.Popen):
+        """Put the browser process in a job so helper processes can be
+        awaited (and killed) together with it."""
+        job = None
+        try:
+            job = _k32.CreateJobObjectW(None, None)
+            if not job:
+                return None
+            info = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+            info.BasicLimitInformation.LimitFlags = 0x2000  # KILL_ON_JOB_CLOSE
+            if not _k32.SetInformationJobObject(
+                job, 9, ctypes.byref(info), ctypes.sizeof(info)
+            ):
+                _k32.CloseHandle(job)
+                return None
+            if not _k32.AssignProcessToJobObject(
+                job, wintypes.HANDLE(int(proc._handle))  # type: ignore[attr-defined]
+            ):
+                # The current process may itself be in a job; fall back.
+                _k32.CloseHandle(job)
+                return None
+            return job
+        except Exception:
+            if job:
+                try:
+                    _k32.CloseHandle(job)
+                except Exception:
+                    pass
+            return None
+
+    def _job_active_processes(job) -> int:
+        try:
+            info = _JOBOBJECT_BASIC_ACCOUNTING_INFORMATION()
+            if not _k32.QueryInformationJobObject(
+                job, 1, ctypes.byref(info), ctypes.sizeof(info), None
+            ):
+                return 0
+            return int(info.ActiveProcesses)
+        except Exception:
+            return 0
+
+    def _wait_job_exit(job, timeout: float = 4.0) -> None:
+        if not job:
+            return
+        deadline = time.time() + timeout
+        while time.time() < deadline and _job_active_processes(job) > 0:
+            time.sleep(0.05)
+
+    def _close_job(job, terminate: bool = False) -> None:
+        if not job:
+            return
+        try:
+            if terminate:
+                _k32.TerminateJobObject(job, 1)
+            else:
+                _k32.CloseHandle(job)  # kills any remaining helpers
+        except Exception:
+            pass
+
+
+def _kill_process_tree(proc: subprocess.Popen, job=None) -> None:
+    try:
+        if os.name == "nt":
+            if job:
+                _close_job(job, terminate=True)
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+    except Exception:
+        pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+    if os.name == "nt" and job:
+        try:
+            _k32.CloseHandle(job)
+        except Exception:
+            pass
+
+
+class _ProfileLock:
+    """Non-blocking OS lock for the shared browser profile directory.
+
+    If another instance of the app is rendering at the same time, the lock
+    cannot be acquired and that run falls back to a private temp profile.
+    """
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+        self._fh = None
+        self.acquired = False
+
+    def acquire(self) -> bool:
+        fh = None
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            lock_path = self.directory.parent / (self.directory.name + ".lock")
+            fh = open(lock_path, "a+b")
+            fh.seek(0, os.SEEK_END)
+            if fh.tell() == 0:
+                fh.write(b"\0")
+                fh.flush()
+            fh.seek(0)
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._fh = fh
+            self.acquired = True
+        except Exception:
+            try:
+                if fh is not None:
+                    fh.close()
+            except Exception:
+                pass
+            self._fh = None
+            self.acquired = False
+        return self.acquired
+
+    def release(self) -> None:
+        fh = self._fh
+        self._fh = None
+        if fh is not None:
+            try:
+                fh.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            except Exception:
+                pass
+            try:
+                fh.close()
+            except Exception:
+                pass
+        self.acquired = False
+
+
+def _shared_browser_profile() -> Path:
+    if sys.platform.startswith("win"):
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            return Path(local) / "ScribdPDFDownloader" / "browser-profile"
+        return Path.home() / "AppData" / "Local" / "ScribdPDFDownloader" / "browser-profile"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "ScribdPDFDownloader" / "browser-profile"
+    cache = os.environ.get("XDG_CACHE_HOME")
+    root = Path(cache) if cache else Path.home() / ".cache"
+    return root / "scribd-pdf-downloader" / "browser-profile"
+
+
+def _run_browser_print(
+    html_path: Path,
+    pdf_path: Path,
+    browser: str,
+    profile_dir: Path,
+    cancel: threading.Event,
+    timeout: int = 300,
+) -> tuple[int, str]:
+    """Ask a headless Chromium browser to print an HTML file to PDF."""
+    cmd = [
+        browser,
+        "--headless=new",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--mute-audio",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-sync",
+        "--disable-default-apps",
+        "--metrics-recording-only",
+        "--incognito",
+        "--disable-cache",
+        "--disable-application-cache",
+        "--disk-cache-size=1",
+        "--media-cache-size=1",
+        f"--user-data-dir={profile_dir}",
+        "--no-pdf-header-footer",
+        "--allow-file-access-from-files",
+        f"--print-to-pdf={pdf_path}",
+        "--virtual-time-budget=5000",
+        "--run-all-compositor-stages-before-draw",
+        html_path.resolve().as_uri(),
+    ]
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=creationflags,
+    )
+    job = _attach_kill_job(proc) if os.name == "nt" else None
+    deadline = time.time() + timeout
+    try:
+        while proc.poll() is None:
+            if cancel.is_set():
+                _kill_process_tree(proc, job)
+                job = None
+                raise CancelledError()
+            if time.time() > deadline:
+                _kill_process_tree(proc, job)
+                job = None
+                raise DownloadError(
+                    "The headless browser timed out while rendering the document."
+                )
+            time.sleep(0.12)
+    except BaseException:
+        if proc.poll() is None:
+            _kill_process_tree(proc, job)
+        job = None
+        raise
+
+    # The browser's main process has exited.  Wait briefly for helper
+    # processes in the job to finish and release their profile files.
+    if os.name == "nt" and job:
+        _wait_job_exit(job, timeout=4.0)
+        # Closing the job (KILL_ON_JOB_CLOSE) terminates any stragglers.
+        _close_job(job, terminate=False)
+        job = None
+    else:
+        try:
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+
+    stderr = ""
+    try:
+        stderr = proc.stderr.read() if proc.stderr else ""
+    except Exception:
+        pass
+    return proc.returncode if proc.returncode is not None else -1, stderr or ""
+
+
+def _build_batch_html(batch: list[Page], max_w: int, max_h: int) -> str:
+    wrappers = "".join(
+        f'<div class="pw" style="width:{max_w}px;height:{max_h}px">{page.body_html}</div>'
+        for page in batch
+    )
+    head = (
+        '<!doctype html><html><head><meta charset="utf-8">'
+        '<link rel="stylesheet" href="fonts.css">'
+        f"<style>@page {{ size: {max_w}px {max_h}px; margin: 0; }}\n"
+        f"{_BASE_CSS}</style></head><body>"
+    )
+    return head + wrappers + "</body></html>"
+
+
+def _render_group(
+    group: list[Page],
+    tag: str,
+    temp_dir: Path,
+    browser: str,
+    profile_dir: Path,
+    cancel: threading.Event,
+    options: DownloadOptions,
+) -> dict[int, tuple[Path, int]]:
+    """Render a group of pages in one browser pass; returns page -> (pdf, index).
+
+    If the browser output does not contain exactly one PDF page per input
+    page (rare), the group is split in halves recursively.
+    """
+    max_w = max(p.width for p in group)
+    max_h = max(p.height for p in group)
+    html_path = temp_dir / f"render_{tag}.html"
+    pdf_path = temp_dir / f"render_{tag}.pdf"
+
+    html_path.write_text(_build_batch_html(group, max_w, max_h), encoding="utf-8")
+    if pdf_path.exists():
+        try:
+            pdf_path.unlink()
+        except OSError:
+            pass
+
+    rc, stderr = _run_browser_print(
+        html_path, pdf_path, browser, profile_dir, cancel, timeout=300
+    )
+    _check_cancel(cancel)
+
+    if not pdf_path.is_file() or pdf_path.stat().st_size < 500:
+        tail = "\n".join(stderr.strip().splitlines()[-4:])
+        raise DownloadError(
+            "The browser could not render this document to PDF.\n"
+            f"Browser exit code: {rc}\n{tail}"
+        )
+
+    try:
+        with pymupdf.open(pdf_path) as rendered:
+            count = rendered.page_count
+    except Exception as exc:
+        raise DownloadError(f"Could not read the rendered PDF: {exc}") from exc
+
+    if count == len(group):
+        return {page.num: (pdf_path, idx) for idx, page in enumerate(group)}
+
+    if len(group) > 1:
+        mid = len(group) // 2
+        result = _render_group(
+            group[:mid], tag + "a", temp_dir, browser, profile_dir, cancel, options
+        )
+        result.update(
+            _render_group(
+                group[mid:], tag + "b", temp_dir, browser, profile_dir, cancel, options
+            )
+        )
+        return result
+
+    raise DownloadError(
+        f"Rendering page {group[0].num} produced {count} PDF pages instead of 1."
+    )
+
+
+# ---------------------------------------------------------------------------
+# PDF assembly
+# ---------------------------------------------------------------------------
+
+def _unique_output_path(output_dir: Path, title: str, doc_id: str) -> Path:
+    name = sanitize_filename(title, f"scribd-document-{doc_id}")
+    candidate = output_dir / f"{name}.pdf"
+    counter = 2
+    while candidate.exists():
+        candidate = output_dir / f"{name} ({counter}).pdf"
+        counter += 1
+    return candidate
+
+
+def _assemble_pdf(
+    final_path: Path,
+    pages: list[Page],
+    rendered: dict[int, tuple[Path, int]],
+    temp_dir: Path,
+    title: str,
+    cancel: threading.Event,
+    progress: ProgressCallback,
+) -> None:
+    doc = pymupdf.open()
+    source_docs: dict[Path, pymupdf.Document] = {}
+    total = len(pages)
+    try:
+        for done, page_info in enumerate(pages, 1):
+            _check_cancel(cancel)
+            width_pt = round(page_info.width * 0.75, 2)
+            height_pt = round(page_info.height * 0.75, 2)
+
+            if page_info.num in rendered:
+                pdf_path, index = rendered[page_info.num]
+                source = source_docs.get(pdf_path)
+                if source is None:
+                    source = pymupdf.open(pdf_path)
+                    source_docs[pdf_path] = source
+                doc.insert_pdf(source, from_page=index, to_page=index)
+                page = doc[-1]
+                # The rendered page is max-size for its batch with the real
+                # page content anchored top-left.  Shrink the MediaBox to the
+                # exact page size (keeps text/fonts/images untouched).
+                # set_mediabox expects raw PDF coordinates (origin bottom-left),
+                # so keep the upper part of the page: y in [H - crop_h, H].
+                box = page.mediabox
+                crop_w = min(width_pt, box.width)
+                crop_h = min(height_pt, box.height)
+                page.set_mediabox(
+                    pymupdf.Rect(0, box.height - crop_h, crop_w, box.height)
+                )
+            else:
+                page = doc.new_page(width=width_pt, height=height_pt)
+                if page_info.local_images:
+                    image_path = temp_dir / page_info.local_images[0]
+                    try:
+                        page.insert_image(
+                            page.rect, filename=str(image_path), keep_proportion=False
+                        )
+                    except Exception as exc:
+                        # MuPDF cannot read WebP; convert it with Pillow if the
+                        # full-quality JPEG host was unavailable.
+                        try:
+                            from PIL import Image
+
+                            converted = temp_dir / f"converted_{page_info.num}.png"
+                            with Image.open(image_path) as img:
+                                img.convert("RGB").save(converted, "PNG")
+                            page.insert_image(
+                                page.rect,
+                                filename=str(converted),
+                                keep_proportion=False,
+                            )
+                        except Exception:
+                            raise DownloadError(
+                                f"Could not add image for page {page_info.num}: {exc}"
+                            ) from exc
+
+            if done % 10 == 0 or done == total:
+                progress(
+                    94.0 + 5.0 * done / max(1, total),
+                    f"Assembling PDF… {done}/{total} pages",
+                )
+
+        doc.set_metadata(
+            {
+                "title": title,
+                "author": "",
+                "subject": "",
+                "keywords": "",
+                "creator": APP_NAME,
+                "producer": "PyMuPDF",
+            }
+        )
+        progress(99.0, "Saving PDF…")
+        doc.save(str(final_path), garbage=3, deflate=True)
+    finally:
+        try:
+            doc.close()
+        except Exception:
+            pass
+        for source in source_docs.values():
+            try:
+                source.close()
+            except Exception:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# Main entry point
+# ---------------------------------------------------------------------------
+
+_BASE_CSS = _build_base_css()
+
+
+def download_document(
+    url_text: str,
+    output_dir: str | os.PathLike,
+    options: Optional[DownloadOptions] = None,
+    progress: Optional[ProgressCallback] = None,
+    log: Optional[LogCallback] = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> DownloadResult:
+    """Download a Scribd document and save it as a PDF.
+
+    Raises DownloadError (with a user-facing message) on failure and
+    CancelledError when ``cancel_event`` is set.
+    """
+    options = options or DownloadOptions()
+    progress = progress or _noop
+    log = log or _noop
+    cancel = cancel_event or threading.Event()
+    started = time.time()
+
+    url, doc_id = normalize_scribd_url(url_text)
+    log(f"Contacting Scribd: {url}")
+    progress(1.0, "Contacting Scribd…")
+
+    html, final_url = _fetch_document_html(
+        url, doc_id, log, cancel
+    )
+    if final_url and final_url != url:
+        log(f"Loaded: {final_url}")
+
+    pages, fonts, asset_prefix, font_hosts, title = parse_document_html(html)
+    if not pages:
+        raise DownloadError(
+            "No downloadable pages were found on that Scribd page. "
+            "The document may be private, removed or unavailable."
+        )
+    if any(p.width <= 0 or p.height <= 0 for p in pages):
+        # Fall back to the most common page size for malformed entries.
+        sizes = [p for p in pages if p.width > 0 and p.height > 0]
+        fallback_w = sizes[0].width if sizes else 900
+        fallback_h = sizes[0].height if sizes else 1200
+        for page in pages:
+            if page.width <= 0:
+                page.width = fallback_w
+            if page.height <= 0:
+                page.height = fallback_h
+
+    title = (title or f"scribd-document-{doc_id}").strip()
+    total = len(pages)
+    log(f"Document: “{title}” — {total} pages")
+    progress(3.0, f"Found “{title}” ({total} pages)")
+
+    blurred = sum(1 for p in pages if p.blur)
+    if blurred:
+        log(
+            f"Note: Scribd marks {blurred} page(s) as blurred preview pages; "
+            "they are reproduced as provided by Scribd."
+        )
+
+    browser: Optional[str] = None
+    if any(p.font_ids for p in pages):
+        browser = find_browser(options.browser_path)
+        if not browser:
+            raise DownloadError(BROWSER_MISSING_MSG)
+        log(f"Browser for text rendering: {browser}")
+
+    out_dir = Path(output_dir).expanduser()
+    try:
+        out_dir = out_dir.resolve()
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise DownloadError(f"Could not use the output folder:\n{out_dir}\n\n{exc}") from exc
+    if not out_dir.is_dir():
+        raise DownloadError(f"Output path is not a folder:\n{out_dir}")
+
+    temp_dir = Path(tempfile.mkdtemp(prefix="scribd_dl_"))
+    part_path: Optional[Path] = None
+    executor: Optional[ThreadPoolExecutor] = None
+    profile_lock: Optional[_ProfileLock] = None
+    profile_dir: Optional[Path] = None
+
+    try:
+        # ---- 1. Page bodies (JSONP) -------------------------------------
+        progress(4.0, f"Downloading page data… 0/{total}")
+        executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
+        futures = {
+            executor.submit(
+                _fetch_page_body,
+                page,
+                cancel,
+                options.retries,
+                options.timeout,
+            ): page
+            for page in pages
+        }
+        done = 0
+        try:
+            for future in as_completed(futures):
+                _check_cancel(cancel)
+                page = futures[future]
+                page.body_html = future.result()
+                done += 1
+                progress(
+                    4.0 + 18.0 * done / total,
+                    f"Downloading page data… {done}/{total}",
+                )
+        finally:
+            if cancel.is_set():
+                executor.shutdown(wait=False, cancel_futures=True)
+            else:
+                executor.shutdown(wait=True, cancel_futures=True)
+            executor = None
+
+        if done != total:
+            raise DownloadError("Some page data could not be downloaded.")
+
+        for page in pages:
+            _prepare_page_body(page.body_html, page)
+
+        html_pages = [p for p in pages if p.is_html]
+        image_pages = [p for p in pages if not p.is_html]
+        log(
+            f"Pages: {len(html_pages)} rendered from text/image layers, "
+            f"{len(image_pages)} image-only"
+        )
+
+        if not html_pages:
+            browser = None  # no browser needed for pure scanned documents
+
+        # ---- 2. Fonts ----------------------------------------------------
+        used_font_ids: set[str] = set()
+        for page in html_pages:
+            used_font_ids.update(page.font_ids)
+            used_font_ids.update(re.findall(r"\bff(\d+)\b", page.body_html))
+        font_css = ""
+        if used_font_ids:
+            progress(23.0, f"Downloading fonts… ({len(used_font_ids)})")
+            log(f"Downloading {len(used_font_ids)} embedded font(s)…")
+            font_css = fetch_font_css(
+                used_font_ids,
+                fonts,
+                asset_prefix,
+                font_hosts,
+                cancel,
+                log,
+                retries=options.retries,
+                timeout=options.timeout,
+            )
+        font_rules = _build_font_rules(used_font_ids, fonts)
+        (temp_dir / "fonts.css").write_text(
+            (font_css + "\n" + font_rules).strip() + "\n", encoding="utf-8"
+        )
+
+        # ---- 3. Images ---------------------------------------------------
+        all_image_urls: list[str] = []
+        seen_urls: set[str] = set()
+        for page in pages:
+            for image_url in page.image_urls:
+                if image_url not in seen_urls:
+                    seen_urls.add(image_url)
+                    all_image_urls.append(image_url)
+
+        downloaded: dict[str, str] = {}
+        if all_image_urls:
+            log(
+                f"Downloading {len(all_image_urls)} page image(s) at full quality…"
+            )
+            progress(27.0, f"Downloading images… 0/{len(all_image_urls)}")
+            executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
+            img_futures = {
+                executor.submit(
+                    download_image,
+                    image_url,
+                    temp_dir,
+                    cancel,
+                    options.retries,
+                    options.timeout,
+                ): image_url
+                for image_url in all_image_urls
+            }
+            img_done = 0
+            try:
+                for future in as_completed(img_futures):
+                    _check_cancel(cancel)
+                    image_url = img_futures[future]
+                    downloaded[image_url] = future.result()
+                    img_done += 1
+                    progress(
+                        27.0 + 29.0 * img_done / len(all_image_urls),
+                        f"Downloading images… {img_done}/{len(all_image_urls)}",
+                    )
+            finally:
+                if cancel.is_set():
+                    executor.shutdown(wait=False, cancel_futures=True)
+                else:
+                    executor.shutdown(wait=True, cancel_futures=True)
+                executor = None
+
+        for page in pages:
+            page.local_images = [
+                downloaded[u] for u in page.image_urls if u in downloaded
+            ]
+            if page.is_html and downloaded:
+                page.body_html = rewrite_images(page.body_html, downloaded)
+            elif page.is_html and not page.image_urls:
+                page.body_html = rewrite_images(page.body_html, {})
+
+        # Make sure a browser exists if any page unexpectedly needs HTML.
+        if html_pages and not browser:
+            browser = find_browser(options.browser_path)
+            if not browser:
+                raise DownloadError(BROWSER_MISSING_MSG)
+
+        # ---- 4. Render text/HTML pages -----------------------------------
+        rendered: dict[int, tuple[Path, int]] = {}
+        if html_pages and browser:
+            batch_size = max(1, options.batch_size)
+            batches = [
+                html_pages[i:i + batch_size]
+                for i in range(0, len(html_pages), batch_size)
+            ]
+            log(
+                f"Rendering {len(html_pages)} page(s) with "
+                f"{Path(browser).name} in {len(batches)} batch(es)…"
+            )
+            # Use a persistent browser profile in the user's cache folder so
+            # batches reuse warm caches and temporary folders stay tiny.
+            # (Temporary folders can get restrictive AppContainer ACLs on
+            # Windows, which would make cleanup fail.)  A lock lets parallel
+            # app instances fall back to a private temp profile.
+            shared_profile = _shared_browser_profile()
+            profile_lock = _ProfileLock(shared_profile)
+            if profile_lock.acquire():
+                profile_dir = shared_profile
+            else:
+                # Another app instance is rendering right now; use a private
+                # profile in the same cache folder instead of waiting.
+                profile_dir = shared_profile.parent / (
+                    f"browser-profile-{os.getpid()}-{int(time.time() * 1000)}"
+                )
+                profile_lock = None
+
+            rendered_pages = 0
+            for batch_index, batch in enumerate(batches, 1):
+                _check_cancel(cancel)
+                progress(
+                    58.0 + 34.0 * rendered_pages / len(html_pages),
+                    f"Rendering pages with browser… batch {batch_index}/{len(batches)}",
+                )
+                rendered_map = _render_group(
+                    batch,
+                    f"b{batch_index:03d}",
+                    temp_dir,
+                    browser,
+                    profile_dir,
+                    cancel,
+                    options,
+                )
+                _check_cancel(cancel)
+                rendered.update(rendered_map)
+                rendered_pages += len(batch)
+                progress(
+                    58.0 + 34.0 * rendered_pages / len(html_pages),
+                    f"Rendering pages with browser… {rendered_pages}/{len(html_pages)}",
+                )
+            log(f"Rendered {len(rendered)} page(s).")
+
+        # ---- 5. Assemble the final PDF -----------------------------------
+        _check_cancel(cancel)
+        final_path = _unique_output_path(out_dir, title, doc_id)
+        part_path = final_path.with_name(final_path.name + ".part")
+        try:
+            if part_path.exists():
+                part_path.unlink()
+        except OSError:
+            pass
+        progress(94.0, "Assembling PDF…")
+        try:
+            _assemble_pdf(
+                part_path,
+                pages,
+                rendered,
+                temp_dir,
+                title,
+                cancel,
+                progress,
+            )
+            _check_cancel(cancel)
+            os.replace(part_path, final_path)
+        except BaseException:
+            try:
+                if part_path.exists():
+                    part_path.unlink()
+            except OSError:
+                pass
+            raise
+
+        elapsed = time.time() - started
+        try:
+            size_mb = final_path.stat().st_size / (1024 * 1024)
+            log(
+                f"Saved {final_path.name} — {total} pages, "
+                f"{size_mb:.1f} MB, {elapsed:.0f}s"
+            )
+        except OSError:
+            pass
+        progress(100.0, "Done")
+        return DownloadResult(
+            path=final_path,
+            title=title,
+            page_count=total,
+            elapsed=elapsed,
+            text_pages=len(html_pages) if rendered else 0,
+            image_pages=len(image_pages),
+        )
+
+    finally:
+        if profile_lock is not None:
+            profile_lock.release()
+        # Remove a private fallback profile if one was created.
+        try:
+            shared_parent = _shared_browser_profile().parent
+            if (
+                profile_dir is not None
+                and profile_dir.parent == shared_parent
+                and profile_dir != _shared_browser_profile()
+            ):
+                rmtree_force(profile_dir)
+        except Exception:
+            pass
+        if options.keep_temp:
+            log(f"Temporary files kept at: {temp_dir}")
+        else:
+            rmtree_force(temp_dir)
+            if temp_dir.exists():
+                # Give Windows/browser helper processes a moment to release
+                # handles, then try once more.
+                time.sleep(0.6)
+                rmtree_force(temp_dir)
+            if temp_dir.exists():
+                log(
+                    "Note: a few locked browser files could not be removed "
+                    f"automatically: {temp_dir}"
+                )
