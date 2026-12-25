@@ -240,6 +240,32 @@ TRANSLATIONS = {
         "Doppelklicke ein fertiges Element, um es zu öffnen. Rechtsklick auf "
         "eine Zeile für mehr Aktionen."
     ),
+    "gui.retry_failed": "Fehlgeschlagene wiederholen",
+    "gui.remove_finished": "Fertige entfernen",
+    "gui.copy_log": "Protokoll kopieren",
+    "gui.save_log": "Protokoll speichern…",
+    "gui.notify_finished": "Ton + Blinken bei Abschluss",
+    "gui.open_when_finished": "Ordner bei Abschluss öffnen",
+    "gui.no_failed_info": (
+        "Es gibt keine fehlgeschlagenen oder abgebrochenen Elemente zum "
+        "Wiederholen."
+    ),
+    "gui.removed_finished_log": (
+        "{count} fertige Element(e) aus der Warteschlange entfernt."
+    ),
+    "gui.log_copied": "Aktivitätsprotokoll in die Zwischenablage kopiert.",
+    "gui.log_copy_error": (
+        "Das Aktivitätsprotokoll konnte nicht in die Zwischenablage kopiert "
+        "werden:\n{error}"
+    ),
+    "gui.log_saved": "Aktivitätsprotokoll gespeichert unter: {path}",
+    "gui.log_save_error": (
+        "Das Aktivitätsprotokoll konnte nicht gespeichert werden:\n"
+        "{path}\n\n{error}"
+    ),
+    "gui.save_log_title": "Aktivitätsprotokoll speichern",
+    "gui.filetype_text": "Textdateien",
+    "gui.filetype_all": "Alle Dateien",
     "gui.activity": "Aktivität",
     "gui.ready_status": (
         "Bereit — füge oben Links ein, füge sie zur Warteschlange hinzu und "

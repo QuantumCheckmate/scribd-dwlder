@@ -239,6 +239,30 @@ TRANSLATIONS = {
         "Double-cliquez sur un élément terminé pour l’ouvrir. Clic droit sur "
         "une ligne pour plus d’actions."
     ),
+    "gui.retry_failed": "Réessayer les échecs",
+    "gui.remove_finished": "Retirer les terminés",
+    "gui.copy_log": "Copier le journal",
+    "gui.save_log": "Enregistrer le journal…",
+    "gui.notify_finished": "Son + clignotement à la fin",
+    "gui.open_when_finished": "Ouvrir le dossier à la fin",
+    "gui.no_failed_info": (
+        "Aucun élément échoué ou annulé à réessayer."
+    ),
+    "gui.removed_finished_log": (
+        "{count} élément(s) terminé(s) retiré(s) de la file."
+    ),
+    "gui.log_copied": "Journal d’activité copié dans le presse-papiers.",
+    "gui.log_copy_error": (
+        "Impossible de copier le journal d’activité dans le presse-papiers :\n"
+        "{error}"
+    ),
+    "gui.log_saved": "Journal d’activité enregistré dans : {path}",
+    "gui.log_save_error": (
+        "Impossible d’enregistrer le journal d’activité :\n{path}\n\n{error}"
+    ),
+    "gui.save_log_title": "Enregistrer le journal d’activité",
+    "gui.filetype_text": "Fichiers texte",
+    "gui.filetype_all": "Tous les fichiers",
     "gui.activity": "Activité",
     "gui.ready_status": (
         "Prêt — collez les liens ci-dessus, ajoutez-les à la file et cliquez "

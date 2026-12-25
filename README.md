@@ -78,10 +78,18 @@ If one document fails (for example a removed or mistyped link), the other
 documents continue. Failed items are marked in red, the reason is shown in the
 Activity panel, and a summary lists them when the batch ends. Failed or
 cancelled items stay in the queue so you can retry just them (select them and
-click **Download Selected**) or retry the whole queue with **Download All**
-after fixing their folder or name (for a mistyped link, remove the failed row
-and add the corrected link). **Cancel** stops all running downloads and removes
-incomplete PDFs.
+click **Download Selected**, click **Retry failed**, or right-click a row),
+remove finished rows with **Remove finished**, or retry the whole queue with
+**Download All** after fixing their folder or name (for a mistyped link, remove
+the failed row and add the corrected link). **Cancel** stops all running
+downloads and removes incomplete PDFs. Both **Retry failed** and **Remove
+finished** are also available from the queue right-click menu.
+
+Use the checkboxes above the queue to turn on **Sound + flash when finished**
+(an alert and a flashing taskbar button when a batch ends) and **Open folder
+when finished** (opens the destination folder of the saved PDFs). The
+**Copy log** and **Save log…** buttons in the Activity header copy the whole
+log to the clipboard or save it as a UTF-8 text file for troubleshooting.
 
 The GUI uses a dark theme by default. Use the **Dark theme** switch in the
 top-right corner to toggle between dark and light appearance at any time,

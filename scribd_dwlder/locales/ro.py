@@ -240,6 +240,29 @@ TRANSLATIONS = {
         "Dublu-clic pe un element finalizat pentru a-l deschide. Clic dreapta "
         "pe un rând pentru mai multe acțiuni."
     ),
+    "gui.retry_failed": "Reîncearcă eșuatele",
+    "gui.remove_finished": "Elimină finalizatele",
+    "gui.copy_log": "Copiază jurnalul",
+    "gui.save_log": "Salvează jurnalul…",
+    "gui.notify_finished": "Sunet + clipire la finalizare",
+    "gui.open_when_finished": "Deschide dosarul la finalizare",
+    "gui.no_failed_info": (
+        "Nu există elemente eșuate sau anulate de reîncercat."
+    ),
+    "gui.removed_finished_log": (
+        "S-au eliminat {count} element(e) finalizate din coadă."
+    ),
+    "gui.log_copied": "Jurnalul de activitate a fost copiat în clipboard.",
+    "gui.log_copy_error": (
+        "Nu s-a putut copia jurnalul de activitate în clipboard:\n{error}"
+    ),
+    "gui.log_saved": "Jurnalul de activitate a fost salvat la: {path}",
+    "gui.log_save_error": (
+        "Nu s-a putut salva jurnalul de activitate:\n{path}\n\n{error}"
+    ),
+    "gui.save_log_title": "Salvează jurnalul de activitate",
+    "gui.filetype_text": "Fișiere text",
+    "gui.filetype_all": "Toate fișierele",
     "gui.activity": "Activitate",
     "gui.ready_status": (
         "Pregătit — lipește linkurile sus, adaugă-le în coadă și apasă "

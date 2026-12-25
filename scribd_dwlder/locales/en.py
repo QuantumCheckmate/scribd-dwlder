@@ -213,6 +213,27 @@ TRANSLATIONS = {
         "Double-click a finished item to open it. Right-click a row for more "
         "actions."
     ),
+    "gui.retry_failed": "Retry failed",
+    "gui.remove_finished": "Remove finished",
+    "gui.copy_log": "Copy log",
+    "gui.save_log": "Save log…",
+    "gui.notify_finished": "Sound + flash when finished",
+    "gui.open_when_finished": "Open folder when finished",
+    "gui.no_failed_info": "There are no failed or cancelled items to retry.",
+    "gui.removed_finished_log": (
+        "Removed {count} finished item(s) from the queue."
+    ),
+    "gui.log_copied": "Activity log copied to the clipboard.",
+    "gui.log_copy_error": (
+        "Could not copy the activity log to the clipboard:\n{error}"
+    ),
+    "gui.log_saved": "Activity log saved to: {path}",
+    "gui.log_save_error": (
+        "Could not save the activity log:\n{path}\n\n{error}"
+    ),
+    "gui.save_log_title": "Save activity log",
+    "gui.filetype_text": "Text files",
+    "gui.filetype_all": "All files",
     "gui.activity": "Activity",
     "gui.ready_status": (
         "Ready — paste links above, add them to the queue and click Download All."

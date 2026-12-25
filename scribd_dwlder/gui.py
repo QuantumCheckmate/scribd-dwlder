@@ -218,6 +218,12 @@ class ScribdDownloaderGUI:
 
         self.shared_folder_var = tk.StringVar(value=saved_shared.strip())
         self.language_var = tk.StringVar(value=LANGUAGES[self.language])
+        self.notify_finished_var = tk.BooleanVar(
+            value=bool(self._saved_settings.get("notify_finished", False))
+        )
+        self.open_when_finished_var = tk.BooleanVar(
+            value=bool(self._saved_settings.get("open_when_finished", False))
+        )
 
         self._configure_window()
         self._build_ui()
@@ -312,6 +318,12 @@ class ScribdDownloaderGUI:
         self.download_btn.configure(text=t("gui.download_all"))
         self.download_selected_btn.configure(text=t("gui.download_selected"))
         self.cancel_btn.configure(text=t("gui.cancel"))
+        self.retry_failed_btn.configure(text=t("gui.retry_failed"))
+        self.remove_finished_btn.configure(text=t("gui.remove_finished"))
+        self.copy_log_btn.configure(text=t("gui.copy_log"))
+        self.save_log_btn.configure(text=t("gui.save_log"))
+        self.notify_finished_check.configure(text=t("gui.notify_finished"))
+        self.open_when_finished_check.configure(text=t("gui.open_when_finished"))
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
         self.footer_hint_label.configure(text=t("gui.footer_hint"))
@@ -583,6 +595,15 @@ class ScribdDownloaderGUI:
                 if kind == "label":
                     bg, fg = self._label_colors(role)
                     widget.configure(bg=bg, fg=fg)
+                elif kind == "checkbutton":
+                    widget.configure(
+                        bg=palette["bg"],
+                        fg=palette["text"],
+                        activebackground=palette["bg"],
+                        activeforeground=palette["text"],
+                        selectcolor=palette["entry_bg"],
+                        disabledforeground=palette["text_muted"],
+                    )
                 elif kind == "log_frame":
                     widget.configure(
                         bg=palette["log_bg"],
@@ -700,8 +721,8 @@ class ScribdDownloaderGUI:
         self.root.grid_rowconfigure(0, weight=1)
         self.root.grid_columnconfigure(0, weight=1)
         outer.grid_columnconfigure(0, weight=1)
-        outer.grid_rowconfigure(7, weight=3)   # download queue
-        outer.grid_rowconfigure(12, weight=2)  # activity log
+        outer.grid_rowconfigure(8, weight=3)   # download queue
+        outer.grid_rowconfigure(13, weight=2)  # activity log
 
         # Header with language selector and theme toggle
         header = ttk.Frame(outer)
@@ -906,6 +927,44 @@ class ScribdDownloaderGUI:
         )
         self.clear_btn.pack(side="left", padx=(5, 0))
 
+        # Queue housekeeping + completion options
+        tools_row = ttk.Frame(outer)
+        tools_row.grid(row=7, column=0, sticky="ew", pady=(0, 8))
+        tools_row.grid_columnconfigure(2, weight=1)
+        self.retry_failed_btn = ttk.Button(
+            tools_row,
+            text=t("gui.retry_failed"),
+            command=self._retry_failed,
+        )
+        self.retry_failed_btn.grid(row=0, column=0, sticky="w")
+        self.remove_finished_btn = ttk.Button(
+            tools_row,
+            text=t("gui.remove_finished"),
+            command=self._remove_finished,
+        )
+        self.remove_finished_btn.grid(row=0, column=1, padx=(6, 0), sticky="w")
+        completion_opts = ttk.Frame(tools_row)
+        completion_opts.grid(row=0, column=3, sticky="e")
+        check_style = {
+            "variable": self.notify_finished_var,
+            "font": (FONT_FAMILY, 9),
+            "bd": 0,
+            "highlightthickness": 0,
+            "cursor": "hand2",
+        }
+        self.notify_finished_check = tk.Checkbutton(
+            completion_opts, text=t("gui.notify_finished"), **check_style
+        )
+        self._themed.append((self.notify_finished_check, "checkbutton", ""))
+        self.notify_finished_check.pack(side="left")
+        open_style = dict(check_style)
+        open_style["variable"] = self.open_when_finished_var
+        self.open_when_finished_check = tk.Checkbutton(
+            completion_opts, text=t("gui.open_when_finished"), **open_style
+        )
+        self._themed.append((self.open_when_finished_check, "checkbutton", ""))
+        self.open_when_finished_check.pack(side="left", padx=(10, 0))
+
         # Queue tree
         p = self._palette()
         queue_frame = tk.Frame(
@@ -915,7 +974,7 @@ class ScribdDownloaderGUI:
             highlightthickness=1,
         )
         self._themed.append((queue_frame, "queue_frame", ""))
-        queue_frame.grid(row=7, column=0, sticky="nsew")
+        queue_frame.grid(row=8, column=0, sticky="nsew")
         queue_frame.grid_rowconfigure(0, weight=1)
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -954,7 +1013,7 @@ class ScribdDownloaderGUI:
 
         # Action row
         action_row = ttk.Frame(outer)
-        action_row.grid(row=8, column=0, sticky="ew", pady=(12, 8))
+        action_row.grid(row=9, column=0, sticky="ew", pady=(0, 8))
         action_row.grid_columnconfigure(3, weight=1)
         palette = self._palette()
         self.download_btn = tk.Button(
@@ -1004,7 +1063,7 @@ class ScribdDownloaderGUI:
         self.progress = ttk.Progressbar(
             outer, mode="determinate", maximum=100.0, value=0.0
         )
-        self.progress.grid(row=9, column=0, sticky="ew")
+        self.progress.grid(row=10, column=0, sticky="ew")
         self.status_label = self._make_label(
             outer,
             self._status_spec(),
@@ -1012,16 +1071,29 @@ class ScribdDownloaderGUI:
             font=(FONT_FAMILY, 10),
             anchor="w",
         )
-        self.status_label.grid(row=10, column=0, sticky="ew", pady=(6, 10))
+        self.status_label.grid(row=11, column=0, sticky="ew", pady=(6, 10))
 
         # Activity log
+        activity_header = ttk.Frame(outer)
+        activity_header.grid(row=12, column=0, sticky="ew", pady=(0, 5))
+        activity_header.grid_columnconfigure(0, weight=1)
         self.activity_label = self._make_label(
-            outer,
+            activity_header,
             t("gui.activity"),
             "heading",
             font=(FONT_FAMILY, 10, "bold"),
         )
-        self.activity_label.grid(row=11, column=0, sticky="w", pady=(0, 5))
+        self.activity_label.grid(row=0, column=0, sticky="w")
+        log_btns = ttk.Frame(activity_header)
+        log_btns.grid(row=0, column=1, sticky="e")
+        self.copy_log_btn = ttk.Button(
+            log_btns, text=t("gui.copy_log"), command=self._copy_log
+        )
+        self.copy_log_btn.pack(side="left")
+        self.save_log_btn = ttk.Button(
+            log_btns, text=t("gui.save_log"), command=self._save_log
+        )
+        self.save_log_btn.pack(side="left", padx=(6, 0))
         p = self._palette()
         log_frame = tk.Frame(
             outer,
@@ -1030,7 +1102,7 @@ class ScribdDownloaderGUI:
             highlightthickness=1,
         )
         self._themed.append((log_frame, "log_frame", ""))
-        log_frame.grid(row=12, column=0, sticky="nsew")
+        log_frame.grid(row=13, column=0, sticky="nsew")
         log_frame.grid_rowconfigure(0, weight=1)
         log_frame.grid_columnconfigure(0, weight=1)
         self.log_text = tk.Text(
@@ -1061,7 +1133,7 @@ class ScribdDownloaderGUI:
 
         # Footer
         footer = ttk.Frame(outer)
-        footer.grid(row=13, column=0, sticky="ew", pady=(10, 0))
+        footer.grid(row=14, column=0, sticky="ew", pady=(10, 0))
         footer.grid_columnconfigure(2, weight=1)
         self.open_pdf_btn = ttk.Button(
             footer, text=t("gui.open_pdf"), width=12, command=self._open_pdf
@@ -1591,6 +1663,21 @@ class ScribdDownloaderGUI:
             command=self._remove_selected,
             state="normal" if idle and selected else "disabled",
         )
+        menu.add_separator()
+        retryable = any(
+            task.status in ("Failed", "Cancelled") for task in self.tasks
+        )
+        has_done = any(task.status == "Done" for task in self.tasks)
+        menu.add_command(
+            label=t("gui.retry_failed"),
+            command=self._retry_failed,
+            state="normal" if idle and retryable else "disabled",
+        )
+        menu.add_command(
+            label=t("gui.remove_finished"),
+            command=self._remove_finished,
+            state="normal" if idle and has_done else "disabled",
+        )
         return menu
 
     def _set_selected_folder(self) -> None:
@@ -1754,6 +1841,92 @@ class ScribdDownloaderGUI:
         self._append_log_key("gui.cleared_items", tag="muted", count=count)
         self._set_status_key("gui.queue_cleared")
 
+    def _retry_failed(self) -> None:
+        if self.busy:
+            return
+        targets = [
+            task
+            for task in self.tasks
+            if task.status in ("Failed", "Cancelled")
+        ]
+        if not targets:
+            messagebox.showinfo(
+                APP_NAME,
+                t("gui.no_failed_info"),
+                parent=self.root,
+            )
+            return
+        self._start_tasks(targets)
+
+    def _remove_finished(self) -> None:
+        if self.busy:
+            return
+        done = [task for task in self.tasks if task.status == "Done"]
+        if not done:
+            return
+        done_ids = {task.id for task in done}
+        for task in done:
+            self.task_by_id.pop(task.id, None)
+            if self.tree.exists(str(task.id)):
+                self.tree.delete(str(task.id))
+        self.tasks = [task for task in self.tasks if task.id not in done_ids]
+        if not any(task.status == "Done" for task in self.tasks):
+            self.last_pdf = None
+        self._update_queue_controls()
+        self._update_footer_buttons()
+        self._append_log_key(
+            "gui.removed_finished_log", tag="muted", count=len(done)
+        )
+        if not self.tasks:
+            self._set_status_key("gui.queue_cleared")
+
+    def _copy_log(self) -> None:
+        text = self.log_text.get("1.0", "end").strip()
+        if not text:
+            return
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            self.root.update_idletasks()
+        except tk.TclError as exc:
+            messagebox.showerror(
+                APP_NAME,
+                t("gui.log_copy_error", error=exc),
+                parent=self.root,
+            )
+            return
+        self._append_log_key("gui.log_copied", tag="muted")
+
+    def _save_log(self) -> None:
+        text = self.log_text.get("1.0", "end").strip()
+        if not text:
+            return
+        initial_dir = self._shared_folder_text()
+        path = filedialog.asksaveasfilename(
+            parent=self.root,
+            title=t("gui.save_log_title"),
+            initialdir=initial_dir,
+            initialfile="scribd-downloader-log.txt",
+            defaultextension=".txt",
+            filetypes=[
+                (t("gui.filetype_text"), "*.txt"),
+                (t("gui.filetype_all"), "*.*"),
+            ],
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+        except OSError as exc:
+            messagebox.showerror(
+                APP_NAME,
+                t("gui.log_save_error", path=path, error=exc),
+                parent=self.root,
+            )
+            return
+        self._append_log_key("gui.log_saved", tag="muted", path=path)
+
     def _update_queue_controls(self) -> None:
         if not hasattr(self, "tree"):
             return
@@ -1781,6 +1954,10 @@ class ScribdDownloaderGUI:
                 widget.state(["disabled"])
 
         idle = not self.busy
+        retryable = any(
+            task.status in ("Failed", "Cancelled") for task in self.tasks
+        )
+        has_done = any(task.status == "Done" for task in self.tasks)
         set_enabled(self.add_btn, idle)
         set_enabled(self.paste_btn, idle)
         set_enabled(self.browse_btn, idle)
@@ -1791,6 +1968,11 @@ class ScribdDownloaderGUI:
         set_enabled(self.default_name_btn, idle and has_custom_name)
         set_enabled(self.remove_btn, idle and has_selection)
         set_enabled(self.clear_btn, idle and total > 0)
+        set_enabled(self.retry_failed_btn, idle and retryable)
+        set_enabled(self.remove_finished_btn, idle and has_done)
+        has_log = bool(self._log_entries)
+        set_enabled(self.copy_log_btn, has_log)
+        set_enabled(self.save_log_btn, has_log)
 
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):
@@ -2179,58 +2361,131 @@ class ScribdDownloaderGUI:
             tag="success" if not failed else "error",
         )
 
-        if failed:
-            lines = []
-            for task in run_tasks:
-                if task.status == "Failed":
-                    first_line = (
-                        (task.error or t("gui.unknown_error"))
-                        .strip()
-                        .splitlines()[0]
+        try:
+            if failed:
+                lines = []
+                for task in run_tasks:
+                    if task.status == "Failed":
+                        first_line = (
+                            (task.error or t("gui.unknown_error"))
+                            .strip()
+                            .splitlines()[0]
+                        )
+                        lines.append(f"#{task.id}: {first_line}")
+                detail = "\n".join(lines[:6])
+                if len(lines) > 6:
+                    detail += t("gui.more_failures", count=len(lines) - 6)
+                messagebox.showwarning(
+                    t("gui.failed_dialog_title"),
+                    t(
+                        "gui.failed_dialog_body",
+                        saved=succeeded,
+                        failed=failed,
+                        detail=detail,
+                    ),
+                    parent=self.root,
+                )
+            else:
+                saved_tasks = [t for t in run_tasks if t.status == "Done"]
+                if len(saved_tasks) == 1:
+                    task = saved_tasks[0]
+                    messagebox.showinfo(
+                        t("gui.download_complete_title"),
+                        t(
+                            "gui.download_complete_body",
+                            path=task.result_path,
+                            pages=task.page_count,
+                            size=task.size_mb,
+                        ),
+                        parent=self.root,
                     )
-                    lines.append(f"#{task.id}: {first_line}")
-            detail = "\n".join(lines[:6])
-            if len(lines) > 6:
-                detail += t("gui.more_failures", count=len(lines) - 6)
-            messagebox.showwarning(
-                t("gui.failed_dialog_title"),
-                t(
-                    "gui.failed_dialog_body",
-                    saved=succeeded,
-                    failed=failed,
-                    detail=detail,
-                ),
-                parent=self.root,
-            )
-            return
+                elif saved_tasks:
+                    listed = "\n".join(
+                        str(t.result_path) for t in saved_tasks[:8]
+                    )
+                    if len(saved_tasks) > 8:
+                        listed += t(
+                            "gui.more_files", count=len(saved_tasks) - 8
+                        )
+                    messagebox.showinfo(
+                        t("gui.downloads_complete_title"),
+                        t(
+                            "gui.downloads_complete_body",
+                            count=len(saved_tasks),
+                            listed=listed,
+                        ),
+                        parent=self.root,
+                    )
+        finally:
+            self._after_batch_complete(run_tasks)
 
-        saved_tasks = [t for t in run_tasks if t.status == "Done"]
-        if not saved_tasks:
+    def _play_completion_alert(self) -> None:
+        try:
+            if sys.platform.startswith("win"):
+                try:
+                    import winsound
+
+                    winsound.MessageBeep(winsound.MB_ICONASTERISK)
+                except Exception:
+                    self.root.bell()
+                self._flash_taskbar()
+            else:
+                self.root.bell()
+        except Exception:
+            pass
+
+    def _flash_taskbar(self) -> None:
+        if not sys.platform.startswith("win"):
             return
-        if len(saved_tasks) == 1:
-            task = saved_tasks[0]
-            messagebox.showinfo(
-                t("gui.download_complete_title"),
-                t(
-                    "gui.download_complete_body",
-                    path=task.result_path,
-                    pages=task.page_count,
-                    size=task.size_mb,
-                ),
-                parent=self.root,
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            hwnd = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+
+            class FLASHWINFO(ctypes.Structure):
+                _fields_ = [
+                    ("cbSize", wintypes.UINT),
+                    ("hwnd", wintypes.HWND),
+                    ("dwFlags", wintypes.DWORD),
+                    ("uCount", wintypes.UINT),
+                    ("dwTimeout", wintypes.DWORD),
+                ]
+
+            info = FLASHWINFO(
+                ctypes.sizeof(FLASHWINFO),
+                hwnd,
+                0x00000003 | 0x0000000C,  # FLASHW_ALL | FLASHW_TIMERNOFG
+                5,
+                0,
             )
-        else:
-            listed = "\n".join(str(t.result_path) for t in saved_tasks[:8])
-            if len(saved_tasks) > 8:
-                listed += t("gui.more_files", count=len(saved_tasks) - 8)
-            messagebox.showinfo(
-                t("gui.downloads_complete_title"),
-                t(
-                    "gui.downloads_complete_body",
-                    count=len(saved_tasks),
-                    listed=listed,
-                ),
-                parent=self.root,
+            user32.FlashWindowEx(ctypes.byref(info))
+        except Exception:
+            pass
+
+    def _after_batch_complete(self, run_tasks: list[QueueTask]) -> None:
+        if self.notify_finished_var.get():
+            self._play_completion_alert()
+        if not self.open_when_finished_var.get():
+            return
+        folder: Path | None = None
+        for task in reversed(run_tasks):
+            if (
+                task.status == "Done"
+                and task.result_path
+                and task.result_path.parent.is_dir()
+            ):
+                folder = task.result_path.parent
+                break
+        if folder is None:
+            folder = Path(self._shared_folder_text()).expanduser()
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            _open_path(folder)
+        except Exception as exc:
+            self._append_log_key(
+                "gui.open_folder_error", tag="error", error=exc
             )
 
     def _handle_batch_cancelled(self) -> None:
@@ -2360,6 +2615,8 @@ class ScribdDownloaderGUI:
             "window": {"width": width, "height": height},
             "next_task_id": self._next_task_id,
             "queue": queue_items,
+            "notify_finished": bool(self.notify_finished_var.get()),
+            "open_when_finished": bool(self.open_when_finished_var.get()),
         }
 
     def _save_settings(self) -> None:
