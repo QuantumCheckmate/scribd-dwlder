@@ -1,10 +1,12 @@
 # Scribd PDF Downloader
 
 A simple GUI (and command-line) tool that saves public Scribd documents as
-high-quality PDF files.
+high-quality PDF files, including several documents at once.
 
 - Works with `https://www.scribd.com/doc/…`, `https://www.scribd.com/document/…`
   and locale links such as `https://ro.scribd.com/document/…`.
+- Downloads multiple documents simultaneously, all into one shared folder or
+  with a separate folder for each document anywhere on the PC.
 - Text-based pages are rendered with your installed Microsoft Edge or Google
   Chrome, so text stays sharp and selectable and embedded fonts are preserved.
 - Scanned/image-only pages are placed directly into the PDF at full quality
@@ -37,34 +39,67 @@ pythonw run.py
 If you prefer to use `python run.py` from a terminal, that works too and shows
 startup errors in the terminal.
 
-1. Paste a Scribd link into **Document link** (or press **Paste**).
-2. Choose where the PDF should be saved (defaults to your Downloads folder).
-3. Click **Download PDF**.
-4. When it finishes, use **Open PDF** or **Open Folder**.
+1. Paste one or more Scribd links into **Document links** (one per line or
+   separated by spaces). **Paste** reads links from your clipboard, and
+   **Add to queue** (or `Ctrl+Enter`) puts them in the queue. Links that are
+   already queued are skipped.
+2. Choose a **Shared save folder** for the queue (defaults to your Downloads
+   folder). To save a document somewhere else, select it in the queue and click
+   **Set folder…**; **Use shared** switches it back to the shared folder.
+   `Ctrl`/`Shift`-click selects several queue items at once.
+3. Click **Download All**. Up to two documents download at the same time, each
+   with its own status and progress in the queue, plus an overall progress bar.
+   If **Document links** still contains text when you click **Download All**,
+   those links are added to the queue and started too.
+4. Double-click a finished item to open its PDF, or use **Open PDF** /
+   **Open Folder** for the selected item. Double-clicking an item that is not
+   finished opens the folder chooser for it.
+
+If one document fails (for example a removed or mistyped link), the other
+documents continue. Failed items are marked in red, the reason is shown in the
+Activity panel, and a summary lists them when the batch ends. Failed or
+cancelled items stay in the queue so you can retry them with **Download All**
+after fixing their folder (for a mistyped link, remove the failed row and add
+the corrected link). **Cancel** stops all running downloads and removes
+incomplete PDFs.
 
 The GUI uses a dark theme by default. Use the **Dark theme** switch in the
 top-right corner to toggle between dark and light appearance at any time,
-including while a download is running.
+including while downloads are running.
 
-Progress, page counts and errors are shown in the Activity panel. A download
-can be cancelled at any time; incomplete PDFs are removed.
+Progress, page counts and errors are shown in the Activity panel.
 
 ## Using the command line
 
 ```powershell
-# simple
+# one document
 python -m scribd_dwlder "https://www.scribd.com/doc/204300289/Title"
 
 # choose an output folder
 python -m scribd_dwlder "https://ro.scribd.com/document/490121379/Title" -o "D:\Books"
 
+# several documents at once, all into one folder
+python -m scribd_dwlder "URL1" "URL2" "URL3" -o "D:\Books"
+
+# different folders per document (INDEX is the 1-based URL position)
+python -m scribd_dwlder "URL1" "URL2" "URL3" -o "D:\Books" `
+    --dest 2="D:\Favorites" --dest 3="E:\Archive"
+
 # options
 python -m scribd_dwlder --help
 ```
 
-Useful options: `--browser PATH` (choose Edge/Chrome explicitly), `--workers N`
-(concurrent downloads, default 8), `--batch-size N` (pages per browser render
-pass, default 20), `--keep-temp` (keep temporary files for debugging), `--quiet`.
+With several URLs, documents download simultaneously — two at a time by
+default (`--parallel N` changes this). `-o/--output` is the shared folder;
+`--dest INDEX=PATH` (repeatable) gives the URL at position `INDEX` its own
+folder. A single URL without `--dest` works the same as before. Bare numeric
+Scribd document ids are accepted too. A failure on one document does not stop
+the rest; the final results list shows which succeeded and why any failed.
+
+Other useful options: `--browser PATH` (choose Edge/Chrome explicitly),
+`--workers N` (concurrent page/image downloads per document, default 8),
+`--batch-size N` (pages per browser render pass, default 20), `--keep-temp`
+(keep temporary files for debugging), `--quiet`.
 
 ## Troubleshooting
 
@@ -76,9 +111,14 @@ pass, default 20), `--keep-temp` (keep temporary files for debugging), `--quiet`
 - **Private / removed document** – the tool only works with publicly viewable
   Scribd documents. Pages that Scribd itself shows as blurred previews are
   reproduced as Scribd provides them.
+- **Some documents in a batch failed** – the other documents still finish.
+  Failed rows stay in the queue with their error shown in the Activity panel
+  (CLI: listed at the end of the results). Fix the folder and click
+  **Download All** again to retry them; for a mistyped link, remove the row and
+  add the corrected link (CLI: rerun with the corrected links).
 - **Output file name** – the document title is used and made safe for Windows.
-  If a file with that name already exists, ` (2)`, ` (3)`, … is appended instead
-  of overwriting it.
+  If a file with that name already exists (including from another document in
+  the same batch), ` (2)`, ` (3)`, … is appended instead of overwriting it.
 
 ## Notes
 

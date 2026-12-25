@@ -7,22 +7,30 @@ full-resolution page images otherwise).
 
 from .core import (
     APP_NAME,
+    BatchDownloadItem,
+    BatchDownloadSummary,
     CancelledError,
     DownloadError,
+    DownloadJob,
     DownloadOptions,
     DownloadResult,
     download_document,
+    download_documents,
     find_browser,
     normalize_scribd_url,
 )
 
 __all__ = [
     "APP_NAME",
+    "BatchDownloadItem",
+    "BatchDownloadSummary",
     "CancelledError",
     "DownloadError",
+    "DownloadJob",
     "DownloadOptions",
     "DownloadResult",
     "download_document",
+    "download_documents",
     "find_browser",
     "normalize_scribd_url",
 ]
