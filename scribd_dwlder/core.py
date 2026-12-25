@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -244,6 +245,8 @@ class DownloadOptions:
     timeout: int = 60
     # Number of documents downloaded simultaneously by download_documents().
     max_parallel: int = 2
+    # Maximum time for one headless-browser print operation.
+    render_timeout: int = 300
 
 
 @dataclass
@@ -468,14 +471,23 @@ def _cffi_get(session, url: str, cancel: threading.Event, *, timeout: int):
 
 
 def _sleep_cancel(seconds: float, cancel: threading.Event) -> None:
-    deadline = time.time() + seconds
-    while time.time() < deadline:
+    deadline = time.monotonic() + seconds
+    while True:
         _check_cancel(cancel)
-        time.sleep(min(0.15, max(0.0, deadline - time.time())))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(min(0.15, remaining))
 
 
 def _fetch_document_html(
-    url: str, doc_id: str, log: LogCallback, cancel: threading.Event
+    url: str,
+    doc_id: str,
+    log: LogCallback,
+    cancel: threading.Event,
+    *,
+    retries: int = 3,
+    timeout: int = 60,
 ) -> tuple[str, str]:
     """Fetch the main Scribd document page with browser impersonation."""
     session = cffi_requests.Session(impersonate="chrome")
@@ -485,12 +497,13 @@ def _fetch_document_html(
         candidates.append(canonical)
 
     last_error = ""
+    attempt_count = max(1, retries)
     try:
         for candidate_index, candidate in enumerate(candidates):
-            for attempt in range(1, 4):
+            for attempt in range(1, attempt_count + 1):
                 _check_cancel(cancel)
                 try:
-                    response = _cffi_get(session, candidate, cancel, timeout=60)
+                    response = _cffi_get(session, candidate, cancel, timeout=timeout)
                     text = response.text or ""
                     if (
                         response.status_code == 200
@@ -509,7 +522,8 @@ def _fetch_document_html(
                     raise
                 except Exception as exc:  # network / TLS errors
                     last_error = t("fetch.network", error=exc)
-                _sleep_cancel(0.8 * attempt, cancel)
+                if attempt < attempt_count:
+                    _sleep_cancel(0.8 * attempt, cancel)
             # If the locale-specific host failed, try the canonical www URL next.
             if candidate_index + 1 < len(candidates):
                 log(t("fetch.retry_main"))
@@ -1178,8 +1192,8 @@ if os.name == "nt":
     def _wait_job_exit(job, timeout: float = 4.0) -> None:
         if not job:
             return
-        deadline = time.time() + timeout
-        while time.time() < deadline and _job_active_processes(job) > 0:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and _job_active_processes(job) > 0:
             time.sleep(0.05)
 
     def _close_job(job, terminate: bool = False) -> None:
@@ -1195,6 +1209,29 @@ if os.name == "nt":
 
 
 def _kill_process_tree(proc: subprocess.Popen, job=None) -> None:
+    if os.name == "posix":
+        # The browser is started with start_new_session=True, making its PID
+        # the process-group ID.  Kill helpers as well as the main process; never
+        # wait for a helper-held stderr descriptor to reach EOF.
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (AttributeError, OSError):
+            pass
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            # SIGKILL should make this prompt.  A final wait ensures the direct
+            # child is reaped rather than leaving a zombie after cancellation.
+            try:
+                proc.wait(timeout=1)
+            except Exception:
+                pass
+        return
+
     try:
         if os.name == "nt":
             if job:
@@ -1338,53 +1375,52 @@ def _run_browser_print(
         html_path.resolve().as_uri(),
     ]
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        creationflags=creationflags,
-    )
-    job = _attach_kill_job(proc) if os.name == "nt" else None
-    deadline = time.time() + timeout
-    try:
-        while proc.poll() is None:
-            if cancel.is_set():
-                _kill_process_tree(proc, job)
-                job = None
-                raise CancelledError()
-            if time.time() > deadline:
-                _kill_process_tree(proc, job)
-                job = None
-                raise DownloadError(t("render.timeout"))
-            time.sleep(0.12)
-    except BaseException:
-        if proc.poll() is None:
-            _kill_process_tree(proc, job)
-        job = None
-        raise
-
-    # The browser's main process has exited.  Wait briefly for helper
-    # processes in the job to finish and release their profile files.
-    if os.name == "nt" and job:
-        _wait_job_exit(job, timeout=4.0)
-        # Closing the job (KILL_ON_JOB_CLOSE) terminates any stragglers.
-        _close_job(job, terminate=False)
-        job = None
-    else:
+    # A file avoids both pipe deadlock and reads that wait for helper processes
+    # holding stderr open.  Only a bounded tail is retained for diagnostics.
+    with tempfile.TemporaryFile(prefix="scribd_browser_", suffix=".log") as stderr_file:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=stderr_file,
+            creationflags=creationflags,
+            start_new_session=os.name == "posix",
+        )
+        job = _attach_kill_job(proc) if os.name == "nt" else None
+        deadline = time.monotonic() + timeout
         try:
-            proc.wait(timeout=2)
+            while proc.poll() is None:
+                if cancel.is_set():
+                    raise CancelledError()
+                if time.monotonic() >= deadline:
+                    raise DownloadError(t("render.timeout"))
+                time.sleep(0.12)
+        except BaseException:
+            _kill_process_tree(proc, job)
+            job = None
+            raise
+
+        # The browser's main process has exited.  Wait briefly for helper
+        # processes in the Windows job to finish and release profile files.
+        if os.name == "nt" and job:
+            _wait_job_exit(job, timeout=4.0)
+            # Closing the job (KILL_ON_JOB_CLOSE) terminates any stragglers.
+            _close_job(job, terminate=False)
+            job = None
+        else:
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                pass
+
+        stderr = ""
+        try:
+            stderr_file.flush()
+            size = stderr_file.seek(0, os.SEEK_END)
+            stderr_file.seek(max(0, size - 65536))
+            stderr = stderr_file.read(65536).decode("utf-8", errors="replace")
         except Exception:
             pass
-
-    stderr = ""
-    try:
-        stderr = proc.stderr.read() if proc.stderr else ""
-    except Exception:
-        pass
-    return proc.returncode if proc.returncode is not None else -1, stderr or ""
+        return proc.returncode if proc.returncode is not None else -1, stderr or ""
 
 
 def _build_batch_html(batch: list[Page], max_w: int, max_h: int) -> str:
@@ -1435,7 +1471,12 @@ def _render_group(
             pass
 
     rc, stderr = _run_browser_print(
-        html_path, pdf_path, browser, profile_dir, cancel, timeout=300
+        html_path,
+        pdf_path,
+        browser,
+        profile_dir,
+        cancel,
+        timeout=options.render_timeout,
     )
     _check_cancel(cancel)
 
@@ -1703,6 +1744,11 @@ def _assemble_pdf(
 _BASE_CSS = _build_base_css()
 
 
+def _shutdown_executor(executor: ThreadPoolExecutor) -> None:
+    """Cancel queued work and wait for every running worker to finish."""
+    executor.shutdown(wait=True, cancel_futures=True)
+
+
 def download_document(
     url_text: str,
     output_dir: str | os.PathLike,
@@ -1725,14 +1771,19 @@ def download_document(
     progress = progress or _noop
     log = log or _noop
     cancel = cancel_event or threading.Event()
-    started = time.time()
+    started = time.monotonic()
 
     url, doc_id = normalize_scribd_url(url_text)
     log(t("doc.contacting_log", url=url))
     progress(1.0, t("doc.contacting_progress"))
 
     html, final_url = _fetch_document_html(
-        url, doc_id, log, cancel
+        url,
+        doc_id,
+        log,
+        cancel,
+        retries=options.retries,
+        timeout=options.timeout,
     )
     if final_url and final_url != url:
         log(t("doc.loaded", url=final_url))
@@ -1811,10 +1862,7 @@ def download_document(
                     t("doc.page_data_progress", done=done, total=total),
                 )
         finally:
-            if cancel.is_set():
-                executor.shutdown(wait=False, cancel_futures=True)
-            else:
-                executor.shutdown(wait=True, cancel_futures=True)
+            _shutdown_executor(executor)
             executor = None
 
         if done != total:
@@ -1904,10 +1952,7 @@ def download_document(
                         ),
                     )
             finally:
-                if cancel.is_set():
-                    executor.shutdown(wait=False, cancel_futures=True)
-                else:
-                    executor.shutdown(wait=True, cancel_futures=True)
+                _shutdown_executor(executor)
                 executor = None
 
         for page in pages:
@@ -2021,7 +2066,7 @@ def download_document(
         finally:
             _cleanup_owned_temp(part_path)
 
-        elapsed = time.time() - started
+        elapsed = time.monotonic() - started
         try:
             size_mb = final_path.stat().st_size / (1024 * 1024)
             log(
@@ -2046,6 +2091,9 @@ def download_document(
         )
 
     finally:
+        if executor is not None:
+            _shutdown_executor(executor)
+            executor = None
         _cleanup_owned_temp(part_path)
         if final_path is not None:
             _release_output_path(final_path)
@@ -2317,7 +2365,7 @@ class BatchDownloadSummary:
 
     @property
     def ok(self) -> bool:
-        return not self.failed and not self.cancelled
+        return not self.failed and not self.cancelled and not self.cancelled_items
 
 
 def _coerce_jobs(
@@ -2406,7 +2454,7 @@ def download_documents(
     item_progress = item_progress or _noop
     cancel = cancel_event or threading.Event()
     item_cancels = item_cancel_events or {}
-    started = time.time()
+    started = time.monotonic()
 
     normalized_jobs = _coerce_jobs(jobs)
     total_jobs = len(normalized_jobs)
@@ -2469,34 +2517,49 @@ def download_documents(
     if not prepared:
         summary = BatchDownloadSummary(
             items=[items[i] for i in range(1, total_jobs + 1)],
-            elapsed=time.time() - started,
+            elapsed=time.monotonic() - started,
             cancelled=False,
         )
         return summary
 
-    weights: dict[int, float] = {i: 0.02 for i in range(1, total_jobs + 1)}
     percents: dict[int, float] = {i: 0.0 for i in range(1, total_jobs + 1)}
+    terminal: set[int] = set(errors)
+    active: set[int] = set()
     last_status: dict[int, str] = {}
     last_item_emit: dict[int, tuple[float, int]] = {}
     state_lock = threading.Lock()
     reserved_names: set[str] = set()
-    last_progress_emit = [0.0, -1]  # [timestamp, overall integer percent]
+    last_progress_emit = [0.0, -1]  # [monotonic timestamp, overall int percent]
 
-    def report_progress(index: int, percent: float, message: str) -> None:
-        now = time.time()
+    def report_progress(
+        index: int,
+        percent: float,
+        message: str,
+        *,
+        is_terminal: bool = False,
+    ) -> None:
+        now = time.monotonic()
         clamped = max(0.0, min(100.0, float(percent)))
         with state_lock:
+            if index in terminal and not is_terminal:
+                return
             percents[index] = clamped
-            total_weight = sum(weights.values()) or 1.0
-            overall = sum(
-                weights[i] * percents[i] for i in weights
-            ) / total_weight
-            changed_status = last_status.get(index) != message
+            if is_terminal:
+                active.discard(index)
+                terminal.add(index)
+            # Every item has one fixed share.  Terminal items count as complete;
+            # only active items contribute a fractional in-progress share.
+            overall = 100.0 * (
+                len(terminal)
+                + sum(percents[i] / 100.0 for i in active if i not in terminal)
+            ) / total_jobs
+            changed_status = bool(message) and last_status.get(index) != message
             if changed_status:
                 last_status[index] = message
             overall_int = int(overall)
             emit_progress = (
-                overall_int != last_progress_emit[1]
+                is_terminal
+                or overall_int != last_progress_emit[1]
                 or message == t("batch.done")
                 or now - last_progress_emit[0] >= 0.15
             )
@@ -2504,7 +2567,7 @@ def download_documents(
                 last_progress_emit[0] = now
                 last_progress_emit[1] = overall_int
             prev_time, prev_int = last_item_emit.get(index, (-1.0, -1))
-            emit_item = (
+            emit_item = bool(message) and (
                 message == t("batch.done")
                 or int(clamped) != prev_int
                 or now - prev_time >= 0.2
@@ -2518,6 +2581,19 @@ def download_documents(
         if emit_progress:
             progress(index, total_jobs, overall, message)
 
+    def mark_active(index: int) -> None:
+        with state_lock:
+            if index not in terminal:
+                active.add(index)
+
+    def finish_progress(index: int, message: Optional[str] = None) -> None:
+        with state_lock:
+            current = percents[index]
+            status_message = (
+                message if message is not None else last_status.get(index, "")
+            )
+        report_progress(index, current, status_message, is_terminal=True)
+
     def run_one(
         index: int,
         url: str,
@@ -2525,10 +2601,8 @@ def download_documents(
         output_name: Optional[str],
         item_cancel: Optional[threading.Event] = None,
     ) -> BatchDownloadItem:
-        item = items[index]
         if item_cancel is not None and item_cancel.is_set():
-            with state_lock:
-                weights[index] = 0.0001
+            finish_progress(index)
             return BatchDownloadItem(
                 url=url, output_dir=str(target), cancelled=True
             )
@@ -2554,24 +2628,19 @@ def download_documents(
                 reserved_names=reserved_names,
                 output_name=output_name,
             )
-            with state_lock:
-                weights[index] = 1.0
-            report_progress(index, 100.0, t("batch.done"))
+            report_progress(index, 100.0, t("batch.done"), is_terminal=True)
             return BatchDownloadItem(
                 url=url, output_dir=str(target), result=result
             )
         except CancelledError:
-            with state_lock:
-                weights[index] = 0.0001
+            finish_progress(index)
             return BatchDownloadItem(url=url, output_dir=str(target), cancelled=True)
         except DownloadError as exc:
-            with state_lock:
-                weights[index] = 0.0001
+            finish_progress(index)
             log(index, t("batch.error_log", error=exc))
             return BatchDownloadItem(url=url, output_dir=str(target), error=str(exc))
         except Exception as exc:  # unexpected
-            with state_lock:
-                weights[index] = 0.0001
+            finish_progress(index)
             details = traceback.format_exc()
             log(index, t("batch.unexpected_log", error=exc, details=details))
             return BatchDownloadItem(
@@ -2597,8 +2666,7 @@ def download_documents(
                         break
                     item_event = item_cancels.get(index)
                     if item_event is not None and item_event.is_set():
-                        with state_lock:
-                            weights[index] = 0.0001
+                        finish_progress(index)
                         items[index] = BatchDownloadItem(
                             url=url,
                             output_dir=str(target),
@@ -2607,6 +2675,7 @@ def download_documents(
                         continue
                     log(index, t("batch.starting_log", url=url))
                     status(index, t("batch.starting_status"))
+                    mark_active(index)
                     future = executor.submit(
                         run_one,
                         index,
@@ -2630,8 +2699,7 @@ def download_documents(
                         remaining_live = True
                         break
                     next_pos += 1
-                    with state_lock:
-                        weights[index] = 0.0001
+                    finish_progress(index)
                     items[index] = BatchDownloadItem(
                         url=url,
                         output_dir=str(target),
@@ -2652,25 +2720,40 @@ def download_documents(
                 try:
                     items[index] = future.result()
                 except Exception as exc:
+                    finish_progress(index)
                     items[index] = BatchDownloadItem(
                         url=normalized_jobs[index - 1].url,
                         output_dir=items[index].output_dir,
                         error=t("batch.unexpected_error", error=exc),
                     )
     finally:
-        if cancel.is_set():
-            executor.shutdown(wait=False, cancel_futures=True)
-        else:
-            executor.shutdown(wait=True, cancel_futures=True)
+        _shutdown_executor(executor)
+
+    # On global cancellation the scheduling loop stops consuming results, but
+    # shutdown above has nevertheless waited for every submitted worker.
+    # Collect their outcomes before marking only unsubmitted/cancelled work.
+    for future, index in futures.items():
+        if future.cancelled():
+            continue
+        try:
+            items[index] = future.result()
+        except Exception as exc:
+            finish_progress(index)
+            items[index] = BatchDownloadItem(
+                url=normalized_jobs[index - 1].url,
+                output_dir=items[index].output_dir,
+                error=t("batch.unexpected_error", error=exc),
+            )
 
     if cancel.is_set():
         for idx, item in items.items():
             if item.result is None and item.error is None and not item.cancelled:
                 item.cancelled = True
+                finish_progress(idx)
 
     summary = BatchDownloadSummary(
         items=[items[i] for i in range(1, total_jobs + 1)],
-        elapsed=time.time() - started,
+        elapsed=time.monotonic() - started,
         cancelled=cancel.is_set(),
     )
     return summary

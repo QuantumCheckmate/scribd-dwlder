@@ -84,7 +84,7 @@ class CoreFilesystemTests(unittest.TestCase):
             foreign_part.write_bytes(b"keep me")
             both_assembling = threading.Barrier(2)
 
-            def fake_fetch(url, doc_id, log, cancel):
+            def fake_fetch(url, doc_id, log, cancel, **kwargs):
                 return "", url
 
             def fake_parse(html):
@@ -145,7 +145,7 @@ class CoreFilesystemTests(unittest.TestCase):
             winner = root / "Collision.pdf"
             foreign_bytes = b"written by another process"
 
-            def fake_fetch(url, doc_id, log, cancel):
+            def fake_fetch(url, doc_id, log, cancel, **kwargs):
                 return "", url
 
             def fake_parse(html):
