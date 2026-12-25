@@ -79,17 +79,17 @@ class GuiReliabilityTests(unittest.TestCase):
         while not app.queue.empty():
             events.append(app.queue.get_nowait())
         self.assertEqual(
-            [event[0] for event in events],
+            [type(event) for event in events],
             [
-                "item_progress",
-                "item_status",
-                "log",
-                "batch_progress",
-                "batch_done",
+                gui.ItemProgressEvent,
+                gui.ItemStatusEvent,
+                gui.LogEvent,
+                gui.BatchProgressEvent,
+                gui.BatchDoneEvent,
             ],
         )
-        self.assertTrue(all(event[1] == 7 for event in events))
-        self.assertIs(events[-1][2], summary)
+        self.assertTrue(all(event.run_id == 7 for event in events))
+        self.assertIs(events[-1].summary, summary)
 
     def test_poll_ignores_stale_events_and_survives_bad_event(self) -> None:
         app = self.make_gui()
@@ -98,9 +98,15 @@ class GuiReliabilityTests(unittest.TestCase):
         app._handle_item_progress = mock.Mock(side_effect=ValueError("bad event"))
         app._append_log = mock.Mock()
         app._append_log_key = mock.Mock()
-        app.queue.put(("item_status", 1, 41, "stale"))
-        app.queue.put(("item_progress", 2, 41, 10.0, "current"))
-        app.queue.put(("log", 2, "still processed"))
+        app.queue.put(
+            gui.ItemStatusEvent(run_id=1, task_id=41, message="stale")
+        )
+        app.queue.put(
+            gui.ItemProgressEvent(
+                run_id=2, task_id=41, percent=10.0, message="current"
+            )
+        )
+        app.queue.put(gui.LogEvent(run_id=2, message="still processed"))
 
         app._poll_queue()
 
@@ -308,8 +314,10 @@ class GuiReliabilityTests(unittest.TestCase):
 
                 function.assert_called_once_with()
                 event = app.queue.get_nowait()
-                self.assertEqual(event[:3], ("pdf_operation_done", 1, operation))
-                self.assertEqual(event[3], result)
+                self.assertIsInstance(event, gui.PdfOperationDoneEvent)
+                self.assertEqual(event.operation_id, 1)
+                self.assertEqual(event.operation, operation)
+                self.assertEqual(event.result, result)
 
     def test_pdf_operation_errors_are_returned_asynchronously(self) -> None:
         app = self.make_gui()
@@ -321,7 +329,15 @@ class GuiReliabilityTests(unittest.TestCase):
         ThreadHarness.created[-1].target()
 
         event = app.queue.get_nowait()
-        self.assertEqual(event, ("pdf_operation_error", 1, "merge", "cannot merge", None))
+        self.assertEqual(
+            event,
+            gui.PdfOperationErrorEvent(
+                operation_id=1,
+                operation="merge",
+                message="cannot merge",
+                details=None,
+            ),
+        )
         self.assertTrue(app._pdf_operation_busy)
 
     def test_pdf_operation_completion_reenables_actions(self) -> None:

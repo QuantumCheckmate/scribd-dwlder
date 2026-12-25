@@ -10,7 +10,6 @@ import sys
 import threading
 import time
 import traceback
-from dataclasses import dataclass
 from pathlib import Path
 
 import tkinter as tk
@@ -38,6 +37,23 @@ from .core import (
     sanitize_filename,
 )
 from . import settings as settings_store
+from .gui_state import (
+    RUNNABLE_STATUSES,
+    TASK_STATUSES,
+    BatchCancelledEvent,
+    BatchDoneEvent,
+    BatchErrorEvent,
+    BatchEvent,
+    BatchProgressEvent,
+    ItemProgressEvent,
+    ItemStatusEvent,
+    LogEvent,
+    PdfOperationDoneEvent,
+    PdfOperationErrorEvent,
+    PdfOperationEvent,
+    QueueState,
+    QueueTask,
+)
 
 THEMES = {
     "dark": {
@@ -126,7 +142,6 @@ MAX_PARALLEL_DOWNLOADS = 2
 MAX_PARALLEL_LIMIT = 8
 DEFAULT_WORKERS = 8
 DEFAULT_BATCH_SIZE = 20
-RUNNABLE_STATUSES = ("Pending", "Failed", "Cancelled")
 DEFAULT_NAME_LABEL = "Default (document title)"
 
 
@@ -146,21 +161,6 @@ elif sys.platform == "darwin":
 else:
     FONT_FAMILY = "DejaVu Sans"
     MONO_FONT = "DejaVu Sans Mono"
-
-
-@dataclass
-class QueueTask:
-    id: int
-    url: str
-    custom_dir: str | None = None
-    custom_name: str | None = None
-    status: str = "Pending"
-    progress: float = 0.0
-    message: str = ""
-    result_path: Path | None = None
-    error: str | None = None
-    page_count: int = 0
-    size_mb: float = 0.0
 
 
 def _enable_dpi_awareness() -> None:
@@ -201,9 +201,7 @@ class ScribdDownloaderGUI:
         self._pdf_operation_busy = False
         self._pdf_operation_id = 0
 
-        self.tasks: list[QueueTask] = []
-        self.task_by_id: dict[int, QueueTask] = {}
-        self._next_task_id = 1
+        self.queue_state = QueueState()
         self.run_task_ids: list[int] = []
         self.item_cancel_events: dict[int, threading.Event] = {}
 
@@ -299,6 +297,40 @@ class ScribdDownloaderGUI:
         self._update_queue_controls()
         self._update_footer_buttons()
         self._poll_after_id = self.root.after(80, self._poll_queue)
+
+    def _ensure_queue_state(self) -> QueueState:
+        """Support lightweight test harnesses that bypass ``__init__``."""
+        state = getattr(self, "queue_state", None)
+        if state is None:
+            state = QueueState()
+            self.queue_state = state
+        return state
+
+    @property
+    def tasks(self) -> list[QueueTask]:
+        return self._ensure_queue_state().tasks
+
+    @tasks.setter
+    def tasks(self, tasks: list[QueueTask]) -> None:
+        state = self._ensure_queue_state()
+        state.tasks = tasks
+        state.rebuild_index()
+
+    @property
+    def task_by_id(self) -> dict[int, QueueTask]:
+        return self._ensure_queue_state().task_by_id
+
+    @task_by_id.setter
+    def task_by_id(self, task_by_id: dict[int, QueueTask]) -> None:
+        self._ensure_queue_state().task_by_id = task_by_id
+
+    @property
+    def _next_task_id(self) -> int:
+        return self._ensure_queue_state().next_task_id
+
+    @_next_task_id.setter
+    def _next_task_id(self, next_task_id: int) -> None:
+        self._ensure_queue_state().next_task_id = next_task_id
 
     # ---------------------------------------------------------------- theme
     def _palette(self) -> dict[str, str]:
@@ -1682,7 +1714,7 @@ class ScribdDownloaderGUI:
                 self._next_task_id = task_id + 1
 
             status = record.get("status")
-            if status not in ("Pending", "Running", "Done", "Failed", "Cancelled"):
+            if status not in TASK_STATUSES:
                 status = "Pending"
             if status == "Running":
                 status = "Pending"
@@ -1755,8 +1787,7 @@ class ScribdDownloaderGUI:
                 page_count=page_count,
                 size_mb=size_mb,
             )
-            self.tasks.append(task)
-            self.task_by_id[task.id] = task
+            self.queue_state.add_task(task)
             existing_urls.add(url)
             iid = str(task.id)
             self.tree.insert(
@@ -1811,10 +1842,7 @@ class ScribdDownloaderGUI:
                     "gui.skipped_duplicate", tag="muted", url=url
                 )
                 continue
-            task = QueueTask(id=self._next_task_id, url=url)
-            self._next_task_id += 1
-            self.tasks.append(task)
-            self.task_by_id[task.id] = task
+            task = self.queue_state.add(url)
             existing.add(url)
             iid = str(task.id)
             self.tree.insert(
@@ -2187,12 +2215,10 @@ class ScribdDownloaderGUI:
         selected = self._selected_tasks()
         if not selected:
             return
+        self.queue_state.remove(task.id for task in selected)
         for task in selected:
-            self.task_by_id.pop(task.id, None)
             if self.tree.exists(str(task.id)):
                 self.tree.delete(str(task.id))
-        selected_ids = {t.id for t in selected}
-        self.tasks = [t for t in self.tasks if t.id not in selected_ids]
         self._update_queue_controls()
         self._update_footer_buttons()
         self._append_log_key(
@@ -2205,8 +2231,7 @@ class ScribdDownloaderGUI:
         count = len(self.tasks)
         if not count:
             return
-        self.tasks.clear()
-        self.task_by_id.clear()
+        self.queue_state.clear()
         for iid in self.tree.get_children():
             self.tree.delete(iid)
         self._update_queue_controls()
@@ -2237,12 +2262,10 @@ class ScribdDownloaderGUI:
         done = [task for task in self.tasks if task.status == "Done"]
         if not done:
             return
-        done_ids = {task.id for task in done}
+        self.queue_state.remove(task.id for task in done)
         for task in done:
-            self.task_by_id.pop(task.id, None)
             if self.tree.exists(str(task.id)):
                 self.tree.delete(str(task.id))
-        self.tasks = [task for task in self.tasks if task.id not in done_ids]
         if not any(task.status == "Done" for task in self.tasks):
             self.last_pdf = None
         self._update_queue_controls()
@@ -2642,30 +2665,42 @@ class ScribdDownloaderGUI:
             for _tid, url, custom, name in items
         ]
 
-        def emit(kind: str, *payload) -> None:
-            self.queue.put((kind, run_id, *payload))
-
         def item_progress(index: int, percent: float, message: str) -> None:
-            emit(
-                "item_progress",
-                index_to_task[index],
-                float(percent),
-                str(message),
+            self.queue.put(
+                ItemProgressEvent(
+                    run_id=run_id,
+                    task_id=index_to_task[index],
+                    percent=float(percent),
+                    message=str(message),
+                )
             )
 
         def item_status(index: int, message: str) -> None:
-            emit("item_status", index_to_task[index], str(message))
+            self.queue.put(
+                ItemStatusEvent(
+                    run_id=run_id,
+                    task_id=index_to_task[index],
+                    message=str(message),
+                )
+            )
 
         def log(index: int, message: str) -> None:
-            emit("log", f"[{index_to_task[index]}] {message}")
+            self.queue.put(
+                LogEvent(
+                    run_id=run_id,
+                    message=f"[{index_to_task[index]}] {message}",
+                )
+            )
 
         def progress(index: int, total: int, overall: float, message: str) -> None:
-            emit(
-                "batch_progress",
-                float(overall),
-                int(index),
-                int(total),
-                str(message),
+            self.queue.put(
+                BatchProgressEvent(
+                    run_id=run_id,
+                    overall=float(overall),
+                    index=int(index),
+                    total=int(total),
+                    message=str(message),
+                )
             )
 
         try:
@@ -2681,61 +2716,71 @@ class ScribdDownloaderGUI:
                 pause_event=pause,
                 item_cancel_events=item_cancel_events,
             )
-            emit("batch_done", summary)
+            self.queue.put(BatchDoneEvent(run_id=run_id, summary=summary))
         except CancelledError:
-            emit("batch_cancelled")
+            self.queue.put(BatchCancelledEvent(run_id=run_id))
         except DownloadError as exc:
-            emit("batch_error", str(exc), None)
+            self.queue.put(
+                BatchErrorEvent(run_id=run_id, message=str(exc), details=None)
+            )
         except Exception as exc:  # unexpected bug / environment error
-            emit(
-                "batch_error",
-                t("gui.worker_unexpected", error=exc),
-                traceback.format_exc(),
+            self.queue.put(
+                BatchErrorEvent(
+                    run_id=run_id,
+                    message=t("gui.worker_unexpected", error=exc),
+                    details=traceback.format_exc(),
+                )
             )
 
     def _poll_queue(self) -> None:
-        batch_kinds = {
-            "item_progress",
-            "item_status",
-            "log",
-            "batch_progress",
-            "batch_done",
-            "batch_cancelled",
-            "batch_error",
-        }
-        terminal_kinds = {"batch_done", "batch_cancelled", "batch_error"}
+        terminal_event_types = (
+            BatchDoneEvent,
+            BatchCancelledEvent,
+            BatchErrorEvent,
+        )
         try:
             while True:
                 try:
-                    item = self.queue.get_nowait()
+                    event = self.queue.get_nowait()
                 except queue.Empty:
                     break
                 terminal = False
                 try:
-                    kind = item[0]
-                    if kind in batch_kinds:
-                        if len(item) < 2 or item[1] != self._run_id:
+                    if isinstance(event, BatchEvent):
+                        if event.run_id != self._run_id:
                             continue
-                        payload = item[2:]
-                        terminal = kind in terminal_kinds
-                        if kind == "item_progress":
-                            self._handle_item_progress(*payload)
-                        elif kind == "item_status":
-                            self._handle_item_status(*payload)
-                        elif kind == "log":
-                            self._append_log(*payload)
-                        elif kind == "batch_progress":
-                            self._handle_batch_progress(payload[0])
-                        elif kind == "batch_done":
-                            self._handle_batch_done(payload[0])
-                        elif kind == "batch_cancelled":
+                        terminal = isinstance(event, terminal_event_types)
+                        if isinstance(event, ItemProgressEvent):
+                            self._handle_item_progress(
+                                event.task_id, event.percent, event.message
+                            )
+                        elif isinstance(event, ItemStatusEvent):
+                            self._handle_item_status(event.task_id, event.message)
+                        elif isinstance(event, LogEvent):
+                            self._append_log(event.message)
+                        elif isinstance(event, BatchProgressEvent):
+                            self._handle_batch_progress(event.overall)
+                        elif isinstance(event, BatchDoneEvent):
+                            self._handle_batch_done(event.summary)
+                        elif isinstance(event, BatchCancelledEvent):
                             self._handle_batch_cancelled()
-                        elif kind == "batch_error":
-                            self._handle_batch_error(*payload)
-                    elif kind == "pdf_operation_done":
-                        self._handle_pdf_operation_done(*item[1:])
-                    elif kind == "pdf_operation_error":
-                        self._handle_pdf_operation_error(*item[1:])
+                        elif isinstance(event, BatchErrorEvent):
+                            self._handle_batch_error(event.message, event.details)
+                    elif isinstance(event, PdfOperationEvent):
+                        if isinstance(event, PdfOperationDoneEvent):
+                            self._handle_pdf_operation_done(
+                                event.operation_id,
+                                event.operation,
+                                event.result,
+                                event.context,
+                            )
+                        elif isinstance(event, PdfOperationErrorEvent):
+                            self._handle_pdf_operation_error(
+                                event.operation_id,
+                                event.operation,
+                                event.message,
+                                event.details,
+                            )
                 except Exception as exc:
                     try:
                         self._append_log_key(
@@ -3081,33 +3126,30 @@ class ScribdDownloaderGUI:
                 result = function()
             except DownloadError as exc:
                 self.queue.put(
-                    (
-                        "pdf_operation_error",
-                        operation_id,
-                        operation,
-                        str(exc),
-                        None,
+                    PdfOperationErrorEvent(
+                        operation_id=operation_id,
+                        operation=operation,
+                        message=str(exc),
+                        details=None,
                     )
                 )
             except Exception as exc:
                 key = "gui.merge_error" if operation == "merge" else "gui.pages_error"
                 self.queue.put(
-                    (
-                        "pdf_operation_error",
-                        operation_id,
-                        operation,
-                        t(key, error=exc),
-                        traceback.format_exc(),
+                    PdfOperationErrorEvent(
+                        operation_id=operation_id,
+                        operation=operation,
+                        message=t(key, error=exc),
+                        details=traceback.format_exc(),
                     )
                 )
             else:
                 self.queue.put(
-                    (
-                        "pdf_operation_done",
-                        operation_id,
-                        operation,
-                        result,
-                        context,
+                    PdfOperationDoneEvent(
+                        operation_id=operation_id,
+                        operation=operation,
+                        result=result,
+                        context=context,
                     )
                 )
 
@@ -3308,27 +3350,7 @@ class ScribdDownloaderGUI:
             width, height = 920, 770
         if width < 200 or height < 200:
             width, height = 920, 770
-        queue_items = []
-        for task in self.tasks:
-            status = "Pending" if task.status == "Running" else task.status
-            queue_items.append(
-                {
-                    "id": task.id,
-                    "url": task.url,
-                    "custom_dir": task.custom_dir,
-                    "custom_name": task.custom_name,
-                    "status": status,
-                    "progress": round(float(task.progress), 1)
-                    if status in ("Failed", "Cancelled")
-                    else 0.0,
-                    "result_path": str(task.result_path)
-                    if task.result_path is not None
-                    else None,
-                    "error": task.error if status == "Failed" else None,
-                    "page_count": task.page_count if status == "Done" else 0,
-                    "size_mb": round(task.size_mb, 2) if status == "Done" else 0.0,
-                }
-            )
+        queue_items = self.queue_state.to_records()
         return {
             "version": 1,
             "language": self.language,
