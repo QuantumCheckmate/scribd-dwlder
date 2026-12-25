@@ -94,7 +94,7 @@ def _noop(*_args, **_kwargs) -> None:
 # ---------------------------------------------------------------------------
 
 _SCRIBD_URL_RE = re.compile(
-    r"(?:https?://)?((?:[\w-]+\.)*scribd\.com)(/(?:doc|document|read|embeds)/\d+[^\s?#]*)",
+    r"(?:https?://)?((?:[\w-]+\.)*scribd\.com)(/(?:doc|document|read|embeds)/\d+[^\s?#]*)(?:[?#]\S*)?",
     re.IGNORECASE,
 )
 
@@ -108,7 +108,7 @@ def normalize_scribd_url(text: str) -> tuple[str, str]:
     if re.fullmatch(r"\d{3,}", raw):
         return f"https://www.scribd.com/document/{raw}", raw
 
-    match = _SCRIBD_URL_RE.search(raw)
+    match = _SCRIBD_URL_RE.fullmatch(raw)
     if not match:
         raise DownloadError(t("url.invalid"))
 
@@ -124,7 +124,7 @@ def normalize_scribd_url(text: str) -> tuple[str, str]:
 
 
 _SCRIBD_LINK_RE = re.compile(
-    r"(?:https?://)?(?:[\w-]+\.)*scribd\.com/(?:doc|document|read|embeds)/\d+[^\s<>\"']*",
+    r"(?<![\w.-])(?:https?://)?(?:[\w-]+\.)*scribd\.com/(?:doc|document|read|embeds)/\d+[^\s<>\"']*",
     re.IGNORECASE,
 )
 
@@ -2090,7 +2090,7 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
     for part in raw.split(","):
         token = part.strip()
         if not token:
-            continue
+            raise DownloadError(t("pages.bad_range", range=token, spec=raw))
         if "-" in token:
             left, _sep, right = token.partition("-")
             if "-" in right:
