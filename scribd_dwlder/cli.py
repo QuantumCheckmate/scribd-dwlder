@@ -8,6 +8,14 @@ import threading
 import time
 
 from . import __version__
+from .i18n import (
+    DEFAULT_LANGUAGE,
+    LANGUAGES,
+    normalize_language,
+    set_language,
+    t,
+)
+from .locales import en as _en_locale
 from .core import (
     APP_NAME,
     CancelledError,
@@ -18,6 +26,24 @@ from .core import (
     download_document,
     download_documents,
 )
+
+
+_ARGPARSE_SOURCE_KEYS = {
+    value: key
+    for key, value in _en_locale.TRANSLATIONS.items()
+    if key.startswith("ap.")
+}
+_ORIGINAL_ARGPARSE_GETTEXT = argparse._
+
+
+def _argparse_gettext(message: str) -> str:
+    key = _ARGPARSE_SOURCE_KEYS.get(message)
+    if key is None:
+        return _ORIGINAL_ARGPARSE_GETTEXT(message)
+    return t(key)
+
+
+argparse._ = _argparse_gettext
 
 
 class _ProgressPrinter:
@@ -51,78 +77,72 @@ class _ProgressPrinter:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="scribd-downloader",
-        description="Download public Scribd documents as high-quality PDF files.",
+        description=t("cli.description"),
     )
     parser.add_argument(
         "url",
         nargs="+",
-        help=(
-            "One or more Scribd document links (doc, document, read or embeds "
-            "URL) or numeric ids. Multiple links are downloaded simultaneously."
-        ),
+        help=t("cli.url_help"),
     )
     parser.add_argument(
         "-o",
         "--output",
         default=None,
-        help="Output folder for documents without their own destination (default: Downloads)",
+        help=t("cli.output_help"),
     )
     parser.add_argument(
         "--dest",
         action="append",
         default=None,
         metavar="INDEX=PATH",
-        help=(
-            "Destination folder for the URL at 1-based INDEX, e.g. "
-            "--dest 2=\"D:\\Books\". May be given multiple times. URLs without "
-            "--dest use --output."
-        ),
+        help=t("cli.dest_help"),
     )
     parser.add_argument(
         "--name",
         action="append",
         default=None,
         metavar="INDEX=NAME",
-        help=(
-            "Output PDF file name (without .pdf) for the URL at 1-based INDEX, "
-            "e.g. --name 2=\"My Book\". With a single URL, INDEX may be omitted: "
-            "--name \"My Book\". May be given multiple times; URLs without "
-            "--name use the Scribd document title. Pass an empty value to use "
-            "the default."
-        ),
+        help=t("cli.name_help"),
     )
     parser.add_argument(
         "--parallel",
         type=int,
         default=2,
-        help="Documents downloaded at the same time (default: 2)",
+        help=t("cli.parallel_help"),
     )
     parser.add_argument(
         "--browser",
         default=None,
-        help="Path to Microsoft Edge / Google Chrome / Chromium executable",
+        help=t("cli.browser_help"),
     )
     parser.add_argument(
         "--workers",
         type=int,
         default=8,
-        help="Concurrent page/image downloads per document (default: 8)",
+        help=t("cli.workers_help"),
     )
     parser.add_argument(
         "--batch-size",
         type=int,
         default=20,
-        help="Pages per headless-browser render pass (default: 20)",
+        help=t("cli.batch_size_help"),
     )
     parser.add_argument(
         "--keep-temp",
         action="store_true",
-        help="Keep temporary downloaded files (for debugging)",
+        help=t("cli.keep_temp_help"),
     )
     parser.add_argument(
         "--quiet",
         action="store_true",
-        help="Only show errors and the final result",
+        help=t("cli.quiet_help"),
+    )
+    parser.add_argument(
+        "-l",
+        "--lang",
+        choices=list(LANGUAGES),
+        default=None,
+        help=t("cli.lang_help"),
     )
     parser.add_argument(
         "--version",
@@ -140,23 +160,19 @@ def _parse_destinations(
         return destinations
     for spec in specs:
         if "=" not in spec:
-            raise DownloadError(
-                f"Invalid --dest value: {spec}\nUse INDEX=PATH, e.g. --dest 2=\"D:\\Books\""
-            )
+            raise DownloadError(t("cli.dest_invalid", spec=spec))
         index_text, path_text = spec.split("=", 1)
         try:
             index = int(index_text.strip())
         except ValueError:
-            raise DownloadError(
-                f"Invalid --dest index in {spec!r}: expected a 1-based number."
-            ) from None
+            raise DownloadError(t("cli.dest_bad_index", spec=spec)) from None
         if index < 1 or index > url_count:
             raise DownloadError(
-                f"--dest index {index} is out of range (1-{url_count})."
+                t("cli.dest_out_of_range", index=index, count=url_count)
             )
         path_text = path_text.strip().strip('"')
         if not path_text:
-            raise DownloadError(f"--dest {index}=... is missing a folder path.")
+            raise DownloadError(t("cli.dest_missing_path", index=index))
         destinations[index] = path_text
     return destinations
 
@@ -173,24 +189,41 @@ def _parse_names(specs: list[str] | None, url_count: int) -> dict[int, str]:
             except ValueError:
                 if url_count != 1:
                     raise DownloadError(
-                        f"Invalid --name value: {spec}\n"
-                        "Use INDEX=NAME, e.g. --name 2=\"My Book\""
+                        t("cli.name_invalid_multi", spec=spec)
                     ) from None
                 index, name_text = 1, spec
             else:
                 if index < 1 or index > url_count:
                     raise DownloadError(
-                        f"--name index {index} is out of range (1-{url_count})."
+                        t("cli.name_out_of_range", index=index, count=url_count)
                     )
         else:
             if url_count != 1:
                 raise DownloadError(
-                    f"Invalid --name value: {spec}\n"
-                    "With several URLs use INDEX=NAME, e.g. --name 2=\"My Book\""
+                    t("cli.name_invalid_single", spec=spec)
                 )
             index, name_text = 1, spec
         names[index] = name_text.strip().strip('"').strip()
     return names
+
+
+def _peek_language(argv: list[str]) -> str:
+    """Find --lang before argparse builds (localized) help and errors."""
+    for index, value in enumerate(argv):
+        if value == "--":
+            break
+        candidate: str | None = None
+        if value in ("--lang", "-l"):
+            if index + 1 < len(argv):
+                candidate = argv[index + 1]
+        elif value.startswith("--lang="):
+            candidate = value.split("=", 1)[1]
+        if candidate is not None:
+            try:
+                return normalize_language(candidate)
+            except ValueError:
+                return DEFAULT_LANGUAGE
+    return DEFAULT_LANGUAGE
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -200,7 +233,10 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:
         pass
 
-    args = build_parser().parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    set_language(_peek_language(raw_argv))
+    args = build_parser().parse_args(raw_argv)
+    set_language(args.lang or DEFAULT_LANGUAGE)
     output_dir = args.output or default_download_dir()
     options = DownloadOptions(
         workers=max(1, args.workers),
@@ -216,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         names = _parse_names(args.name, len(args.url))
     except DownloadError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(t("cli.error", message=exc), file=sys.stderr)
         return 1
 
     # Single document: keep the original, simple output style.
@@ -235,38 +271,42 @@ def main(argv: list[str] | None = None) -> int:
         except KeyboardInterrupt:
             cancel.set()
             printer.finish()
-            print("Cancelled.", file=sys.stderr)
+            print(t("cli.cancelled"), file=sys.stderr)
             return 130
         except CancelledError:
             printer.finish()
-            print("Cancelled.", file=sys.stderr)
+            print(t("cli.cancelled"), file=sys.stderr)
             return 130
         except DownloadError as exc:
             printer.finish()
-            print(f"Error: {exc}", file=sys.stderr)
+            print(t("cli.error", message=exc), file=sys.stderr)
             return 1
         except Exception as exc:  # unexpected
             printer.finish()
-            print(f"Unexpected error: {exc}", file=sys.stderr)
+            print(t("cli.unexpected_error", message=exc), file=sys.stderr)
             return 2
         finally:
             if not args.quiet:
                 printer.finish()
 
         size_mb = result.path.stat().st_size / (1024 * 1024)
-        print(f"\nSaved: {result.path}")
+        print(t("cli.saved", path=result.path))
         print(
-            f"Pages: {result.page_count} "
-            f"(text/rendered: {result.text_pages}, image-only: {result.image_pages})"
+            t(
+                "cli.pages_line",
+                pages=result.page_count,
+                text=result.text_pages,
+                images=result.image_pages,
+            )
         )
-        print(f"Size:  {size_mb:.1f} MB   Time: {result.elapsed:.1f}s")
+        print(t("cli.size_line", size=size_mb, elapsed=result.elapsed))
         return 0
 
     # Multiple documents (or explicit per-document destinations).
     try:
         destinations = _parse_destinations(args.dest, len(args.url))
     except DownloadError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(t("cli.error", message=exc), file=sys.stderr)
         return 1
 
     jobs = [
@@ -275,17 +315,32 @@ def main(argv: list[str] | None = None) -> int:
     ]
     total = len(jobs)
     if not args.quiet:
-        print(f"Downloading {total} documents ({options.max_parallel} at a time)…", flush=True)
+        print(
+            t(
+                "cli.downloading_multi",
+                total=total,
+                parallel=options.max_parallel,
+            ),
+            flush=True,
+        )
         for i, job in enumerate(jobs, 1):
             target = job.output_dir or output_dir
             if job.output_name:
                 print(
-                    f"  [{i}] {job.url}  ->  {target}  "
-                    f"[file name: {job.output_name}]",
+                    t(
+                        "cli.job_name",
+                        index=i,
+                        url=job.url,
+                        target=target,
+                        name=job.output_name,
+                    ),
                     flush=True,
                 )
             else:
-                print(f"  [{i}] {job.url}  ->  {target}", flush=True)
+                print(
+                    t("cli.job_default", index=i, url=job.url, target=target),
+                    flush=True,
+                )
 
     def progress_cb(index: int, count: int, percent: float, _message: str) -> None:
         if args.quiet:
@@ -294,7 +349,12 @@ def main(argv: list[str] | None = None) -> int:
         if printer.tty:
             if now - printer.last_time >= 0.08 or percent >= 100:
                 printer.last_time = now
-                line = f"[{percent:5.1f}%] {count} document(s) - doc {index} in progress"
+                line = t(
+                    "cli.progress_doc_tty",
+                    percent=percent,
+                    count=count,
+                    index=index,
+                )
                 sys.stdout.write("\r" + line[:110].ljust(110))
                 sys.stdout.flush()
         else:
@@ -302,7 +362,10 @@ def main(argv: list[str] | None = None) -> int:
             if rounded != printer.last_percent or now - printer.last_time > 5.0:
                 printer.last_percent = rounded
                 printer.last_time = now
-                print(f"[{percent:5.1f}%] {count} document(s)", flush=True)
+                print(
+                    t("cli.progress_docs", percent=percent, count=count),
+                    flush=True,
+                )
 
     def log_cb(index: int, message: str) -> None:
         if args.quiet:
@@ -313,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[{index}] {message}", flush=True)
 
     def status_cb(index: int, message: str) -> None:
-        if not args.quiet and printer.tty and message == "Done":
+        if not args.quiet and printer.tty and message == t("batch.done"):
             pass
 
     cancel = threading.Event()
@@ -330,21 +393,27 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         cancel.set()
         printer.finish()
-        print("Cancelled.", file=sys.stderr)
+        print(t("cli.cancelled"), file=sys.stderr)
         return 130
     except DownloadError as exc:
         printer.finish()
-        print(f"Error: {exc}", file=sys.stderr)
+        print(t("cli.error", message=exc), file=sys.stderr)
         return 1
     except Exception as exc:  # unexpected
         printer.finish()
-        print(f"Unexpected error: {exc}", file=sys.stderr)
+        print(t("cli.unexpected_error", message=exc), file=sys.stderr)
         return 2
     finally:
         if not args.quiet:
             printer.finish()
 
-    print(f"\nResults ({len(summary.succeeded)}/{total} saved):")
+    print(
+        t(
+            "cli.results_header",
+            saved=len(summary.succeeded),
+            total=total,
+        )
+    )
     for i, item in enumerate(summary.items, 1):
         if item.ok and item.result is not None:
             path = item.result.path
@@ -353,16 +422,30 @@ def main(argv: list[str] | None = None) -> int:
             except OSError:
                 size_mb = 0.0
             print(
-                f"  [{i}] OK   {path}  "
-                f"({item.result.page_count} pages, {size_mb:.1f} MB, "
-                f"{item.result.elapsed:.1f}s)"
+                t(
+                    "cli.result_ok",
+                    index=i,
+                    path=path,
+                    pages=item.result.page_count,
+                    size=size_mb,
+                    elapsed=item.result.elapsed,
+                )
             )
         elif item.cancelled:
-            print(f"  [{i}] CANCELLED  {item.url}")
+            print(t("cli.result_cancelled", index=i, url=item.url))
         else:
-            first_line = (item.error or "Unknown error").splitlines()[0]
-            print(f"  [{i}] FAILED  {item.url}\n       {first_line}")
-    print(f"Total time: {summary.elapsed:.1f}s")
+            first_line = (
+                item.error or t("cli.unknown_error")
+            ).splitlines()[0]
+            print(
+                t(
+                    "cli.result_failed",
+                    index=i,
+                    url=item.url,
+                    error=first_line,
+                )
+            )
+    print(t("cli.total_time", elapsed=summary.elapsed))
     if summary.cancelled:
         return 130
     return 0 if summary.ok else 1

@@ -40,6 +40,7 @@ import pymupdf
 import requests
 from curl_cffi import requests as cffi_requests
 
+from .i18n import t
 from .tempclean import rmtree_force
 
 APP_NAME = "Scribd PDF Downloader"
@@ -51,14 +52,6 @@ SCRIBD_REFERER = "https://www.scribd.com/"
 
 ProgressCallback = Callable[[float, str], None]
 LogCallback = Callable[[str], None]
-
-BROWSER_MISSING_MSG = (
-    "Microsoft Edge or Google Chrome is required to render text-based "
-    "documents, but neither was found.\n\n"
-    "Install Edge/Chrome, or point the SCRIBD_BROWSER environment variable "
-    "to the browser executable."
-)
-
 
 class DownloadError(Exception):
     """An error that can be shown directly to the user."""
@@ -86,20 +79,14 @@ def normalize_scribd_url(text: str) -> tuple[str, str]:
     """Return ``(url, document_id)`` for a Scribd link or numeric id."""
     raw = (text or "").strip().strip("<>\"'")
     if not raw:
-        raise DownloadError("Please paste a Scribd document link.")
+        raise DownloadError(t("url.empty"))
 
     if re.fullmatch(r"\d{3,}", raw):
         return f"https://www.scribd.com/document/{raw}", raw
 
     match = _SCRIBD_URL_RE.search(raw)
     if not match:
-        raise DownloadError(
-            "That doesn't look like a Scribd document link.\n\n"
-            "Paste a link such as:\n"
-            "https://www.scribd.com/doc/204300289/Title\n"
-            "or\n"
-            "https://ro.scribd.com/document/490121379/Title"
-        )
+        raise DownloadError(t("url.invalid"))
 
     host = match.group(1).lower()
     if host == "scribd.com":
@@ -107,7 +94,7 @@ def normalize_scribd_url(text: str) -> tuple[str, str]:
     path = match.group(2)
     doc_id_match = re.search(r"/(?:doc|document|read|embeds)/(\d+)", path)
     if not doc_id_match:
-        raise DownloadError("Could not find a document id in that Scribd link.")
+        raise DownloadError(t("url.no_id"))
     doc_id = doc_id_match.group(1)
     return f"https://{host}{path}", doc_id
 
@@ -421,25 +408,22 @@ def _fetch_document_html(
                 if response.status_code == 200:
                     head = text[:6000]
                     if "Client Challenge" in head or "_fs-ch-" in head:
-                        last_error = "Scribd returned a bot challenge page."
+                        last_error = t("fetch.challenge")
                     else:
-                        last_error = (
-                            "Scribd returned a page without document data "
-                            "(the document may be private or removed)."
-                        )
+                        last_error = t("fetch.no_data")
                 else:
-                    last_error = f"Scribd returned HTTP {response.status_code}."
+                    last_error = t("fetch.http", status=response.status_code)
             except CancelledError:
                 raise
             except Exception as exc:  # network / TLS errors
-                last_error = f"Network error: {exc}"
+                last_error = t("fetch.network", error=exc)
             _sleep_cancel(0.8 * attempt, cancel)
         # If the locale-specific host failed, try the canonical www URL next.
         if candidate_index + 1 < len(candidates):
-            log("Retrying with the main Scribd site…")
+            log(t("fetch.retry_main"))
 
     raise DownloadError(
-        f"Could not load the Scribd document.\n{last_error or 'Unknown error'}"
+        t("fetch.failed", error=last_error or t("fetch.unknown_error"))
     )
 
 
@@ -481,9 +465,9 @@ def _fetch_page_body(
                 html = decode_jsonp(text)
                 if html is not None:
                     return html
-                last_error = "unexpected page data format"
+                last_error = t("page.unexpected_data")
             else:
-                last_error = f"HTTP {response.status_code}"
+                last_error = t("page.http", status=response.status_code)
                 if response.status_code in (401, 403, 404, 410):
                     break
         except CancelledError:
@@ -493,7 +477,7 @@ def _fetch_page_body(
         if attempt < retries:
             _sleep_cancel(min(0.6 * (2 ** (attempt - 1)), 4.0), cancel)
     raise DownloadError(
-        f"Could not download page {page.num} from Scribd ({last_error})."
+        t("page.failed", page=page.num, error=last_error)
     )
 
 
@@ -615,7 +599,7 @@ def download_image(
                     dest = temp_dir / (base + ext)
                     dest.write_bytes(data)
                     return dest.name
-                last_error = f"HTTP {response.status_code}"
+                last_error = t("page.http", status=response.status_code)
                 if response.status_code in (401, 403, 404, 410):
                     break
             except CancelledError:
@@ -625,7 +609,7 @@ def download_image(
             if attempt < retries:
                 _sleep_cancel(min(0.5 * (2 ** (attempt - 1)), 3.0), cancel)
     raise DownloadError(
-        f"Could not download a page image from Scribd ({last_error or 'unknown error'})."
+        t("image.failed", error=last_error or t("fetch.unknown_error"))
     )
 
 
@@ -754,7 +738,7 @@ def _fetch_font_group(
             )
             if response.status_code == 200 and response.text.strip():
                 return response.text
-            last_error = f"HTTP {response.status_code}"
+            last_error = t("page.http", status=response.status_code)
             if response.status_code in (400, 404, 414):
                 break
         except CancelledError:
@@ -771,10 +755,7 @@ def _fetch_font_group(
             + "\n"
             + _fetch_font_group(keys[mid:], prefix, host, cancel, log, retries, timeout)
         )
-    log(
-        f"Warning: font {keys[0]} could not be downloaded "
-        f"({last_error}); using a fallback font for it."
-    )
+    log(t("font.warning", font=keys[0], error=last_error))
     return ""
 
 
@@ -933,7 +914,7 @@ def find_browser(explicit: Optional[str] = None) -> Optional[str]:
         path = Path(explicit).expanduser()
         if path.is_file():
             return str(path)
-        raise DownloadError(f"Browser executable not found at:\n{path}")
+        raise DownloadError(t("browser.not_found", path=path))
     seen: set[str] = set()
     for candidate in _browser_candidates():
         try:
@@ -1248,9 +1229,7 @@ def _run_browser_print(
             if time.time() > deadline:
                 _kill_process_tree(proc, job)
                 job = None
-                raise DownloadError(
-                    "The headless browser timed out while rendering the document."
-                )
+                raise DownloadError(t("render.timeout"))
             time.sleep(0.12)
     except BaseException:
         if proc.poll() is None:
@@ -1327,15 +1306,14 @@ def _render_group(
     if not pdf_path.is_file() or pdf_path.stat().st_size < 500:
         tail = "\n".join(stderr.strip().splitlines()[-4:])
         raise DownloadError(
-            "The browser could not render this document to PDF.\n"
-            f"Browser exit code: {rc}\n{tail}"
+            t("render.browser_failed", code=rc, tail=tail)
         )
 
     try:
         with pymupdf.open(pdf_path) as rendered:
             count = rendered.page_count
     except Exception as exc:
-        raise DownloadError(f"Could not read the rendered PDF: {exc}") from exc
+        raise DownloadError(t("render.read_pdf", error=exc)) from exc
 
     if count == len(group):
         return {page.num: (pdf_path, idx) for idx, page in enumerate(group)}
@@ -1353,7 +1331,7 @@ def _render_group(
         return result
 
     raise DownloadError(
-        f"Rendering page {group[0].num} produced {count} PDF pages instead of 1."
+        t("render.page_count", page=group[0].num, count=count)
     )
 
 
@@ -1457,13 +1435,13 @@ def _assemble_pdf(
                             )
                         except Exception:
                             raise DownloadError(
-                                f"Could not add image for page {page_info.num}: {exc}"
+                                t("image.add_failed", page=page_info.num, error=exc)
                             ) from exc
 
             if done % 10 == 0 or done == total:
                 progress(
                     94.0 + 5.0 * done / max(1, total),
-                    f"Assembling PDF… {done}/{total} pages",
+                    t("assemble.progress", done=done, total=total),
                 )
 
         doc.set_metadata(
@@ -1476,7 +1454,7 @@ def _assemble_pdf(
                 "producer": "PyMuPDF",
             }
         )
-        progress(99.0, "Saving PDF…")
+        progress(99.0, t("assemble.saving"))
         doc.save(str(final_path), garbage=3, deflate=True)
     finally:
         try:
@@ -1522,21 +1500,18 @@ def download_document(
     started = time.time()
 
     url, doc_id = normalize_scribd_url(url_text)
-    log(f"Contacting Scribd: {url}")
-    progress(1.0, "Contacting Scribd…")
+    log(t("doc.contacting_log", url=url))
+    progress(1.0, t("doc.contacting_progress"))
 
     html, final_url = _fetch_document_html(
         url, doc_id, log, cancel
     )
     if final_url and final_url != url:
-        log(f"Loaded: {final_url}")
+        log(t("doc.loaded", url=final_url))
 
     pages, fonts, asset_prefix, font_hosts, title = parse_document_html(html)
     if not pages:
-        raise DownloadError(
-            "No downloadable pages were found on that Scribd page. "
-            "The document may be private, removed or unavailable."
-        )
+        raise DownloadError(t("doc.no_pages"))
     if any(p.width <= 0 or p.height <= 0 for p in pages):
         # Fall back to the most common page size for malformed entries.
         sizes = [p for p in pages if p.width > 0 and p.height > 0]
@@ -1550,31 +1525,30 @@ def download_document(
 
     title = (title or f"scribd-document-{doc_id}").strip()
     total = len(pages)
-    log(f"Document: “{title}” — {total} pages")
-    progress(3.0, f"Found “{title}” ({total} pages)")
+    log(t("doc.document_log", title=title, total=total))
+    progress(3.0, t("doc.found", title=title, total=total))
 
     blurred = sum(1 for p in pages if p.blur)
     if blurred:
-        log(
-            f"Note: Scribd marks {blurred} page(s) as blurred preview pages; "
-            "they are reproduced as provided by Scribd."
-        )
+        log(t("doc.blurred_note", count=blurred))
 
     browser: Optional[str] = None
     if any(p.font_ids for p in pages):
         browser = find_browser(options.browser_path)
         if not browser:
-            raise DownloadError(BROWSER_MISSING_MSG)
-        log(f"Browser for text rendering: {browser}")
+            raise DownloadError(t("browser.missing"))
+        log(t("doc.browser_log", browser=browser))
 
     out_dir = Path(output_dir).expanduser()
     try:
         out_dir = out_dir.resolve()
         out_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise DownloadError(f"Could not use the output folder:\n{out_dir}\n\n{exc}") from exc
+        raise DownloadError(
+            t("doc.output_error", path=out_dir, error=exc)
+        ) from exc
     if not out_dir.is_dir():
-        raise DownloadError(f"Output path is not a folder:\n{out_dir}")
+        raise DownloadError(t("doc.output_not_folder", path=out_dir))
 
     temp_dir = Path(tempfile.mkdtemp(prefix="scribd_dl_"))
     part_path: Optional[Path] = None
@@ -1584,7 +1558,7 @@ def download_document(
 
     try:
         # ---- 1. Page bodies (JSONP) -------------------------------------
-        progress(4.0, f"Downloading page data… 0/{total}")
+        progress(4.0, t("doc.page_data_progress", done=0, total=total))
         executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
         futures = {
             executor.submit(
@@ -1605,7 +1579,7 @@ def download_document(
                 done += 1
                 progress(
                     4.0 + 18.0 * done / total,
-                    f"Downloading page data… {done}/{total}",
+                    t("doc.page_data_progress", done=done, total=total),
                 )
         finally:
             if cancel.is_set():
@@ -1615,7 +1589,7 @@ def download_document(
             executor = None
 
         if done != total:
-            raise DownloadError("Some page data could not be downloaded.")
+            raise DownloadError(t("doc.page_data_missing"))
 
         for page in pages:
             _prepare_page_body(page.body_html, page)
@@ -1623,8 +1597,11 @@ def download_document(
         html_pages = [p for p in pages if p.is_html]
         image_pages = [p for p in pages if not p.is_html]
         log(
-            f"Pages: {len(html_pages)} rendered from text/image layers, "
-            f"{len(image_pages)} image-only"
+            t(
+                "doc.pages_summary",
+                html=len(html_pages),
+                images=len(image_pages),
+            )
         )
 
         if not html_pages:
@@ -1637,8 +1614,8 @@ def download_document(
             used_font_ids.update(re.findall(r"\bff(\d+)\b", page.body_html))
         font_css = ""
         if used_font_ids:
-            progress(23.0, f"Downloading fonts… ({len(used_font_ids)})")
-            log(f"Downloading {len(used_font_ids)} embedded font(s)…")
+            progress(23.0, t("doc.fonts_progress", count=len(used_font_ids)))
+            log(t("doc.fonts_log", count=len(used_font_ids)))
             font_css = fetch_font_css(
                 used_font_ids,
                 fonts,
@@ -1665,10 +1642,11 @@ def download_document(
 
         downloaded: dict[str, str] = {}
         if all_image_urls:
-            log(
-                f"Downloading {len(all_image_urls)} page image(s) at full quality…"
+            log(t("doc.images_log", count=len(all_image_urls)))
+            progress(
+                27.0,
+                t("doc.images_progress", done=0, total=len(all_image_urls)),
             )
-            progress(27.0, f"Downloading images… 0/{len(all_image_urls)}")
             executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
             img_futures = {
                 executor.submit(
@@ -1690,7 +1668,11 @@ def download_document(
                     img_done += 1
                     progress(
                         27.0 + 29.0 * img_done / len(all_image_urls),
-                        f"Downloading images… {img_done}/{len(all_image_urls)}",
+                        t(
+                            "doc.images_progress",
+                            done=img_done,
+                            total=len(all_image_urls),
+                        ),
                     )
             finally:
                 if cancel.is_set():
@@ -1712,7 +1694,7 @@ def download_document(
         if html_pages and not browser:
             browser = find_browser(options.browser_path)
             if not browser:
-                raise DownloadError(BROWSER_MISSING_MSG)
+                raise DownloadError(t("browser.missing"))
 
         # ---- 4. Render text/HTML pages -----------------------------------
         rendered: dict[int, tuple[Path, int]] = {}
@@ -1723,8 +1705,12 @@ def download_document(
                 for i in range(0, len(html_pages), batch_size)
             ]
             log(
-                f"Rendering {len(html_pages)} page(s) with "
-                f"{Path(browser).name} in {len(batches)} batch(es)…"
+                t(
+                    "doc.rendering_log",
+                    pages=len(html_pages),
+                    browser=Path(browser).name,
+                    batches=len(batches),
+                )
             )
             # Use a persistent browser profile in the user's cache folder so
             # batches reuse warm caches and temporary folders stay tiny.
@@ -1750,7 +1736,11 @@ def download_document(
                 _check_cancel(cancel)
                 progress(
                     58.0 + 34.0 * rendered_pages / len(html_pages),
-                    f"Rendering pages with browser… batch {batch_index}/{len(batches)}",
+                    t(
+                        "doc.rendering_batch",
+                        batch=batch_index,
+                        total=len(batches),
+                    ),
                 )
                 rendered_map = _render_group(
                     batch,
@@ -1766,9 +1756,13 @@ def download_document(
                 rendered_pages += len(batch)
                 progress(
                     58.0 + 34.0 * rendered_pages / len(html_pages),
-                    f"Rendering pages with browser… {rendered_pages}/{len(html_pages)}",
+                    t(
+                        "doc.rendering_progress",
+                        done=rendered_pages,
+                        total=len(html_pages),
+                    ),
                 )
-            log(f"Rendered {len(rendered)} page(s).")
+            log(t("doc.rendered_log", count=len(rendered)))
 
         # ---- 5. Assemble the final PDF -----------------------------------
         _check_cancel(cancel)
@@ -1781,7 +1775,7 @@ def download_document(
                 part_path.unlink()
         except OSError:
             pass
-        progress(94.0, "Assembling PDF…")
+        progress(94.0, t("doc.assembling_progress"))
         try:
             _assemble_pdf(
                 part_path,
@@ -1806,12 +1800,17 @@ def download_document(
         try:
             size_mb = final_path.stat().st_size / (1024 * 1024)
             log(
-                f"Saved {final_path.name} - {total} pages, "
-                f"{size_mb:.1f} MB, {elapsed:.0f}s"
+                t(
+                    "doc.saved_log",
+                    name=final_path.name,
+                    pages=total,
+                    size=size_mb,
+                    elapsed=elapsed,
+                )
             )
         except OSError:
             pass
-        progress(100.0, "Done")
+        progress(100.0, t("batch.done"))
         return DownloadResult(
             path=final_path,
             title=title,
@@ -1836,7 +1835,7 @@ def download_document(
         except Exception:
             pass
         if options.keep_temp:
-            log(f"Temporary files kept at: {temp_dir}")
+            log(t("doc.kept_temp", path=temp_dir))
         else:
             rmtree_force(temp_dir)
             if temp_dir.exists():
@@ -1845,10 +1844,7 @@ def download_document(
                 time.sleep(0.6)
                 rmtree_force(temp_dir)
             if temp_dir.exists():
-                log(
-                    "Note: a few locked browser files could not be removed "
-                    f"automatically: {temp_dir}"
-                )
+                log(t("doc.locked_files", path=temp_dir))
 
 
 # ---------------------------------------------------------------------------
@@ -1940,10 +1936,10 @@ def _check_output_dir(output_dir: str | os.PathLike) -> Path:
         out_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         raise DownloadError(
-            f"Could not use the output folder:\n{out_dir}\n\n{exc}"
+            t("doc.output_error", path=out_dir, error=exc)
         ) from exc
     if not out_dir.is_dir():
-        raise DownloadError(f"Output path is not a folder:\n{out_dir}")
+        raise DownloadError(t("doc.output_not_folder", path=out_dir))
     return out_dir
 
 
@@ -1992,7 +1988,7 @@ def download_documents(
     normalized_jobs = _coerce_jobs(jobs)
     total_jobs = len(normalized_jobs)
     if total_jobs == 0:
-        raise DownloadError("Please add at least one Scribd document link.")
+        raise DownloadError(t("batch.empty"))
 
     # Validate URLs and output folders before starting any worker.
     prepared: list[tuple[int, str, Path, Optional[str]]] = []
@@ -2011,7 +2007,7 @@ def download_documents(
             url, _doc_id = normalize_scribd_url(job.url)
         except DownloadError as exc:
             errors[index] = str(exc)
-            status(index, "Invalid link")
+            status(index, t("batch.invalid_link"))
             continue
         target_text = (
             os.fspath(job.output_dir)
@@ -2025,7 +2021,7 @@ def download_documents(
                 target = _check_output_dir(target_text)
         except DownloadError as exc:
             errors[index] = str(exc)
-            status(index, "Invalid folder")
+            status(index, t("batch.invalid_folder"))
             continue
         prepared.append((index, url, target, job.output_name))
 
@@ -2078,7 +2074,7 @@ def download_documents(
             overall_int = int(overall)
             emit_progress = (
                 overall_int != last_progress_emit[1]
-                or message == "Done"
+                or message == t("batch.done")
                 or now - last_progress_emit[0] >= 0.15
             )
             if emit_progress:
@@ -2086,7 +2082,7 @@ def download_documents(
                 last_progress_emit[1] = overall_int
             prev_time, prev_int = last_item_emit.get(index, (-1.0, -1))
             emit_item = (
-                message == "Done"
+                message == t("batch.done")
                 or int(clamped) != prev_int
                 or now - prev_time >= 0.2
             )
@@ -2122,7 +2118,7 @@ def download_documents(
             )
             with state_lock:
                 weights[index] = 1.0
-            report_progress(index, 100.0, "Done")
+            report_progress(index, 100.0, t("batch.done"))
             return BatchDownloadItem(
                 url=url, output_dir=str(target), result=result
             )
@@ -2133,17 +2129,17 @@ def download_documents(
         except DownloadError as exc:
             with state_lock:
                 weights[index] = 0.0001
-            log(index, f"Error: {exc}")
+            log(index, t("batch.error_log", error=exc))
             return BatchDownloadItem(url=url, output_dir=str(target), error=str(exc))
         except Exception as exc:  # unexpected
             with state_lock:
                 weights[index] = 0.0001
             details = traceback.format_exc()
-            log(index, f"Unexpected error: {exc}\n{details}")
+            log(index, t("batch.unexpected_log", error=exc, details=details))
             return BatchDownloadItem(
                 url=url,
                 output_dir=str(target),
-                error=f"Unexpected error: {exc}",
+                error=t("batch.unexpected_error", error=exc),
             )
 
     workers = max(1, min(int(options.max_parallel), len(prepared)))
@@ -2156,8 +2152,8 @@ def download_documents(
                     url=url, output_dir=str(target), cancelled=True
                 )
                 continue
-            log(index, f"Starting download: {url}")
-            status(index, "Starting…")
+            log(index, t("batch.starting_log", url=url))
+            status(index, t("batch.starting_status"))
             future = executor.submit(
                 run_one, index, url, target, output_name
             )
@@ -2170,7 +2166,7 @@ def download_documents(
                 items[index] = BatchDownloadItem(
                     url=normalized_jobs[index - 1].url,
                     output_dir=items[index].output_dir,
-                    error=f"Unexpected error: {exc}",
+                    error=t("batch.unexpected_error", error=exc),
                 )
     finally:
         if cancel.is_set():

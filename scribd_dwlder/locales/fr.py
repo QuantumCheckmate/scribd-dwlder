@@ -1,0 +1,435 @@
+"""French translation catalog."""
+
+TRANSLATIONS = {
+    "url.empty": "Veuillez coller un lien de document Scribd.",
+    "url.invalid": (
+        "Ce lien ne ressemble pas à un lien de document Scribd.\n\n"
+        "Collez un lien tel que :\n"
+        "https://www.scribd.com/doc/204300289/Title\n"
+        "ou\n"
+        "https://ro.scribd.com/document/490121379/Title"
+    ),
+    "url.no_id": "Impossible de trouver l’identifiant du document dans ce lien Scribd.",
+    "browser.missing": (
+        "Microsoft Edge ou Google Chrome est nécessaire pour rendre les "
+        "documents textuels, mais aucun n’a été trouvé.\n\n"
+        "Installez Edge/Chrome ou indiquez le chemin de l’exécutable du "
+        "navigateur dans la variable d’environnement SCRIBD_BROWSER."
+    ),
+    "browser.not_found": "Exécutable du navigateur introuvable à :\n{path}",
+    "fetch.challenge": "Scribd a renvoyé une page de vérification anti-robot.",
+    "fetch.no_data": (
+        "Scribd a renvoyé une page sans les données du document "
+        "(le document est peut-être privé ou supprimé)."
+    ),
+    "fetch.http": "Scribd a renvoyé HTTP {status}.",
+    "fetch.network": "Erreur réseau : {error}",
+    "fetch.retry_main": "Nouvelle tentative sur le site principal Scribd…",
+    "fetch.failed": "Impossible de charger le document Scribd.\n{error}",
+    "fetch.unknown_error": "Erreur inconnue",
+    "page.unexpected_data": "format inattendu des données de page",
+    "page.http": "HTTP {status}",
+    "page.failed": "Impossible de télécharger la page {page} depuis Scribd ({error}).",
+    "image.failed": (
+        "Impossible de télécharger une image de page depuis Scribd ({error})."
+    ),
+    "image.add_failed": (
+        "Impossible d’ajouter l’image de la page {page} : {error}"
+    ),
+    "font.warning": (
+        "Avertissement : la police {font} n’a pas pu être téléchargée "
+        "({error}) ; une police de secours est utilisée."
+    ),
+    "render.timeout": (
+        "Le navigateur sans interface a dépassé le délai lors du rendu du document."
+    ),
+    "render.browser_failed": (
+        "Le navigateur n’a pas pu convertir ce document en PDF.\n"
+        "Code de sortie du navigateur : {code}\n{tail}"
+    ),
+    "render.read_pdf": "Impossible de lire le PDF généré : {error}",
+    "render.page_count": (
+        "Le rendu de la page {page} a produit {count} pages PDF au lieu de 1."
+    ),
+    "assemble.progress": "Assemblage du PDF… {done}/{total} pages",
+    "assemble.saving": "Enregistrement du PDF…",
+    "doc.contacting_log": "Connexion à Scribd : {url}",
+    "doc.contacting_progress": "Connexion à Scribd…",
+    "doc.loaded": "Chargé : {url}",
+    "doc.no_pages": (
+        "Aucune page téléchargeable n’a été trouvée sur cette page Scribd. "
+        "Le document est peut-être privé, supprimé ou indisponible."
+    ),
+    "doc.document_log": "Document : « {title} » — {total} pages",
+    "doc.found": "« {title} » trouvé ({total} pages)",
+    "doc.blurred_note": (
+        "Remarque : Scribd signale {count} page(s) comme aperçus flous ; "
+        "elles sont reproduites telles que fournies par Scribd."
+    ),
+    "doc.browser_log": "Navigateur pour le rendu du texte : {browser}",
+    "doc.output_error": (
+        "Impossible d’utiliser le dossier de sortie :\n{path}\n\n{error}"
+    ),
+    "doc.output_not_folder": "Le chemin de sortie n’est pas un dossier :\n{path}",
+    "doc.page_data_progress": "Téléchargement des données de page… {done}/{total}",
+    "doc.page_data_missing": "Certaines données de page n’ont pas pu être téléchargées.",
+    "doc.pages_summary": (
+        "Pages : {html} rendues à partir des calques texte/image, "
+        "{images} image seule"
+    ),
+    "doc.fonts_progress": "Téléchargement des polices… ({count})",
+    "doc.fonts_log": "Téléchargement de {count} police(s) intégrée(s)…",
+    "doc.images_log": (
+        "Téléchargement de {count} image(s) de page en pleine qualité…"
+    ),
+    "doc.images_progress": "Téléchargement des images… {done}/{total}",
+    "doc.rendering_log": (
+        "Rendu de {pages} page(s) avec {browser} en {batches} lot(s)…"
+    ),
+    "doc.rendering_batch": (
+        "Rendu des pages avec le navigateur… lot {batch}/{total}"
+    ),
+    "doc.rendering_progress": (
+        "Rendu des pages avec le navigateur… {done}/{total}"
+    ),
+    "doc.rendered_log": "{count} page(s) rendue(s).",
+    "doc.assembling_progress": "Assemblage du PDF…",
+    "doc.saved_log": (
+        "Enregistré {name} - {pages} pages, {size:.1f} Mo, {elapsed:.0f}s"
+    ),
+    "doc.kept_temp": "Fichiers temporaires conservés dans : {path}",
+    "doc.locked_files": (
+        "Remarque : quelques fichiers verrouillés du navigateur n’ont pas "
+        "pu être supprimés automatiquement : {path}"
+    ),
+    "batch.empty": "Veuillez ajouter au moins un lien de document Scribd.",
+    "batch.invalid_link": "Lien invalide",
+    "batch.invalid_folder": "Dossier invalide",
+    "batch.done": "Terminé",
+    "batch.starting_log": "Démarrage du téléchargement : {url}",
+    "batch.starting_status": "Démarrage…",
+    "batch.error_log": "Erreur : {error}",
+    "batch.unexpected_log": "Erreur inattendue : {error}\n{details}",
+    "batch.unexpected_error": "Erreur inattendue : {error}",
+    "cli.description": (
+        "Téléchargez des documents Scribd publics en fichiers PDF de haute qualité."
+    ),
+    "cli.url_help": (
+        "Un ou plusieurs liens de documents Scribd (URL doc, document, read "
+        "ou embeds) ou identifiants numériques. Plusieurs liens sont "
+        "téléchargés simultanément."
+    ),
+    "cli.output_help": (
+        "Dossier de sortie pour les documents sans destination propre "
+        "(par défaut : Téléchargements)"
+    ),
+    "cli.dest_help": (
+        "Dossier de destination pour l’URL à l’INDEX (à partir de 1), p. ex. "
+        "--dest 2=\"D:\\Books\". Peut être répété. Les URL sans --dest "
+        "utilisent --output."
+    ),
+    "cli.name_help": (
+        "Nom du fichier PDF (sans .pdf) pour l’URL à l’INDEX (à partir de 1), "
+        "p. ex. --name 2=\"Mon livre\". Pour une seule URL, INDEX peut être "
+        "omis : --name \"Mon livre\". Peut être répété ; les URL sans --name "
+        "utilisent le titre du document Scribd. Une valeur vide sélectionne "
+        "le nom par défaut."
+    ),
+    "cli.parallel_help": "Documents téléchargés en même temps (par défaut : 2)",
+    "cli.browser_help": (
+        "Chemin vers l’exécutable Microsoft Edge / Google Chrome / Chromium"
+    ),
+    "cli.workers_help": (
+        "Téléchargements simultanés de pages/images par document (par défaut : 8)"
+    ),
+    "cli.batch_size_help": (
+        "Pages par passe de rendu du navigateur sans interface (par défaut : 20)"
+    ),
+    "cli.keep_temp_help": (
+        "Conserver les fichiers temporaires téléchargés (pour le débogage)"
+    ),
+    "cli.quiet_help": "Afficher uniquement les erreurs et le résultat final",
+    "cli.lang_help": (
+        "Langue de l’interface : en (anglais), ro (roumain), fr (français) "
+        "ou de (allemand). Par défaut : en."
+    ),
+    "cli.dest_invalid": (
+        "Valeur --dest invalide : {spec}\n"
+        "Utilisez INDEX=PATH, p. ex. --dest 2=\"D:\\Books\""
+    ),
+    "cli.dest_bad_index": (
+        "Index --dest invalide dans {spec!r} : un nombre à partir de 1 est attendu."
+    ),
+    "cli.dest_out_of_range": (
+        "L’index --dest {index} est hors limites (1-{count})."
+    ),
+    "cli.dest_missing_path": "--dest {index}=... ne contient aucun chemin de dossier.",
+    "cli.name_invalid_multi": (
+        "Valeur --name invalide : {spec}\n"
+        "Utilisez INDEX=NAME, p. ex. --name 2=\"Mon livre\""
+    ),
+    "cli.name_invalid_single": (
+        "Valeur --name invalide : {spec}\n"
+        "Avec plusieurs URL, utilisez INDEX=NAME, p. ex. --name 2=\"Mon livre\""
+    ),
+    "cli.name_out_of_range": (
+        "L’index --name {index} est hors limites (1-{count})."
+    ),
+    "cli.error": "Erreur : {message}",
+    "cli.unexpected_error": "Erreur inattendue : {message}",
+    "cli.cancelled": "Annulé.",
+    "cli.downloading_multi": (
+        "Téléchargement de {total} documents ({parallel} à la fois)…"
+    ),
+    "cli.job_name": "  [{index}] {url}  ->  {target}  [nom du fichier : {name}]",
+    "cli.job_default": "  [{index}] {url}  ->  {target}",
+    "cli.progress_doc_tty": (
+        "[{percent:5.1f}%] {count} document(s) - document {index} en cours"
+    ),
+    "cli.progress_docs": "[{percent:5.1f}%] {count} document(s)",
+    "cli.saved": "\nEnregistré : {path}",
+    "cli.pages_line": (
+        "Pages : {pages} (texte/rendues : {text}, image seule : {images})"
+    ),
+    "cli.size_line": "Taille :  {size:.1f} Mo   Durée : {elapsed:.1f}s",
+    "cli.results_header": "\nRésultats ({saved}/{total} enregistrés) :",
+    "cli.result_ok": (
+        "  [{index}] OK   {path}  ({pages} pages, {size:.1f} Mo, "
+        "{elapsed:.1f}s)"
+    ),
+    "cli.result_cancelled": "  [{index}] ANNULÉ  {url}",
+    "cli.result_failed": "  [{index}] ÉCHEC  {url}\n       {error}",
+    "cli.total_time": "Durée totale : {elapsed:.1f}s",
+    "cli.unknown_error": "Erreur inconnue",
+    "gui.language": "Langue :",
+    "gui.subtitle": (
+        "Collez un ou plusieurs liens Scribd et enregistrez-les en PDF de "
+        "haute qualité."
+    ),
+    "gui.theme_dark": "Thème sombre",
+    "gui.theme_light": "Thème clair",
+    "gui.links_heading": "Liens des documents (un ou plusieurs)",
+    "gui.paste": "Coller",
+    "gui.add_queue": "Ajouter à la file",
+    "gui.links_hint": (
+        "Collez plusieurs liens à la fois (un par ligne ou séparés par des "
+        "espaces). Chaque élément de la file peut utiliser le dossier partagé "
+        "ou son propre dossier."
+    ),
+    "gui.shared_folder": "Dossier d’enregistrement partagé",
+    "gui.browse": "Parcourir…",
+    "gui.set_folder": "Dossier…",
+    "gui.use_shared": "Partagé",
+    "gui.set_name": "Nom…",
+    "gui.default_name": "Défaut",
+    "gui.remove": "Retirer",
+    "gui.clear": "Effacer",
+    "gui.col_link": "Lien du document",
+    "gui.col_folder": "Destination",
+    "gui.col_filename": "Nom du fichier",
+    "gui.col_status": "Statut",
+    "gui.col_progress": "Progression",
+    "gui.download_all": "Tout télécharger",
+    "gui.cancel": "Annuler",
+    "gui.open_pdf": "Ouvrir le PDF",
+    "gui.open_folder": "Ouvrir le dossier",
+    "gui.footer_hint": (
+        "Double-cliquez sur un élément terminé pour l’ouvrir. Utilisez Nom… "
+        "ou Dossier… pour les éléments en attente."
+    ),
+    "gui.activity": "Activité",
+    "gui.ready_status": (
+        "Prêt — collez les liens ci-dessus, ajoutez-les à la file et cliquez "
+        "sur Tout télécharger."
+    ),
+    "gui.ready_log": (
+        "Prêt. Collez un ou plusieurs liens Scribd ci-dessus, puis cliquez "
+        "sur Ajouter à la file."
+    ),
+    "gui.default_name_label": "Défaut (titre du document)",
+    "gui.queued": "En attente",
+    "gui.status_running": "Téléchargement…",
+    "gui.status_done": "Terminé",
+    "gui.status_failed": "Échec",
+    "gui.status_cancelled": "Annulé",
+    "gui.custom_folder": "[personnalisé] {path}",
+    "gui.folder_title_shared": "Choisissez le dossier partagé pour les PDF",
+    "gui.folder_title_many": "Choisissez un dossier pour les documents sélectionnés",
+    "gui.folder_title_one": "Choisissez un dossier pour ce document",
+    "gui.no_links_title": "Aucun lien Scribd trouvé",
+    "gui.no_links_message": (
+        "Aucun lien de document Scribd n’a été trouvé dans le texte.\n\n"
+        "Collez des liens tels que :\n"
+        "https://www.scribd.com/doc/204300289/Title\n"
+        "ou\n"
+        "https://ro.scribd.com/document/490121379/Title"
+    ),
+    "gui.links_empty": (
+        "Collez d’abord un ou plusieurs liens Scribd dans la zone de texte."
+    ),
+    "gui.clipboard_pasted_one": "1 lien Scribd collé depuis le presse-papiers.",
+    "gui.clipboard_pasted_many": (
+        "{count} liens Scribd collés depuis le presse-papiers."
+    ),
+    "gui.skipped_duplicate": "Lien en double ignoré : {url}",
+    "gui.added_one": "1 document ajouté à la file.",
+    "gui.added_many": "{count} documents ajoutés à la file.",
+    "gui.queue_count_status": (
+        "{count} élément(s) dans la file — cliquez sur Tout télécharger pour "
+        "commencer."
+    ),
+    "gui.removed_items": "{count} élément(s) retiré(s) de la file.",
+    "gui.cleared_items": "{count} élément(s) effacé(s) de la file.",
+    "gui.queue_cleared": "File vidée.",
+    "gui.queue_title": "File de téléchargement ({total})",
+    "gui.queue_title_done": (
+        "File de téléchargement ({total}, {finished} terminés)"
+    ),
+    "gui.name_dialog_title": "Nom du fichier de sortie",
+    "gui.name_prompt_one": (
+        "Nom du fichier pour le document #{id} (sans .pdf) :\n"
+        "Laissez vide pour utiliser le nom par défaut (le titre du document)."
+    ),
+    "gui.name_prompt_many": (
+        "Nom du fichier pour les {count} documents sélectionnés (sans .pdf) :\n"
+        "Laissez vide pour utiliser le nom par défaut (le titre du document).\n"
+        "Si deux documents partagent un dossier et un nom, un numéro est ajouté."
+    ),
+    "gui.name_invalid": (
+        "Ce nom de fichier ne contient aucun caractère utilisable.\n\n"
+        "Veuillez saisir un nom de fichier valide."
+    ),
+    "gui.name_set_one": "Nom de sortie du document #{id} défini sur : {name}.pdf",
+    "gui.name_set_many": (
+        "Nom de sortie des {count} éléments défini sur : {name}.pdf"
+    ),
+    "gui.name_reset_one": (
+        "Nom de sortie du document #{id} rétabli par défaut (titre du document)."
+    ),
+    "gui.name_reset_many": (
+        "Nom de sortie des {count} éléments rétabli par défaut "
+        "(titre du document)."
+    ),
+    "gui.folder_follow_shared": (
+        "{count} élément(s) suivent maintenant le dossier partagé : {folder}"
+    ),
+    "gui.folder_set": (
+        "Destination des {count} élément(s) définie sur : {folder}"
+    ),
+    "gui.open_pdf_error": "Impossible d’ouvrir le PDF :\n{error}",
+    "gui.open_folder_error": "Impossible d’ouvrir le dossier :\n{error}",
+    "gui.all_done_info": (
+        "Tous les documents de la file sont déjà téléchargés.\n\n"
+        "Ajoutez d’autres liens ou retirez les éléments terminés pour les "
+        "télécharger à nouveau."
+    ),
+    "gui.need_link_info": "Ajoutez d’abord au moins un lien Scribd.",
+    "gui.shared_folder_error": (
+        "Impossible de créer le dossier de sortie partagé :\n{path}\n\n{error}"
+    ),
+    "gui.shared_not_folder": (
+        "Le chemin du dossier partagé n’est pas un dossier :\n{path}"
+    ),
+    "gui.custom_folder_error": (
+        "Impossible d’utiliser le dossier du document #{id} :\n{path}\n\n{error}"
+    ),
+    "gui.custom_not_folder": (
+        "La destination du document #{id} n’est pas un dossier :\n{path}"
+    ),
+    "gui.preparing": "Préparation de {count} document(s)…",
+    "gui.starting_log": (
+        "Démarrage de {count} téléchargement(s) vers {folder} "
+        "({parallel} au maximum à la fois)…"
+    ),
+    "gui.cancelling": "Annulation…",
+    "gui.cancelling_log": "Annulation de tous les téléchargements…",
+    "gui.worker_unexpected": "Erreur inattendue : {error}",
+    "gui.downloading_status": (
+        "Téléchargement de {count} document(s)… {parallel} au maximum à la fois"
+    ),
+    "gui.saved_log": (
+        "[{id}] Enregistré : {path}  ({pages} pages, {size:.1f} Mo, "
+        "{elapsed:.0f}s)"
+    ),
+    "gui.cancelled_log": "[{id}] Annulé.",
+    "gui.failed_log": "[{id}] Échec : {error}",
+    "gui.cancelled_status": "Annulé",
+    "gui.cancelled_status_note": (
+        "Annulé — {saved} sur {total} enregistrés avant l’annulation"
+    ),
+    "gui.cancelled_summary_log": (
+        "Annulé : {saved} enregistrés, {cancelled} annulés, {failed} échoués."
+    ),
+    "gui.finished_status": "Terminé — {saved} sur {total} enregistrés",
+    "gui.finished_failed_part": ", {failed} échoués",
+    "gui.more_failures": "… et {count} de plus (voir Activité)",
+    "gui.failed_dialog_title": "Téléchargements terminés avec des erreurs",
+    "gui.failed_dialog_body": (
+        "Enregistrés : {saved}\nÉchoués : {failed}\n\n{detail}"
+    ),
+    "gui.download_complete_title": "Téléchargement terminé",
+    "gui.download_complete_body": (
+        "Votre PDF est prêt :\n\n{path}\n\n{pages} pages · {size:.1f} Mo"
+    ),
+    "gui.downloads_complete_title": "Téléchargements terminés",
+    "gui.downloads_complete_body": "{count} PDF enregistrés :\n\n{listed}",
+    "gui.more_files": "\n… et {count} de plus",
+    "gui.cancel_no_partial_log": (
+        "Téléchargement annulé. Aucun PDF incomplet n’a été conservé."
+    ),
+    "gui.download_failed_status": "Échec du téléchargement",
+    "gui.error_log": "Erreur : {error}",
+    "gui.close_confirm": (
+        "Des téléchargements sont encore en cours.\n\n"
+        "Les annuler et quitter ?"
+    ),
+    "gui.unknown_error": "Erreur inconnue",
+    "gui.language_changed_log": "Langue changée en {language}.",
+    "run.missing_package": (
+        "Un paquet requis est manquant : {name}\n\n"
+        "Ouvrez un terminal dans ce dossier et exécutez :\n"
+        "    pip install -r requirements.txt\n\n"
+        "Puis relancez l’application."
+    ),
+    "run.start_failed": (
+        "Impossible de démarrer Scribd PDF Downloader :\n\n{details}"
+    ),
+    "run.crashed": (
+        "Scribd PDF Downloader s’est arrêté de façon inattendue :\n\n{details}"
+    ),
+    "ap.required_invalid_positional": "'required' est un argument non valide pour les positionnels",
+    "ap.cant_open": "impossible d’ouvrir « %(filename)s » : %(error)s",
+    "ap.version_help": "afficher le numéro de version du programme et quitter",
+    "ap.default_help": " (par défaut : %(default)s)",
+    "ap.heading": "%(heading)s :",
+    "ap.error_format": "%(prog)s : erreur : %(message)s\n",
+    "ap.not_callable": "%r n’est pas appelable",
+    "ap.call_not_defined": ".__call__() n’est pas défini",
+    "ap.ambiguous_option": "option ambiguë : %(option)s pourrait correspondre à %(matches)s",
+    "ap.dash_mode": "argument « - » avec le mode %r",
+    "ap.argument_error": "argument %(argument_name)s : %(message)s",
+    "ap.multiple_subparser": "impossible d’avoir plusieurs arguments de sous-analyseur",
+    "ap.merge_groups": "impossible de fusionner les actions - deux groupes portent le nom %r",
+    "ap.conflicting_subparser_alias": "alias de sous-analyseur en conflit : %s",
+    "ap.conflicting_subparser": "sous-analyseur en conflit : %s",
+    "ap.dest_required": "dest= est requis pour les options comme %r",
+    "ap.expected_at_least_one": "au moins un argument attendu",
+    "ap.expected_at_most_one": "au plus un argument attendu",
+    "ap.expected_one": "un argument attendu",
+    "ap.ignored_explicit": "argument explicite ignoré %r",
+    "ap.invalid_type": "valeur %(type)s non valide : %(value)r",
+    "ap.invalid_choice": "choix non valide : %(value)r (choisir parmi %(choices)s)",
+    "ap.invalid_conflict": "valeur conflict_resolution non valide : %r",
+    "ap.mutually_exclusive": "les arguments mutuellement exclusifs doivent être facultatifs",
+    "ap.not_allowed": "non autorisé avec l’argument %s",
+    "ap.one_required": "l’un des arguments %s est requis",
+    "ap.options": "options",
+    "ap.positional": "arguments positionnels",
+    "ap.help_help": "afficher ce message d’aide et quitter",
+    "ap.subcommands": "sous-commandes",
+    "ap.required_args": "les arguments suivants sont requis : %s",
+    "ap.unexpected_option": "chaîne d’option inattendue : %s",
+    "ap.unknown_parser": "analyseur inconnu %(parser_name)r (choix : %(choices)s)",
+    "ap.unrecognized_args": "arguments non reconnus : %s",
+    "ap.usage": "utilisation : ",
+}

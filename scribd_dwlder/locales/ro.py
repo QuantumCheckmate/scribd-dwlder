@@ -1,0 +1,435 @@
+"""Romanian translation catalog."""
+
+TRANSLATIONS = {
+    "url.empty": "Te rugăm să lipești un link către un document Scribd.",
+    "url.invalid": (
+        "Asta nu pare a fi un link către un document Scribd.\n\n"
+        "Lipește un link precum:\n"
+        "https://www.scribd.com/doc/204300289/Title\n"
+        "sau\n"
+        "https://ro.scribd.com/document/490121379/Title"
+    ),
+    "url.no_id": "Nu s-a putut găsi ID-ul documentului în acel link Scribd.",
+    "browser.missing": (
+        "Pentru a reda documentele cu text este necesar Microsoft Edge sau "
+        "Google Chrome, dar niciunul nu a fost găsit.\n\n"
+        "Instalează Edge/Chrome sau indică variabila de mediu SCRIBD_BROWSER "
+        "către executabilul browserului."
+    ),
+    "browser.not_found": "Executabilul browserului nu a fost găsit la:\n{path}",
+    "fetch.challenge": "Scribd a returnat o pagină de verificare anti-bot.",
+    "fetch.no_data": (
+        "Scribd a returnat o pagină fără datele documentului "
+        "(documentul poate fi privat sau eliminat)."
+    ),
+    "fetch.http": "Scribd a returnat HTTP {status}.",
+    "fetch.network": "Eroare de rețea: {error}",
+    "fetch.retry_main": "Se reîncearcă pe site-ul principal Scribd…",
+    "fetch.failed": "Nu s-a putut încărca documentul Scribd.\n{error}",
+    "fetch.unknown_error": "Eroare necunoscută",
+    "page.unexpected_data": "format neașteptat al datelor paginii",
+    "page.http": "HTTP {status}",
+    "page.failed": "Nu s-a putut descărca pagina {page} de pe Scribd ({error}).",
+    "image.failed": (
+        "Nu s-a putut descărca o imagine a paginii de pe Scribd ({error})."
+    ),
+    "image.add_failed": (
+        "Nu s-a putut adăuga imaginea pentru pagina {page}: {error}"
+    ),
+    "font.warning": (
+        "Avertisment: fontul {font} nu a putut fi descărcat ({error}); "
+        "se folosește un font de rezervă."
+    ),
+    "render.timeout": (
+        "Browserul fără interfață a expirat în timpul redării documentului."
+    ),
+    "render.browser_failed": (
+        "Browserul nu a putut reda acest document în PDF.\n"
+        "Cod de ieșire al browserului: {code}\n{tail}"
+    ),
+    "render.read_pdf": "Nu s-a putut citi PDF-ul redat: {error}",
+    "render.page_count": (
+        "Redarea paginii {page} a produs {count} pagini PDF în loc de 1."
+    ),
+    "assemble.progress": "Se asamblează PDF-ul… {done}/{total} pagini",
+    "assemble.saving": "Se salvează PDF-ul…",
+    "doc.contacting_log": "Se contactează Scribd: {url}",
+    "doc.contacting_progress": "Se contactează Scribd…",
+    "doc.loaded": "Încărcat: {url}",
+    "doc.no_pages": (
+        "Nu s-au găsit pagini descărcabile pe acea pagină Scribd. "
+        "Documentul poate fi privat, eliminat sau indisponibil."
+    ),
+    "doc.document_log": "Document: „{title}” — {total} pagini",
+    "doc.found": "S-a găsit „{title}” ({total} pagini)",
+    "doc.blurred_note": (
+        "Notă: Scribd marchează {count} pagină/pagini ca previzualizări "
+        "estompate; ele sunt reproduse așa cum le oferă Scribd."
+    ),
+    "doc.browser_log": "Browser pentru redarea textului: {browser}",
+    "doc.output_error": (
+        "Nu s-a putut folosi dosarul de salvare:\n{path}\n\n{error}"
+    ),
+    "doc.output_not_folder": "Calea de salvare nu este un dosar:\n{path}",
+    "doc.page_data_progress": "Se descarcă datele paginilor… {done}/{total}",
+    "doc.page_data_missing": "Unele date ale paginilor nu au putut fi descărcate.",
+    "doc.pages_summary": (
+        "Pagini: {html} redate din straturi text/imagine, "
+        "{images} doar cu imagine"
+    ),
+    "doc.fonts_progress": "Se descarcă fonturile… ({count})",
+    "doc.fonts_log": "Se descarcă {count} font(uri) încorporate…",
+    "doc.images_log": (
+        "Se descarcă {count} imagine(ini) de pagină la calitate maximă…"
+    ),
+    "doc.images_progress": "Se descarcă imaginile… {done}/{total}",
+    "doc.rendering_log": (
+        "Se redau {pages} pagină/pagini cu {browser} în {batches} lot(uri)…"
+    ),
+    "doc.rendering_batch": (
+        "Se redau paginile cu browserul… lotul {batch}/{total}"
+    ),
+    "doc.rendering_progress": (
+        "Se redau paginile cu browserul… {done}/{total}"
+    ),
+    "doc.rendered_log": "S-au redat {count} pagină/pagini.",
+    "doc.assembling_progress": "Se asamblează PDF-ul…",
+    "doc.saved_log": (
+        "Salvat {name} - {pages} pagini, {size:.1f} MB, {elapsed:.0f}s"
+    ),
+    "doc.kept_temp": "Fișierele temporare au fost păstrate la: {path}",
+    "doc.locked_files": (
+        "Notă: câteva fișiere blocate ale browserului nu au putut fi "
+        "eliminate automat: {path}"
+    ),
+    "batch.empty": "Te rugăm să adaugi cel puțin un link de document Scribd.",
+    "batch.invalid_link": "Link invalid",
+    "batch.invalid_folder": "Dosar invalid",
+    "batch.done": "Finalizat",
+    "batch.starting_log": "Se începe descărcarea: {url}",
+    "batch.starting_status": "Se începe…",
+    "batch.error_log": "Eroare: {error}",
+    "batch.unexpected_log": "Eroare neașteptată: {error}\n{details}",
+    "batch.unexpected_error": "Eroare neașteptată: {error}",
+    "cli.description": (
+        "Descarcă documente publice Scribd ca fișiere PDF de înaltă calitate."
+    ),
+    "cli.url_help": (
+        "Unul sau mai multe linkuri de documente Scribd (URL doc, document, "
+        "read sau embeds) ori ID-uri numerice. Mai multe linkuri sunt "
+        "descărcate simultan."
+    ),
+    "cli.output_help": (
+        "Dosarul de salvare pentru documentele fără o destinație proprie "
+        "(implicit: Downloads)"
+    ),
+    "cli.dest_help": (
+        "Dosarul destinație pentru URL-ul de la INDEX (numerotat de la 1), "
+        "de ex. --dest 2=\"D:\\Books\". Poate fi dat de mai multe ori. "
+        "URL-urile fără --dest folosesc --output."
+    ),
+    "cli.name_help": (
+        "Numele fișierului PDF (fără .pdf) pentru URL-ul de la INDEX "
+        "(numerotat de la 1), de ex. --name 2=\"Cartea mea\". Pentru un "
+        "singur URL, INDEX poate fi omis: --name \"Cartea mea\". Poate fi "
+        "dat de mai multe ori; URL-urile fără --name folosesc titlul "
+        "documentului Scribd. O valoare goală selectează numele implicit."
+    ),
+    "cli.parallel_help": "Documente descărcate în același timp (implicit: 2)",
+    "cli.browser_help": (
+        "Calea către executabilul Microsoft Edge / Google Chrome / Chromium"
+    ),
+    "cli.workers_help": (
+        "Descărcări concurente de pagini/imagini per document (implicit: 8)"
+    ),
+    "cli.batch_size_help": (
+        "Pagini per trecere de redare în browserul fără interfață (implicit: 20)"
+    ),
+    "cli.keep_temp_help": (
+        "Păstrează fișierele temporare descărcate (pentru depanare)"
+    ),
+    "cli.quiet_help": "Afișează doar erorile și rezultatul final",
+    "cli.lang_help": (
+        "Limba interfeței: en (engleză), ro (română), fr (franceză) "
+        "sau de (germană). Implicit: en."
+    ),
+    "cli.dest_invalid": (
+        "Valoare --dest nevalidă: {spec}\n"
+        "Folosește INDEX=PATH, de ex. --dest 2=\"D:\\Books\""
+    ),
+    "cli.dest_bad_index": (
+        "Index --dest nevalid în {spec!r}: se aștepta un număr de la 1."
+    ),
+    "cli.dest_out_of_range": (
+        "Indexul --dest {index} este în afara intervalului (1-{count})."
+    ),
+    "cli.dest_missing_path": "--dest {index}=... nu are cale de dosar.",
+    "cli.name_invalid_multi": (
+        "Valoare --name nevalidă: {spec}\n"
+        "Folosește INDEX=NAME, de ex. --name 2=\"Cartea mea\""
+    ),
+    "cli.name_invalid_single": (
+        "Valoare --name nevalidă: {spec}\n"
+        "Pentru mai multe URL-uri folosește INDEX=NAME, "
+        "de ex. --name 2=\"Cartea mea\""
+    ),
+    "cli.name_out_of_range": (
+        "Indexul --name {index} este în afara intervalului (1-{count})."
+    ),
+    "cli.error": "Eroare: {message}",
+    "cli.unexpected_error": "Eroare neașteptată: {message}",
+    "cli.cancelled": "Anulat.",
+    "cli.downloading_multi": (
+        "Se descarcă {total} documente ({parallel} simultan)…"
+    ),
+    "cli.job_name": "  [{index}] {url}  ->  {target}  [nume fișier: {name}]",
+    "cli.job_default": "  [{index}] {url}  ->  {target}",
+    "cli.progress_doc_tty": (
+        "[{percent:5.1f}%] {count} document(e) - documentul {index} în curs"
+    ),
+    "cli.progress_docs": "[{percent:5.1f}%] {count} document(e)",
+    "cli.saved": "\nSalvat: {path}",
+    "cli.pages_line": (
+        "Pagini: {pages} (text/redate: {text}, doar imagine: {images})"
+    ),
+    "cli.size_line": "Mărime:  {size:.1f} MB   Timp: {elapsed:.1f}s",
+    "cli.results_header": "\nRezultate ({saved}/{total} salvate):",
+    "cli.result_ok": (
+        "  [{index}] OK   {path}  ({pages} pagini, {size:.1f} MB, "
+        "{elapsed:.1f}s)"
+    ),
+    "cli.result_cancelled": "  [{index}] ANULAT  {url}",
+    "cli.result_failed": "  [{index}] EȘUAT  {url}\n       {error}",
+    "cli.total_time": "Timp total: {elapsed:.1f}s",
+    "cli.unknown_error": "Eroare necunoscută",
+    "gui.language": "Limbă:",
+    "gui.subtitle": (
+        "Lipește unul sau mai multe linkuri Scribd și salvează-le ca PDF-uri "
+        "de înaltă calitate."
+    ),
+    "gui.theme_dark": "Temă întunecată",
+    "gui.theme_light": "Temă deschisă",
+    "gui.links_heading": "Linkuri documente (unul sau mai multe)",
+    "gui.paste": "Lipește",
+    "gui.add_queue": "Adaugă în coadă",
+    "gui.links_hint": (
+        "Lipește mai multe linkuri deodată (câte unul pe rând sau separate "
+        "prin spații). Fiecare element din coadă poate folosi dosarul comun "
+        "sau propriul dosar."
+    ),
+    "gui.shared_folder": "Dosar de salvare comun",
+    "gui.browse": "Răsfoiește…",
+    "gui.set_folder": "Dosar…",
+    "gui.use_shared": "Comun",
+    "gui.set_name": "Nume…",
+    "gui.default_name": "Implicit",
+    "gui.remove": "Elimină",
+    "gui.clear": "Golește",
+    "gui.col_link": "Link document",
+    "gui.col_folder": "Destinație",
+    "gui.col_filename": "Nume fișier",
+    "gui.col_status": "Stare",
+    "gui.col_progress": "Progres",
+    "gui.download_all": "Descarcă tot",
+    "gui.cancel": "Anulează",
+    "gui.open_pdf": "Deschide PDF",
+    "gui.open_folder": "Deschide dosarul",
+    "gui.footer_hint": (
+        "Dublu-clic pe un element finalizat pentru a-l deschide. Folosește "
+        "Nume… sau Dosar… pentru elementele din coadă."
+    ),
+    "gui.activity": "Activitate",
+    "gui.ready_status": (
+        "Pregătit — lipește linkurile sus, adaugă-le în coadă și apasă "
+        "Descarcă tot."
+    ),
+    "gui.ready_log": (
+        "Pregătit. Lipește unul sau mai multe linkuri Scribd sus, apoi "
+        "apasă Adaugă în coadă."
+    ),
+    "gui.default_name_label": "Implicit (titlul documentului)",
+    "gui.queued": "În așteptare",
+    "gui.status_running": "Se descarcă…",
+    "gui.status_done": "Finalizat",
+    "gui.status_failed": "Eșuat",
+    "gui.status_cancelled": "Anulat",
+    "gui.custom_folder": "[personalizat] {path}",
+    "gui.folder_title_shared": "Alege dosarul comun pentru PDF-uri",
+    "gui.folder_title_many": "Alege un dosar pentru documentele selectate",
+    "gui.folder_title_one": "Alege un dosar pentru acest document",
+    "gui.no_links_title": "Nu s-au găsit linkuri Scribd",
+    "gui.no_links_message": (
+        "Nu s-au găsit linkuri de documente Scribd în text.\n\n"
+        "Lipește linkuri precum:\n"
+        "https://www.scribd.com/doc/204300289/Title\n"
+        "sau\n"
+        "https://ro.scribd.com/document/490121379/Title"
+    ),
+    "gui.links_empty": (
+        "Lipește mai întâi unul sau mai multe linkuri Scribd în casetă."
+    ),
+    "gui.clipboard_pasted_one": "S-a lipit 1 link Scribd din clipboard.",
+    "gui.clipboard_pasted_many": (
+        "S-au lipit {count} linkuri Scribd din clipboard."
+    ),
+    "gui.skipped_duplicate": "Link duplicat omis: {url}",
+    "gui.added_one": "S-a adăugat 1 document în coadă.",
+    "gui.added_many": "S-au adăugat {count} documente în coadă.",
+    "gui.queue_count_status": (
+        "{count} element(e) în coadă — apasă Descarcă tot pentru a începe."
+    ),
+    "gui.removed_items": "S-au eliminat {count} element(e) din coadă.",
+    "gui.cleared_items": "S-au golit {count} element(e) din coadă.",
+    "gui.queue_cleared": "Coada a fost golită.",
+    "gui.queue_title": "Coadă de descărcare ({total})",
+    "gui.queue_title_done": (
+        "Coadă de descărcare ({total}, {finished} finalizate)"
+    ),
+    "gui.name_dialog_title": "Nume fișier de salvare",
+    "gui.name_prompt_one": (
+        "Numele fișierului pentru documentul #{id} (fără .pdf):\n"
+        "Lasă gol pentru a folosi numele implicit (titlul documentului)."
+    ),
+    "gui.name_prompt_many": (
+        "Numele fișierului pentru cele {count} documente selectate "
+        "(fără .pdf):\n"
+        "Lasă gol pentru a folosi numele implicit (titlul documentului).\n"
+        "Dacă două documente au același dosar și nume, se adaugă un număr."
+    ),
+    "gui.name_invalid": (
+        "Acest nume de fișier nu are caractere utilizabile.\n\n"
+        "Te rugăm să introduci un nume valid."
+    ),
+    "gui.name_set_one": "Numele de salvare pentru #{id} a fost setat: {name}.pdf",
+    "gui.name_set_many": (
+        "Numele de salvare pentru {count} elemente a fost setat: {name}.pdf"
+    ),
+    "gui.name_reset_one": (
+        "Numele de salvare pentru #{id} a revenit la implicit "
+        "(titlul documentului)."
+    ),
+    "gui.name_reset_many": (
+        "Numele de salvare pentru {count} elemente a revenit la implicit "
+        "(titlul documentului)."
+    ),
+    "gui.folder_follow_shared": (
+        "{count} element(e) folosesc acum dosarul comun: {folder}"
+    ),
+    "gui.folder_set": (
+        "Destinația pentru {count} element(e) a fost setată: {folder}"
+    ),
+    "gui.open_pdf_error": "Nu s-a putut deschide PDF-ul:\n{error}",
+    "gui.open_folder_error": "Nu s-a putut deschide dosarul:\n{error}",
+    "gui.all_done_info": (
+        "Toate documentele din coadă sunt deja descărcate.\n\n"
+        "Adaugă mai multe linkuri sau elimină elementele finalizate pentru "
+        "a le descărca din nou."
+    ),
+    "gui.need_link_info": "Adaugă mai întâi cel puțin un link Scribd.",
+    "gui.shared_folder_error": (
+        "Nu s-a putut crea dosarul comun de salvare:\n{path}\n\n{error}"
+    ),
+    "gui.shared_not_folder": (
+        "Calea dosarului comun nu este un dosar:\n{path}"
+    ),
+    "gui.custom_folder_error": (
+        "Nu s-a putut folosi dosarul pentru documentul #{id}:\n{path}\n\n{error}"
+    ),
+    "gui.custom_not_folder": (
+        "Destinația pentru documentul #{id} nu este un dosar:\n{path}"
+    ),
+    "gui.preparing": "Se pregătesc {count} documente…",
+    "gui.starting_log": (
+        "Se încep {count} descărcări în {folder} "
+        "(cel mult {parallel} simultan)…"
+    ),
+    "gui.cancelling": "Se anulează…",
+    "gui.cancelling_log": "Se anulează toate descărcările…",
+    "gui.worker_unexpected": "Eroare neașteptată: {error}",
+    "gui.downloading_status": (
+        "Se descarcă {count} document(e)… cel mult {parallel} simultan"
+    ),
+    "gui.saved_log": (
+        "[{id}] Salvat: {path}  ({pages} pagini, {size:.1f} MB, {elapsed:.0f}s)"
+    ),
+    "gui.cancelled_log": "[{id}] Anulat.",
+    "gui.failed_log": "[{id}] Eșuat: {error}",
+    "gui.cancelled_status": "Anulat",
+    "gui.cancelled_status_note": (
+        "Anulat — {saved} din {total} salvate înainte de anulare"
+    ),
+    "gui.cancelled_summary_log": (
+        "Anulat: {saved} salvate, {cancelled} anulate, {failed} eșuate."
+    ),
+    "gui.finished_status": "Finalizat — {saved} din {total} salvate",
+    "gui.finished_failed_part": ", {failed} eșuate",
+    "gui.more_failures": "… și încă {count} (vezi Activitate)",
+    "gui.failed_dialog_title": "Descărcările s-au terminat cu erori",
+    "gui.failed_dialog_body": (
+        "Salvate: {saved}\nEșuate: {failed}\n\n{detail}"
+    ),
+    "gui.download_complete_title": "Descărcare finalizată",
+    "gui.download_complete_body": (
+        "PDF-ul tău este gata:\n\n{path}\n\n{pages} pagini · {size:.1f} MB"
+    ),
+    "gui.downloads_complete_title": "Descărcări finalizate",
+    "gui.downloads_complete_body": "S-au salvat {count} PDF-uri:\n\n{listed}",
+    "gui.more_files": "\n… și încă {count}",
+    "gui.cancel_no_partial_log": (
+        "Descărcare anulată. Nu a fost păstrat niciun PDF incomplet."
+    ),
+    "gui.download_failed_status": "Descărcare eșuată",
+    "gui.error_log": "Eroare: {error}",
+    "gui.close_confirm": (
+        "Descărcările sunt încă în curs.\n\nLe anulezi și închizi?"
+    ),
+    "gui.unknown_error": "Eroare necunoscută",
+    "gui.language_changed_log": "Limba a fost schimbată în {language}.",
+    "run.missing_package": (
+        "Lipsește un pachet necesar: {name}\n\n"
+        "Deschide un terminal în acest dosar și rulează:\n"
+        "    pip install -r requirements.txt\n\n"
+        "Apoi pornește din nou aplicația."
+    ),
+    "run.start_failed": (
+        "Scribd PDF Downloader nu a putut porni:\n\n{details}"
+    ),
+    "run.crashed": (
+        "Scribd PDF Downloader s-a oprit neașteptat:\n\n{details}"
+    ),
+    "ap.required_invalid_positional": "'required' este un argument nevalid pentru argumentele poziționale",
+    "ap.cant_open": "nu se poate deschide „%(filename)s”: %(error)s",
+    "ap.version_help": "afișează numărul versiunii programului și iese",
+    "ap.default_help": " (implicit: %(default)s)",
+    "ap.heading": "%(heading)s:",
+    "ap.error_format": "%(prog)s: eroare: %(message)s\n",
+    "ap.not_callable": "%r nu poate fi apelat",
+    "ap.call_not_defined": ".__call__() nu este definit",
+    "ap.ambiguous_option": "opțiune ambiguă: %(option)s ar putea corespunde cu %(matches)s",
+    "ap.dash_mode": 'argumentul "-" cu modul %r',
+    "ap.argument_error": "argumentul %(argument_name)s: %(message)s",
+    "ap.multiple_subparser": "nu pot exista mai multe argumente de subparser",
+    "ap.merge_groups": "nu se pot combina acțiunile - două grupuri au numele %r",
+    "ap.conflicting_subparser_alias": "alias de subparser în conflict: %s",
+    "ap.conflicting_subparser": "subparser în conflict: %s",
+    "ap.dest_required": "dest= este obligatoriu pentru opțiuni precum %r",
+    "ap.expected_at_least_one": "se aștepta cel puțin un argument",
+    "ap.expected_at_most_one": "se aștepta cel mult un argument",
+    "ap.expected_one": "se aștepta un argument",
+    "ap.ignored_explicit": "argument explicit ignorat %r",
+    "ap.invalid_type": "valoare %(type)s nevalidă: %(value)r",
+    "ap.invalid_choice": "alegere nevalidă: %(value)r (alegeți dintre %(choices)s)",
+    "ap.invalid_conflict": "valoare conflict_resolution nevalidă: %r",
+    "ap.mutually_exclusive": "argumentele în grupuri mutual exclusive trebuie să fie opționale",
+    "ap.not_allowed": "nu este permis cu argumentul %s",
+    "ap.one_required": "este obligatoriu unul dintre argumentele %s",
+    "ap.options": "opțiuni",
+    "ap.positional": "argumente poziționale",
+    "ap.help_help": "afișează acest mesaj de ajutor și iese",
+    "ap.subcommands": "subcomenzi",
+    "ap.required_args": "sunt obligatorii următoarele argumente: %s",
+    "ap.unexpected_option": "șir de opțiune neașteptat: %s",
+    "ap.unknown_parser": "parser necunoscut %(parser_name)r (opțiuni: %(choices)s)",
+    "ap.unrecognized_args": "argumente nerecunoscute: %s",
+    "ap.usage": "utilizare: ",
+}

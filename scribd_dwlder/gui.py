@@ -16,6 +16,13 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from .i18n import (
+    DEFAULT_LANGUAGE,
+    LANGUAGES,
+    normalize_language,
+    set_language as set_ui_language,
+    t,
+)
 from .core import (
     APP_NAME,
     BatchDownloadSummary,
@@ -180,13 +187,21 @@ class ScribdDownloaderGUI:
         self.run_task_ids: list[int] = []
 
         self.theme_name = DEFAULT_THEME
+        self.language = set_ui_language(DEFAULT_LANGUAGE)
+        self._language_codes = {
+            name: code for code, name in LANGUAGES.items()
+        }
         self._themed: list[tuple[tk.Widget, str, str]] = []
+        self._log_entries: list[tuple[str, object, tuple[str, ...]]] = []
+        self._status_spec = lambda: t("gui.ready_status")
 
         self.shared_folder_var = tk.StringVar(value=default_download_dir())
+        self.language_var = tk.StringVar(value=LANGUAGES[self.language])
 
         self._configure_window()
         self._build_ui()
         self._apply_theme()
+        self._retranslate()
         self.shared_folder_var.trace_add("write", self._on_shared_folder_changed)
         self._prefill_from_clipboard()
         self._update_queue_controls()
@@ -229,6 +244,68 @@ class ScribdDownloaderGUI:
     def _toggle_theme(self, _event=None):
         self.set_theme("light" if self.theme_name == "dark" else "dark")
         return "break"
+
+    def set_language(self, language: str) -> None:
+        """Switch the interface language and retranslate all visible text."""
+        code = normalize_language(language)
+        changed = code != self.language
+        self.language = set_ui_language(code)
+        self.language_var.set(LANGUAGES[self.language])
+        self._retranslate()
+        if changed:
+            self._append_log_key(
+                "gui.language_changed_log",
+                language=LANGUAGES[self.language],
+                tag="muted",
+            )
+
+    def _on_language_selected(self, _event=None):
+        code = self._language_codes.get(self.language_var.get())
+        if code is not None:
+            self.set_language(code)
+        return "break"
+
+    def _retranslate(self) -> None:
+        if not hasattr(self, "tree"):
+            return
+        self.title_label.configure(text=t("gui.subtitle"))
+        self.language_label.configure(text=t("gui.language"))
+        self.links_heading_label.configure(text=t("gui.links_heading"))
+        self.paste_btn.configure(text=t("gui.paste"))
+        self.add_btn.configure(text=t("gui.add_queue"))
+        self.links_hint_label.configure(text=t("gui.links_hint"))
+        self.shared_folder_label.configure(text=t("gui.shared_folder"))
+        self.browse_btn.configure(text=t("gui.browse"))
+        self.set_folder_btn.configure(text=t("gui.set_folder"))
+        self.use_shared_btn.configure(text=t("gui.use_shared"))
+        self.set_name_btn.configure(text=t("gui.set_name"))
+        self.default_name_btn.configure(text=t("gui.default_name"))
+        self.remove_btn.configure(text=t("gui.remove"))
+        self.clear_btn.configure(text=t("gui.clear"))
+        self.tree.heading("link", text=t("gui.col_link"))
+        self.tree.heading("folder", text=t("gui.col_folder"))
+        self.tree.heading("filename", text=t("gui.col_filename"))
+        self.tree.heading("status", text=t("gui.col_status"))
+        self.tree.heading("progress", text=t("gui.col_progress"))
+        self.download_btn.configure(text=t("gui.download_all"))
+        self.cancel_btn.configure(text=t("gui.cancel"))
+        self.open_pdf_btn.configure(text=t("gui.open_pdf"))
+        self.open_folder_btn.configure(text=t("gui.open_folder"))
+        self.footer_hint_label.configure(text=t("gui.footer_hint"))
+        self.activity_label.configure(text=t("gui.activity"))
+        self.theme_label.configure(
+            text=t(
+                "gui.theme_dark"
+                if self.theme_name == "dark"
+                else "gui.theme_light"
+            )
+        )
+        self._update_status()
+        for task in self.tasks:
+            self._refresh_task_row(task)
+        self._render_log_entries()
+        self._update_queue_controls()
+        self._update_footer_buttons()
 
     def _draw_theme_toggle(self) -> None:
         palette = self._palette()
@@ -352,6 +429,52 @@ class ScribdDownloaderGUI:
             bordercolor=[("focus", palette["accent"])],
             lightcolor=[("focus", palette["accent"])],
             darkcolor=[("focus", palette["accent"])],
+        )
+
+        style.configure(
+            "TCombobox",
+            font=(FONT_FAMILY, 10),
+            padding=(6, 3),
+            arrowsize=12,
+            fieldbackground=palette["entry_bg"],
+            background=palette["button_bg"],
+            foreground=palette["entry_fg"],
+            arrowcolor=palette["text"],
+            bordercolor=palette["entry_border"],
+            lightcolor=palette["entry_border"],
+            darkcolor=palette["entry_border"],
+            selectbackground=palette["entry_bg"],
+            selectforeground=palette["entry_fg"],
+            relief="flat",
+            borderwidth=1,
+        )
+        style.map(
+            "TCombobox",
+            fieldbackground=[
+                ("readonly", palette["entry_bg"]),
+                ("disabled", palette["entry_disabled_bg"]),
+            ],
+            foreground=[
+                ("readonly", palette["entry_fg"]),
+                ("disabled", palette["entry_disabled_fg"]),
+            ],
+            selectbackground=[("readonly", palette["entry_bg"])],
+            selectforeground=[("readonly", palette["entry_fg"])],
+            background=[("active", palette["button_hover"])],
+            arrowcolor=[("active", palette["accent"])],
+            bordercolor=[("focus", palette["accent"])],
+            lightcolor=[("focus", palette["accent"])],
+            darkcolor=[("focus", palette["accent"])],
+        )
+        for option, value in (
+            ("background", palette["tree_bg"]),
+            ("foreground", palette["tree_fg"]),
+            ("selectbackground", palette["accent"]),
+            ("selectforeground", "#ffffff"),
+        ):
+            self.root.option_add(f"*TCombobox*Listbox.{option}", value)
+        self.root.option_add(
+            "*TCombobox*Listbox.font", (FONT_FAMILY, 10)
         )
 
         style.configure(
@@ -492,6 +615,14 @@ class ScribdDownloaderGUI:
 
         self._style_links_text()
         self._style_download_button()
+        if hasattr(self, "theme_label"):
+            self.theme_label.configure(
+                text=t(
+                    "gui.theme_dark"
+                    if self.theme_name == "dark"
+                    else "gui.theme_light"
+                )
+            )
         self._draw_theme_toggle()
 
     # ------------------------------------------------------------------ UI
@@ -527,7 +658,7 @@ class ScribdDownloaderGUI:
         outer.grid_rowconfigure(7, weight=3)   # download queue
         outer.grid_rowconfigure(12, weight=2)  # activity log
 
-        # Header with theme toggle
+        # Header with language selector and theme toggle
         header = ttk.Frame(outer)
         header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         header.grid_columnconfigure(0, weight=1)
@@ -535,19 +666,41 @@ class ScribdDownloaderGUI:
         title_col.grid(row=0, column=0, sticky="w")
         self._make_label(
             title_col,
-            "Scribd PDF Downloader",
+            APP_NAME,
             "title",
             font=(FONT_FAMILY, 20, "bold"),
         ).pack(anchor="w")
-        self._make_label(
+        self.title_label = self._make_label(
             title_col,
-            "Paste one or more Scribd links and save them as high-quality PDFs.",
+            t("gui.subtitle"),
             "muted",
             font=(FONT_FAMILY, 10),
-        ).pack(anchor="w", pady=(2, 0))
+        )
+        self.title_label.pack(anchor="w", pady=(2, 0))
 
-        toggle = ttk.Frame(header)
-        toggle.grid(row=0, column=1, sticky="ne", pady=(4, 0))
+        controls = ttk.Frame(header)
+        controls.grid(row=0, column=1, sticky="ne")
+        lang_row = ttk.Frame(controls)
+        lang_row.pack(anchor="e")
+        self.language_label = self._make_label(
+            lang_row,
+            t("gui.language"),
+            "text",
+            font=(FONT_FAMILY, 10),
+        )
+        self.language_label.pack(side="left", padx=(0, 6))
+        self.language_combo = ttk.Combobox(
+            lang_row,
+            textvariable=self.language_var,
+            values=list(LANGUAGES.values()),
+            state="readonly",
+            width=10,
+            font=(FONT_FAMILY, 10),
+        )
+        self.language_combo.pack(side="left")
+        self.language_combo.bind("<<ComboboxSelected>>", self._on_language_selected)
+        toggle = ttk.Frame(controls)
+        toggle.pack(anchor="e", pady=(6, 0))
         self.theme_canvas = tk.Canvas(
             toggle,
             width=46,
@@ -560,7 +713,11 @@ class ScribdDownloaderGUI:
         self.theme_canvas.pack(side="left")
         self.theme_label = self._make_label(
             toggle,
-            "Dark theme",
+            t(
+                "gui.theme_dark"
+                if self.theme_name == "dark"
+                else "gui.theme_light"
+            ),
             "text",
             font=(FONT_FAMILY, 10, "bold"),
             cursor="hand2",
@@ -572,12 +729,13 @@ class ScribdDownloaderGUI:
         self.theme_label.bind("<Button-1>", self._toggle_theme)
 
         # Document links input
-        self._make_label(
+        self.links_heading_label = self._make_label(
             outer,
-            "Document links (one or more)",
+            t("gui.links_heading"),
             "heading",
             font=(FONT_FAMILY, 10, "bold"),
-        ).grid(row=1, column=0, sticky="w")
+        )
+        self.links_heading_label.grid(row=1, column=0, sticky="w")
         links_row = ttk.Frame(outer)
         links_row.grid(row=2, column=0, sticky="ew", pady=(5, 3))
         links_row.grid_columnconfigure(0, weight=1)
@@ -607,28 +765,34 @@ class ScribdDownloaderGUI:
         links_btns = ttk.Frame(links_row)
         links_btns.grid(row=0, column=1, sticky="n", padx=(8, 0))
         self.paste_btn = ttk.Button(
-            links_btns, text="Paste", width=16, command=self._paste_links
+            links_btns, text=t("gui.paste"), width=16, command=self._paste_links
         )
         self.paste_btn.pack(fill="x")
         self.add_btn = ttk.Button(
-            links_btns, text="Add to queue", width=16, command=self._add_links_clicked
+            links_btns,
+            text=t("gui.add_queue"),
+            width=16,
+            command=self._add_links_clicked,
         )
         self.add_btn.pack(fill="x", pady=(6, 0))
-        self._make_label(
+        self.links_hint_label = self._make_label(
             outer,
-            "Paste multiple links at once (one per line or separated by spaces). "
-            "Each queued item can use the shared folder or its own folder.",
+            t("gui.links_hint"),
             "muted",
             font=(FONT_FAMILY, 9),
-        ).grid(row=3, column=0, sticky="w")
+        )
+        self.links_hint_label.grid(row=3, column=0, sticky="w")
 
         # Shared output folder
-        self._make_label(
+        self.shared_folder_label = self._make_label(
             outer,
-            "Shared save folder",
+            t("gui.shared_folder"),
             "heading",
             font=(FONT_FAMILY, 10, "bold"),
-        ).grid(row=4, column=0, sticky="w", pady=(10, 0))
+        )
+        self.shared_folder_label.grid(
+            row=4, column=0, sticky="w", pady=(10, 0)
+        )
         out_row = ttk.Frame(outer)
         out_row.grid(row=5, column=0, sticky="ew", pady=(4, 0))
         out_row.grid_columnconfigure(0, weight=1)
@@ -637,7 +801,7 @@ class ScribdDownloaderGUI:
         )
         self.shared_entry.grid(row=0, column=0, sticky="ew", ipady=2)
         self.browse_btn = ttk.Button(
-            out_row, text="Browse…", width=10, command=self._browse_shared_folder
+            out_row, text=t("gui.browse"), width=10, command=self._browse_shared_folder
         )
         self.browse_btn.grid(row=0, column=1, padx=(8, 0))
 
@@ -647,7 +811,7 @@ class ScribdDownloaderGUI:
         queue_header.grid_columnconfigure(0, weight=1)
         self.queue_label = self._make_label(
             queue_header,
-            "Download queue (0)",
+            t("gui.queue_title", total=0),
             "heading",
             font=(FONT_FAMILY, 10, "bold"),
         )
@@ -656,38 +820,44 @@ class ScribdDownloaderGUI:
         queue_btns.grid(row=0, column=1, sticky="e")
         self.set_folder_btn = ttk.Button(
             queue_btns,
-            text="Set folder…",
+            text=t("gui.set_folder"),
             width=11,
             command=self._set_selected_folder,
         )
         self.set_folder_btn.pack(side="left")
         self.use_shared_btn = ttk.Button(
             queue_btns,
-            text="Use shared",
+            text=t("gui.use_shared"),
             width=10,
             command=self._use_shared_folder,
         )
         self.use_shared_btn.pack(side="left", padx=(5, 0))
         self.set_name_btn = ttk.Button(
             queue_btns,
-            text="Set name…",
+            text=t("gui.set_name"),
             width=11,
             command=self._set_selected_name,
         )
         self.set_name_btn.pack(side="left", padx=(5, 0))
         self.default_name_btn = ttk.Button(
             queue_btns,
-            text="Default name",
+            text=t("gui.default_name"),
             width=12,
             command=self._default_selected_name,
         )
         self.default_name_btn.pack(side="left", padx=(5, 0))
         self.remove_btn = ttk.Button(
-            queue_btns, text="Remove", width=7, command=self._remove_selected
+            queue_btns,
+            text=t("gui.remove"),
+            width=7,
+            command=self._remove_selected,
         )
         self.remove_btn.pack(side="left", padx=(5, 0))
         self.clear_btn = ttk.Button(
-            queue_btns, text="Clear", width=6, command=self._clear_tasks
+            queue_btns,
+            text=t("gui.clear"),
+            width=6,
+            command=self._clear_tasks,
         )
         self.clear_btn.pack(side="left", padx=(5, 0))
 
@@ -712,11 +882,11 @@ class ScribdDownloaderGUI:
             style="Queue.Treeview",
         )
         self.tree.heading("num", text="#")
-        self.tree.heading("link", text="Document link")
-        self.tree.heading("folder", text="Destination")
-        self.tree.heading("filename", text="File name")
-        self.tree.heading("status", text="Status")
-        self.tree.heading("progress", text="Progress")
+        self.tree.heading("link", text=t("gui.col_link"))
+        self.tree.heading("folder", text=t("gui.col_folder"))
+        self.tree.heading("filename", text=t("gui.col_filename"))
+        self.tree.heading("status", text=t("gui.col_status"))
+        self.tree.heading("progress", text=t("gui.col_progress"))
         self.tree.column("num", width=34, minwidth=30, stretch=False, anchor="center")
         self.tree.column("link", width=240, minwidth=130, stretch=True, anchor="w")
         self.tree.column("folder", width=190, minwidth=100, stretch=True, anchor="w")
@@ -740,7 +910,7 @@ class ScribdDownloaderGUI:
         palette = self._palette()
         self.download_btn = tk.Button(
             action_row,
-            text="Download All",
+            text=t("gui.download_all"),
             command=self.start_download,
             bg=palette["accent"],
             fg="white",
@@ -759,7 +929,10 @@ class ScribdDownloaderGUI:
         self.download_btn.bind("<Enter>", lambda _e: self._hover_download(True))
         self.download_btn.bind("<Leave>", lambda _e: self._hover_download(False))
         self.cancel_btn = ttk.Button(
-            action_row, text="Cancel", width=10, command=self.cancel_download
+            action_row,
+            text=t("gui.cancel"),
+            width=10,
+            command=self.cancel_download,
         )
         self.cancel_btn.grid(row=0, column=1, padx=(10, 0))
         self.cancel_btn.state(["disabled"])
@@ -778,7 +951,7 @@ class ScribdDownloaderGUI:
         self.progress.grid(row=9, column=0, sticky="ew")
         self.status_label = self._make_label(
             outer,
-            "Ready — paste links above, add them to the queue and click Download All.",
+            self._status_spec(),
             "status",
             font=(FONT_FAMILY, 10),
             anchor="w",
@@ -786,12 +959,13 @@ class ScribdDownloaderGUI:
         self.status_label.grid(row=10, column=0, sticky="ew", pady=(6, 10))
 
         # Activity log
-        self._make_label(
+        self.activity_label = self._make_label(
             outer,
-            "Activity",
+            t("gui.activity"),
             "heading",
             font=(FONT_FAMILY, 10, "bold"),
-        ).grid(row=11, column=0, sticky="w", pady=(0, 5))
+        )
+        self.activity_label.grid(row=11, column=0, sticky="w", pady=(0, 5))
         p = self._palette()
         log_frame = tk.Frame(
             outer,
@@ -834,25 +1008,23 @@ class ScribdDownloaderGUI:
         footer.grid(row=13, column=0, sticky="ew", pady=(10, 0))
         footer.grid_columnconfigure(2, weight=1)
         self.open_pdf_btn = ttk.Button(
-            footer, text="Open PDF", width=12, command=self._open_pdf
+            footer, text=t("gui.open_pdf"), width=12, command=self._open_pdf
         )
         self.open_pdf_btn.grid(row=0, column=0, sticky="w")
         self.open_pdf_btn.state(["disabled"])
         self.open_folder_btn = ttk.Button(
-            footer, text="Open Folder", width=13, command=self._open_folder
+            footer, text=t("gui.open_folder"), width=13, command=self._open_folder
         )
         self.open_folder_btn.grid(row=0, column=1, padx=(8, 0), sticky="w")
-        self._make_label(
+        self.footer_hint_label = self._make_label(
             footer,
-            "Double-click a finished item to open it. Use Set name… or Set folder… for queued items.",
+            t("gui.footer_hint"),
             "muted",
             font=(FONT_FAMILY, 9),
-        ).grid(row=0, column=3, sticky="e")
-
-        self._append_log(
-            "Ready. Paste one or more Scribd links above, then click Add to queue.",
-            "muted",
         )
+        self.footer_hint_label.grid(row=0, column=3, sticky="e")
+
+        self._append_log_key("gui.ready_log", tag="muted")
 
     # ------------------------------------------------------------ helpers
     def _hover_download(self, entering: bool) -> None:
@@ -863,23 +1035,69 @@ class ScribdDownloaderGUI:
             bg=palette["accent_hover"] if entering else palette["accent"]
         )
 
+    def _insert_log_line(
+        self, stamp: str, message: str, tag: str | None = None
+    ) -> None:
+        self.log_text.configure(state="normal")
+        self.log_text.insert(
+            "end", f"[{stamp}] {message}\n", (tag,) if tag else ()
+        )
+        self.log_text.see("end")
+        self.log_text.configure(state="disabled")
+
     def _append_log(self, message: str, tag: str | None = None) -> None:
         stamp = time.strftime("%H:%M:%S")
+        tags = (tag,) if tag else ()
+        self._log_entries.append((stamp, str(message), tags))
+        self._insert_log_line(stamp, str(message), tag)
+
+    def _append_log_key(
+        self, key: str, tag: str | None = None, **kwargs
+    ) -> None:
+        self._append_log_factory(lambda: t(key, **kwargs), tag=tag)
+
+    def _append_log_factory(self, factory, tag: str | None = None) -> None:
+        stamp = time.strftime("%H:%M:%S")
+        tags = (tag,) if tag else ()
+        self._log_entries.append((stamp, factory, tags))
+        self._insert_log_line(stamp, factory(), tag)
+
+    def _render_log_entries(self) -> None:
         self.log_text.configure(state="normal")
-        self.log_text.insert("end", f"[{stamp}] {message}\n", (tag,) if tag else ())
+        self.log_text.delete("1.0", "end")
+        for stamp, item, tags in self._log_entries:
+            message = item() if callable(item) else str(item)
+            self.log_text.insert(
+                "end", f"[{stamp}] {message}\n", tags
+            )
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
     def _clear_log(self) -> None:
+        self._log_entries.clear()
         self.log_text.configure(state="normal")
         self.log_text.delete("1.0", "end")
         self.log_text.configure(state="disabled")
+
+    def _set_status_text(self, text: str) -> None:
+        self._status_spec = lambda: text
+        self.status_label.configure(text=text)
+
+    def _set_status_key(self, key: str, **kwargs) -> None:
+        self._status_spec = lambda: t(key, **kwargs)
+        self.status_label.configure(text=self._status_spec())
+
+    def _update_status(self) -> None:
+        try:
+            self.status_label.configure(text=self._status_spec())
+        except tk.TclError:
+            pass
 
     def _set_progress(self, percent: float, message: str) -> None:
         percent = max(0.0, min(100.0, float(percent)))
         self.progress["value"] = percent
         self.percent_label.configure(text=f"{percent:.0f}%")
-        self.status_label.configure(text=message)
+        self._set_status_text(message)
 
     def _shared_folder_text(self) -> str:
         return self.shared_folder_var.get().strip() or default_download_dir()
@@ -900,10 +1118,12 @@ class ScribdDownloaderGUI:
         if links:
             self.links_text.delete("1.0", "end")
             self.links_text.insert("1.0", "\n".join(links))
-            label = "link" if len(links) == 1 else "links"
-            self._append_log(
-                f"Pasted {len(links)} Scribd {label} from the clipboard.", "muted"
-            )
+            if len(links) == 1:
+                self._append_log_key("gui.clipboard_pasted_one", tag="muted")
+            else:
+                self._append_log_key(
+                    "gui.clipboard_pasted_many", tag="muted", count=len(links)
+                )
 
     def _paste_links(self) -> None:
         try:
@@ -922,7 +1142,7 @@ class ScribdDownloaderGUI:
         folder = filedialog.askdirectory(
             parent=self.root,
             initialdir=initial,
-            title="Choose the shared folder for PDFs",
+            title=t("gui.folder_title_shared"),
         )
         if folder:
             self.shared_folder_var.set(folder)
@@ -936,7 +1156,7 @@ class ScribdDownloaderGUI:
         if task.status == "Done" and task.result_path is not None:
             return str(task.result_path.parent)
         if task.custom_dir:
-            return f"[custom] {task.custom_dir}"
+            return t("gui.custom_folder", path=task.custom_dir)
         return self._shared_folder_text()
 
     def _task_filename_display(self, task: QueueTask) -> str:
@@ -944,7 +1164,7 @@ class ScribdDownloaderGUI:
             return task.result_path.name
         if task.custom_name:
             return f"{task.custom_name}.pdf"
-        return DEFAULT_NAME_LABEL
+        return t("gui.default_name_label")
 
     def _task_tag(self, task: QueueTask) -> str:
         if task.status == "Done":
@@ -964,14 +1184,20 @@ class ScribdDownloaderGUI:
         if not self.tree.exists(iid):
             return
         if task.status == "Pending":
-            status_text = "Queued"
+            status_text = t("gui.queued")
             progress_text = "0%"
         elif task.status == "Running":
-            status_text = task.message or "Downloading…"
+            status_text = task.message or t("gui.status_running")
             progress_text = f"{task.progress:.0f}%"
         elif task.status == "Done":
-            status_text = "Done"
+            status_text = t("gui.status_done")
             progress_text = "100%"
+        elif task.status == "Failed":
+            status_text = t("gui.status_failed")
+            progress_text = f"{task.progress:.0f}%"
+        elif task.status == "Cancelled":
+            status_text = t("gui.status_cancelled")
+            progress_text = f"{task.progress:.0f}%"
         else:
             status_text = task.status
             progress_text = f"{task.progress:.0f}%"
@@ -996,12 +1222,8 @@ class ScribdDownloaderGUI:
         if not links:
             if not silent:
                 messagebox.showwarning(
-                    "No Scribd links found",
-                    "No Scribd document links were found in the text.\n\n"
-                    "Paste links such as:\n"
-                    "https://www.scribd.com/doc/204300289/Title\n"
-                    "or\n"
-                    "https://ro.scribd.com/document/490121379/Title",
+                    t("gui.no_links_title"),
+                    t("gui.no_links_message"),
                     parent=self.root,
                 )
             return 0
@@ -1010,7 +1232,9 @@ class ScribdDownloaderGUI:
         shared = self._shared_folder_text()
         for url in links:
             if url in existing:
-                self._append_log(f"Skipped duplicate link: {url}", "muted")
+                self._append_log_key(
+                    "gui.skipped_duplicate", tag="muted", url=url
+                )
                 continue
             task = QueueTask(id=self._next_task_id, url=url)
             self._next_task_id += 1
@@ -1026,8 +1250,8 @@ class ScribdDownloaderGUI:
                     task.id,
                     task.url,
                     shared,
-                    DEFAULT_NAME_LABEL,
-                    "Queued",
+                    t("gui.default_name_label"),
+                    t("gui.queued"),
                     "0%",
                 ),
                 tags=("pending",),
@@ -1038,11 +1262,12 @@ class ScribdDownloaderGUI:
         if added:
             self._update_queue_controls()
             self._update_footer_buttons()
-            label = "document" if added == 1 else "documents"
-            self._append_log(f"Added {added} {label} to the queue.")
-            self.status_label.configure(
-                text=f"{len(self.tasks)} item(s) in the queue — click Download All to start."
-            )
+            if added == 1:
+                self._append_log_key("gui.added_one")
+            else:
+                self._append_log_key("gui.added_many", count=added)
+            count = len(self.tasks)
+            self._set_status_key("gui.queue_count_status", count=count)
         return added
 
     def _add_links_clicked(self) -> None:
@@ -1051,7 +1276,7 @@ class ScribdDownloaderGUI:
         if not self.links_text.get("1.0", "end").strip():
             messagebox.showinfo(
                 APP_NAME,
-                "Paste one or more Scribd links into the box first.",
+                t("gui.links_empty"),
                 parent=self.root,
             )
             self.links_text.focus_set()
@@ -1097,7 +1322,9 @@ class ScribdDownloaderGUI:
                 _open_path(task.result_path)
             except Exception as exc:
                 messagebox.showerror(
-                    APP_NAME, f"Could not open the PDF:\n{exc}", parent=self.root
+                    APP_NAME,
+                    t("gui.open_pdf_error", error=exc),
+                    parent=self.root,
                 )
         else:
             self.tree.selection_set(iid)
@@ -1116,9 +1343,9 @@ class ScribdDownloaderGUI:
             parent=self.root,
             initialdir=initial,
             title=(
-                "Choose a folder for the selected document(s)"
+                t("gui.folder_title_many")
                 if len(selected) > 1
-                else "Choose a folder for this document"
+                else t("gui.folder_title_one")
             ),
         )
         if not folder:
@@ -1132,12 +1359,16 @@ class ScribdDownloaderGUI:
             self._refresh_task_row(task)
         count = len(selected)
         if follows_shared:
-            self._append_log(
-                f"{count} item(s) now follow the shared folder: {self._shared_folder_text()}",
-                "muted",
+            self._append_log_key(
+                "gui.folder_follow_shared",
+                tag="muted",
+                count=count,
+                folder=self._shared_folder_text(),
             )
         else:
-            self._append_log(f"Destination for {count} item(s) set to: {folder}", "muted")
+            self._append_log_key(
+                "gui.folder_set", tag="muted", count=count, folder=folder
+            )
         self._update_queue_controls()
 
     def _use_shared_folder(self) -> None:
@@ -1148,9 +1379,11 @@ class ScribdDownloaderGUI:
             task.custom_dir = None
             self._refresh_task_row(task)
         if selected:
-            self._append_log(
-                f"{len(selected)} item(s) now follow the shared folder: {self._shared_folder_text()}",
-                "muted",
+            self._append_log_key(
+                "gui.folder_follow_shared",
+                tag="muted",
+                count=len(selected),
+                folder=self._shared_folder_text(),
             )
         self._update_queue_controls()
 
@@ -1162,20 +1395,12 @@ class ScribdDownloaderGUI:
             return
         if len(selected) == 1:
             initial = selected[0].custom_name or ""
-            prompt = (
-                f"File name for document #{selected[0].id} (without .pdf):\n"
-                "Leave empty to use the default (the document title)."
-            )
+            prompt = t("gui.name_prompt_one", id=selected[0].id)
         else:
             initial = ""
-            prompt = (
-                f"File name for the {len(selected)} selected documents "
-                "(without .pdf):\n"
-                "Leave empty to use the default (the document title).\n"
-                "If two documents share a folder and name, a number is added."
-            )
+            prompt = t("gui.name_prompt_many", count=len(selected))
         entered = simpledialog.askstring(
-            "Output file name",
+            t("gui.name_dialog_title"),
             prompt,
             initialvalue=initial,
             parent=self.root,
@@ -1191,8 +1416,7 @@ class ScribdDownloaderGUI:
         if not cleaned:
             messagebox.showwarning(
                 APP_NAME,
-                "That file name has no usable characters.\n\n"
-                "Please enter a valid file name.",
+                t("gui.name_invalid"),
                 parent=self.root,
             )
             return
@@ -1201,14 +1425,13 @@ class ScribdDownloaderGUI:
             task.custom_name = cleaned
             self._refresh_task_row(task)
         if len(selected) == 1:
-            message = (
-                f"Output name for #{selected[0].id} set to: {cleaned}.pdf"
+            self._append_log_key(
+                "gui.name_set_one", id=selected[0].id, name=cleaned
             )
         else:
-            message = (
-                f"Output name for {len(selected)} items set to: {cleaned}.pdf"
+            self._append_log_key(
+                "gui.name_set_many", count=len(selected), name=cleaned
             )
-        self._append_log(message)
         self._update_queue_controls()
 
     def _default_selected_name(self) -> None:
@@ -1226,15 +1449,13 @@ class ScribdDownloaderGUI:
             task.custom_name = None
             self._refresh_task_row(task)
         if len(custom) == 1:
-            message = (
-                f"Output name reset to default (document title) for #{custom[0].id}."
+            self._append_log_key(
+                "gui.name_reset_one", tag="muted", id=custom[0].id
             )
         else:
-            message = (
-                f"Output name reset to default (document title) "
-                f"for {len(custom)} items."
+            self._append_log_key(
+                "gui.name_reset_many", tag="muted", count=len(custom)
             )
-        self._append_log(message, "muted")
         self._update_queue_controls()
 
     def _remove_selected(self) -> None:
@@ -1251,7 +1472,9 @@ class ScribdDownloaderGUI:
         self.tasks = [t for t in self.tasks if t.id not in selected_ids]
         self._update_queue_controls()
         self._update_footer_buttons()
-        self._append_log(f"Removed {len(selected)} item(s) from the queue.", "muted")
+        self._append_log_key(
+            "gui.removed_items", tag="muted", count=len(selected)
+        )
 
     def _clear_tasks(self) -> None:
         if self.busy:
@@ -1265,17 +1488,18 @@ class ScribdDownloaderGUI:
             self.tree.delete(iid)
         self._update_queue_controls()
         self._update_footer_buttons()
-        self._append_log(f"Cleared {count} item(s) from the queue.", "muted")
-        self.status_label.configure(text="Queue cleared.")
+        self._append_log_key("gui.cleared_items", tag="muted", count=count)
+        self._set_status_key("gui.queue_cleared")
 
     def _update_queue_controls(self) -> None:
         if not hasattr(self, "tree"):
             return
         total = len(self.tasks)
-        finished = sum(1 for t in self.tasks if t.status == "Done")
-        text = f"Download queue ({total})"
+        finished = sum(1 for task in self.tasks if task.status == "Done")
         if total and finished:
-            text = f"Download queue ({total}, {finished} done)"
+            text = t("gui.queue_title_done", total=total, finished=finished)
+        else:
+            text = t("gui.queue_title", total=total)
         self.queue_label.configure(text=text)
 
         selected = self._selected_tasks()
@@ -1351,14 +1575,13 @@ class ScribdDownloaderGUI:
             if self.tasks:
                 messagebox.showinfo(
                     APP_NAME,
-                    "All documents in the queue are already downloaded.\n\n"
-                    "Add more links or remove finished items to download them again.",
+                    t("gui.all_done_info"),
                     parent=self.root,
                 )
             else:
                 messagebox.showinfo(
                     APP_NAME,
-                    "Add at least one Scribd link first.",
+                    t("gui.need_link_info"),
                     parent=self.root,
                 )
                 self.links_text.focus_set()
@@ -1372,14 +1595,14 @@ class ScribdDownloaderGUI:
         except OSError as exc:
             messagebox.showerror(
                 APP_NAME,
-                f"Could not create the shared output folder:\n{shared_dir}\n\n{exc}",
+                t("gui.shared_folder_error", path=shared_dir, error=exc),
                 parent=self.root,
             )
             return
         if not shared_dir.is_dir():
             messagebox.showerror(
                 APP_NAME,
-                f"The shared output path is not a folder:\n{shared_dir}",
+                t("gui.shared_not_folder", path=shared_dir),
                 parent=self.root,
             )
             return
@@ -1395,15 +1618,19 @@ class ScribdDownloaderGUI:
                 except OSError as exc:
                     messagebox.showerror(
                         APP_NAME,
-                        f"Could not use the folder for document #{task.id}:\n"
-                        f"{custom}\n\n{exc}",
+                        t(
+                            "gui.custom_folder_error",
+                            id=task.id,
+                            path=custom,
+                            error=exc,
+                        ),
                         parent=self.root,
                     )
                     return
                 if not custom.is_dir():
                     messagebox.showerror(
                         APP_NAME,
-                        f"The destination for document #{task.id} is not a folder:\n{custom}",
+                        t("gui.custom_not_folder", id=task.id, path=custom),
                         parent=self.root,
                     )
                     return
@@ -1427,10 +1654,14 @@ class ScribdDownloaderGUI:
 
         self._set_busy(True)
         self._clear_log()
-        self._set_progress(0.0, f"Preparing {len(runnable)} document(s)…")
-        self._append_log(
-            f"Starting {len(runnable)} download(s) to {shared_dir} "
-            f"(up to {MAX_PARALLEL_DOWNLOADS} at a time)…"
+        count = len(runnable)
+        self._set_progress(0.0, t("gui.preparing", count=count))
+        self._set_status_key("gui.preparing", count=count)
+        self._append_log_key(
+            "gui.starting_log",
+            count=count,
+            folder=shared_dir,
+            parallel=MAX_PARALLEL_DOWNLOADS,
         )
         options = DownloadOptions(max_parallel=MAX_PARALLEL_DOWNLOADS)
         worker = threading.Thread(
@@ -1446,8 +1677,8 @@ class ScribdDownloaderGUI:
             return
         self.cancel_event.set()
         self.cancel_btn.state(["disabled"])
-        self.status_label.configure(text="Cancelling…")
-        self._append_log("Cancelling all downloads…", "muted")
+        self._set_status_key("gui.cancelling")
+        self._append_log_key("gui.cancelling_log", tag="muted")
 
     def _worker(
         self,
@@ -1499,7 +1730,11 @@ class ScribdDownloaderGUI:
             self.queue.put(("batch_error", str(exc), None))
         except Exception as exc:  # unexpected bug / environment error
             self.queue.put(
-                ("batch_error", f"Unexpected error: {exc}", traceback.format_exc())
+                (
+                    "batch_error",
+                    t("gui.worker_unexpected", error=exc),
+                    traceback.format_exc(),
+                )
             )
 
     def _poll_queue(self) -> None:
@@ -1554,11 +1789,10 @@ class ScribdDownloaderGUI:
         self.progress["value"] = overall
         self.percent_label.configure(text=f"{overall:.0f}%")
         if self.busy:
-            self.status_label.configure(
-                text=(
-                    f"Downloading {len(self.run_task_ids)} document(s)… "
-                    f"up to {MAX_PARALLEL_DOWNLOADS} at a time"
-                )
+            self._set_status_key(
+                "gui.downloading_status",
+                count=len(self.run_task_ids),
+                parallel=MAX_PARALLEL_DOWNLOADS,
             )
 
     def _finalize_running_tasks(self) -> None:
@@ -1590,25 +1824,30 @@ class ScribdDownloaderGUI:
                     task.size_mb = 0.0
                 self.last_pdf = path
                 self._refresh_task_row(task)
-                self._append_log(
-                    f"[{task.id}] Saved: {path}  "
-                    f"({task.page_count} pages, {task.size_mb:.1f} MB, "
-                    f"{item.result.elapsed:.0f}s)",
-                    "success",
+                self._append_log_key(
+                    "gui.saved_log",
+                    tag="success",
+                    id=task.id,
+                    path=path,
+                    pages=task.page_count,
+                    size=task.size_mb,
+                    elapsed=item.result.elapsed,
                 )
             elif item.cancelled:
                 task.status = "Cancelled"
                 task.message = "Cancelled"
                 task.error = None
                 self._refresh_task_row(task)
-                self._append_log(f"[{task.id}] Cancelled.", "muted")
+                self._append_log_key("gui.cancelled_log", tag="muted", id=task.id)
             else:
                 task.status = "Failed"
                 task.message = "Failed"
-                task.error = item.error or "Unknown error"
+                task.error = item.error or t("gui.unknown_error")
                 self._refresh_task_row(task)
                 err_text = task.error.strip()
-                self._append_log(f"[{task.id}] Failed: {err_text}", "error")
+                self._append_log_key(
+                    "gui.failed_log", tag="error", id=task.id, error=err_text
+                )
 
         succeeded = len(summary.succeeded)
         failed = len(summary.failed)
@@ -1619,34 +1858,62 @@ class ScribdDownloaderGUI:
         self._update_footer_buttons()
 
         if summary.cancelled or cancelled:
-            saved_note = f" — {succeeded} of {total_run} saved before cancelling" if succeeded else ""
-            self.status_label.configure(text=f"Cancelled{saved_note}")
-            self._append_log(
-                f"Cancelled: {succeeded} saved, {cancelled} cancelled, {failed} failed.",
-                "muted",
+            if succeeded:
+                self._status_spec = lambda: t(
+                    "gui.cancelled_status_note",
+                    saved=succeeded,
+                    total=total_run,
+                )
+            else:
+                self._status_spec = lambda: t("gui.cancelled_status")
+            self.status_label.configure(text=self._status_spec())
+            self._append_log_key(
+                "gui.cancelled_summary_log",
+                tag="muted",
+                saved=succeeded,
+                cancelled=cancelled,
+                failed=failed,
             )
             return
 
         self.progress["value"] = 100.0
         self.percent_label.configure(text="100%")
-        summary_text = f"Finished — {succeeded} of {total_run} saved"
-        if failed:
-            summary_text += f", {failed} failed"
+
+        def finished_text() -> str:
+            text = t("gui.finished_status", saved=succeeded, total=total_run)
+            if failed:
+                text += t("gui.finished_failed_part", failed=failed)
+            return text
+
+        self._status_spec = finished_text
+        summary_text = finished_text()
         self.status_label.configure(text=summary_text)
-        self._append_log(summary_text + ".", "success" if not failed else "error")
+        self._append_log_factory(
+            lambda: finished_text() + ".",
+            tag="success" if not failed else "error",
+        )
 
         if failed:
             lines = []
             for task in run_tasks:
                 if task.status == "Failed":
-                    first_line = (task.error or "Unknown error").strip().splitlines()[0]
+                    first_line = (
+                        (task.error or t("gui.unknown_error"))
+                        .strip()
+                        .splitlines()[0]
+                    )
                     lines.append(f"#{task.id}: {first_line}")
             detail = "\n".join(lines[:6])
             if len(lines) > 6:
-                detail += f"\n… and {len(lines) - 6} more (see Activity)"
+                detail += t("gui.more_failures", count=len(lines) - 6)
             messagebox.showwarning(
-                "Downloads finished with errors",
-                f"Saved: {succeeded}\nFailed: {failed}\n\n{detail}",
+                t("gui.failed_dialog_title"),
+                t(
+                    "gui.failed_dialog_body",
+                    saved=succeeded,
+                    failed=failed,
+                    detail=detail,
+                ),
                 parent=self.root,
             )
             return
@@ -1657,18 +1924,26 @@ class ScribdDownloaderGUI:
         if len(saved_tasks) == 1:
             task = saved_tasks[0]
             messagebox.showinfo(
-                "Download complete",
-                f"Your PDF is ready:\n\n{task.result_path}\n\n"
-                f"{task.page_count} pages · {task.size_mb:.1f} MB",
+                t("gui.download_complete_title"),
+                t(
+                    "gui.download_complete_body",
+                    path=task.result_path,
+                    pages=task.page_count,
+                    size=task.size_mb,
+                ),
                 parent=self.root,
             )
         else:
             listed = "\n".join(str(t.result_path) for t in saved_tasks[:8])
             if len(saved_tasks) > 8:
-                listed += f"\n… and {len(saved_tasks) - 8} more"
+                listed += t("gui.more_files", count=len(saved_tasks) - 8)
             messagebox.showinfo(
-                "Downloads complete",
-                f"Saved {len(saved_tasks)} PDFs:\n\n{listed}",
+                t("gui.downloads_complete_title"),
+                t(
+                    "gui.downloads_complete_body",
+                    count=len(saved_tasks),
+                    listed=listed,
+                ),
                 parent=self.root,
             )
 
@@ -1682,8 +1957,8 @@ class ScribdDownloaderGUI:
                 task.message = "Cancelled"
                 self._refresh_task_row(task)
         self._set_busy(False)
-        self._append_log("Download cancelled. No incomplete PDF was kept.", "error")
-        self.status_label.configure(text="Cancelled")
+        self._append_log_key("gui.cancel_no_partial_log", tag="error")
+        self._set_status_key("gui.cancelled_status")
         self._update_queue_controls()
         self._update_footer_buttons()
 
@@ -1698,13 +1973,15 @@ class ScribdDownloaderGUI:
                 task.error = message
                 self._refresh_task_row(task)
         self._set_busy(False)
-        self.status_label.configure(text="Download failed")
-        self._append_log(f"Error: {message}", "error")
+        self._set_status_key("gui.download_failed_status")
+        self._append_log_key("gui.error_log", tag="error", error=message)
         if details:
             self._append_log(details.strip(), "muted")
         self._update_queue_controls()
         self._update_footer_buttons()
-        messagebox.showerror("Download failed", message, parent=self.root)
+        messagebox.showerror(
+            t("gui.download_failed_status"), message, parent=self.root
+        )
 
     # ------------------------------------------------------------- footer
     def _open_pdf(self) -> None:
@@ -1721,7 +1998,9 @@ class ScribdDownloaderGUI:
                 _open_path(target)
             except Exception as exc:
                 messagebox.showerror(
-                    APP_NAME, f"Could not open the PDF:\n{exc}", parent=self.root
+                    APP_NAME,
+                    t("gui.open_pdf_error", error=exc),
+                    parent=self.root,
                 )
 
     def _open_folder(self) -> None:
@@ -1753,14 +2032,16 @@ class ScribdDownloaderGUI:
             _open_path(folder)
         except Exception as exc:
             messagebox.showerror(
-                APP_NAME, f"Could not open the folder:\n{exc}", parent=self.root
+                APP_NAME,
+                t("gui.open_folder_error", error=exc),
+                parent=self.root,
             )
 
     def _on_close(self) -> None:
         if self.busy:
             if not messagebox.askyesno(
                 APP_NAME,
-                "Downloads are still in progress.\n\nCancel them and exit?",
+                t("gui.close_confirm"),
                 parent=self.root,
             ):
                 return

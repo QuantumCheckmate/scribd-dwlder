@@ -9,6 +9,8 @@ high-quality PDF files, including several documents at once.
   with a separate folder for each document anywhere on the PC.
 - Keeps the document title as the default PDF file name, with an optional
   custom output name for any document (and a one-click return to the default).
+- Available in English (default), Romanian, French and German, with a language
+  selector in the GUI and `--lang` in the command line.
 - Text-based pages are rendered with your installed Microsoft Edge or Google
   Chrome, so text stays sharp and selectable and embedded fonts are preserved.
 - Scanned/image-only pages are placed directly into the PDF at full quality
@@ -75,6 +77,11 @@ The GUI uses a dark theme by default. Use the **Dark theme** switch in the
 top-right corner to toggle between dark and light appearance at any time,
 including while downloads are running.
 
+Use the **Language** selector in the top-right corner to switch between
+English, Română, Français and Deutsch at any time. All labels, buttons, status
+messages, dialogs and the Activity panel are translated, and English is the
+default.
+
 Progress, page counts and errors are shown in the Activity panel.
 
 ## Using the command line
@@ -100,6 +107,9 @@ python -m scribd_dwlder "URL1" -o "D:\Books" --name "My Book"
 python -m scribd_dwlder "URL1" "URL2" -o "D:\Books" `
     --name 1="First Book" --name 2="Second Book"
 
+# interface language (en = English, ro = Romanian, fr = French, de = German)
+python -m scribd_dwlder --lang ro "URL1" -o "D:\Books"
+
 # options
 python -m scribd_dwlder --help
 ```
@@ -115,10 +125,14 @@ single URL without `--dest` works the same as before. Bare numeric Scribd
 document ids are accepted too. A failure on one document does not stop the
 rest; the final results list shows which succeeded and why any failed.
 
-Other useful options: `--browser PATH` (choose Edge/Chrome explicitly),
+Other useful options: `--lang {en,ro,fr,de}` (interface language, default `en`;
+short form `-l`), `--browser PATH` (choose Edge/Chrome explicitly),
 `--workers N` (concurrent page/image downloads per document, default 8),
 `--batch-size N` (pages per browser render pass, default 20), `--keep-temp`
 (keep temporary files for debugging), `--quiet`.
+
+Startup errors shown by the launcher/`run.py` can be localized by setting the
+`SCRIBD_LANG` environment variable to `en`, `ro`, `fr` or `de` (default `en`).
 
 ## Troubleshooting
 

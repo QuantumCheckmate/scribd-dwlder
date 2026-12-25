@@ -1,0 +1,392 @@
+"""English (default) translation catalog."""
+
+TRANSLATIONS = {
+    # ---- core: URL handling, errors and progress ----
+    "url.empty": "Please paste a Scribd document link.",
+    "url.invalid": (
+        "That doesn't look like a Scribd document link.\n\n"
+        "Paste a link such as:\n"
+        "https://www.scribd.com/doc/204300289/Title\n"
+        "or\n"
+        "https://ro.scribd.com/document/490121379/Title"
+    ),
+    "url.no_id": "Could not find a document id in that Scribd link.",
+    "browser.missing": (
+        "Microsoft Edge or Google Chrome is required to render text-based "
+        "documents, but neither was found.\n\n"
+        "Install Edge/Chrome, or point the SCRIBD_BROWSER environment variable "
+        "to the browser executable."
+    ),
+    "browser.not_found": "Browser executable not found at:\n{path}",
+    "fetch.challenge": "Scribd returned a bot challenge page.",
+    "fetch.no_data": (
+        "Scribd returned a page without document data "
+        "(the document may be private or removed)."
+    ),
+    "fetch.http": "Scribd returned HTTP {status}.",
+    "fetch.network": "Network error: {error}",
+    "fetch.retry_main": "Retrying with the main Scribd site…",
+    "fetch.failed": "Could not load the Scribd document.\n{error}",
+    "fetch.unknown_error": "Unknown error",
+    "page.unexpected_data": "unexpected page data format",
+    "page.http": "HTTP {status}",
+    "page.failed": "Could not download page {page} from Scribd ({error}).",
+    "image.failed": "Could not download a page image from Scribd ({error}).",
+    "image.add_failed": "Could not add image for page {page}: {error}",
+    "font.warning": (
+        "Warning: font {font} could not be downloaded ({error}); "
+        "using a fallback font for it."
+    ),
+    "render.timeout": "The headless browser timed out while rendering the document.",
+    "render.browser_failed": (
+        "The browser could not render this document to PDF.\n"
+        "Browser exit code: {code}\n{tail}"
+    ),
+    "render.read_pdf": "Could not read the rendered PDF: {error}",
+    "render.page_count": (
+        "Rendering page {page} produced {count} PDF pages instead of 1."
+    ),
+    "assemble.progress": "Assembling PDF… {done}/{total} pages",
+    "assemble.saving": "Saving PDF…",
+    "doc.contacting_log": "Contacting Scribd: {url}",
+    "doc.contacting_progress": "Contacting Scribd…",
+    "doc.loaded": "Loaded: {url}",
+    "doc.no_pages": (
+        "No downloadable pages were found on that Scribd page. "
+        "The document may be private, removed or unavailable."
+    ),
+    "doc.document_log": "Document: “{title}” — {total} pages",
+    "doc.found": "Found “{title}” ({total} pages)",
+    "doc.blurred_note": (
+        "Note: Scribd marks {count} page(s) as blurred preview pages; "
+        "they are reproduced as provided by Scribd."
+    ),
+    "doc.browser_log": "Browser for text rendering: {browser}",
+    "doc.output_error": "Could not use the output folder:\n{path}\n\n{error}",
+    "doc.output_not_folder": "Output path is not a folder:\n{path}",
+    "doc.page_data_progress": "Downloading page data… {done}/{total}",
+    "doc.page_data_missing": "Some page data could not be downloaded.",
+    "doc.pages_summary": (
+        "Pages: {html} rendered from text/image layers, {images} image-only"
+    ),
+    "doc.fonts_progress": "Downloading fonts… ({count})",
+    "doc.fonts_log": "Downloading {count} embedded font(s)…",
+    "doc.images_log": "Downloading {count} page image(s) at full quality…",
+    "doc.images_progress": "Downloading images… {done}/{total}",
+    "doc.rendering_log": (
+        "Rendering {pages} page(s) with {browser} in {batches} batch(es)…"
+    ),
+    "doc.rendering_batch": (
+        "Rendering pages with browser… batch {batch}/{total}"
+    ),
+    "doc.rendering_progress": (
+        "Rendering pages with browser… {done}/{total}"
+    ),
+    "doc.rendered_log": "Rendered {count} page(s).",
+    "doc.assembling_progress": "Assembling PDF…",
+    "doc.saved_log": (
+        "Saved {name} - {pages} pages, {size:.1f} MB, {elapsed:.0f}s"
+    ),
+    "doc.kept_temp": "Temporary files kept at: {path}",
+    "doc.locked_files": (
+        "Note: a few locked browser files could not be removed automatically: "
+        "{path}"
+    ),
+    "batch.empty": "Please add at least one Scribd document link.",
+    "batch.invalid_link": "Invalid link",
+    "batch.invalid_folder": "Invalid folder",
+    "batch.done": "Done",
+    "batch.starting_log": "Starting download: {url}",
+    "batch.starting_status": "Starting…",
+    "batch.error_log": "Error: {error}",
+    "batch.unexpected_log": "Unexpected error: {error}\n{details}",
+    "batch.unexpected_error": "Unexpected error: {error}",
+    # ---- CLI ----
+    "cli.description": "Download public Scribd documents as high-quality PDF files.",
+    "cli.url_help": (
+        "One or more Scribd document links (doc, document, read or embeds "
+        "URL) or numeric ids. Multiple links are downloaded simultaneously."
+    ),
+    "cli.output_help": (
+        "Output folder for documents without their own destination "
+        "(default: Downloads)"
+    ),
+    "cli.dest_help": (
+        "Destination folder for the URL at 1-based INDEX, e.g. "
+        "--dest 2=\"D:\\Books\". May be given multiple times. URLs without "
+        "--dest use --output."
+    ),
+    "cli.name_help": (
+        "Output PDF file name (without .pdf) for the URL at 1-based INDEX, "
+        "e.g. --name 2=\"My Book\". With a single URL, INDEX may be omitted: "
+        "--name \"My Book\". May be given multiple times; URLs without "
+        "--name use the Scribd document title. Pass an empty value to use "
+        "the default."
+    ),
+    "cli.parallel_help": "Documents downloaded at the same time (default: 2)",
+    "cli.browser_help": "Path to Microsoft Edge / Google Chrome / Chromium executable",
+    "cli.workers_help": "Concurrent page/image downloads per document (default: 8)",
+    "cli.batch_size_help": "Pages per headless-browser render pass (default: 20)",
+    "cli.keep_temp_help": "Keep temporary downloaded files (for debugging)",
+    "cli.quiet_help": "Only show errors and the final result",
+    "cli.lang_help": (
+        "Interface language: en (English), ro (Romanian), fr (French) "
+        "or de (German). Default: en."
+    ),
+    "cli.dest_invalid": (
+        "Invalid --dest value: {spec}\n"
+        "Use INDEX=PATH, e.g. --dest 2=\"D:\\Books\""
+    ),
+    "cli.dest_bad_index": (
+        "Invalid --dest index in {spec!r}: expected a 1-based number."
+    ),
+    "cli.dest_out_of_range": "--dest index {index} is out of range (1-{count}).",
+    "cli.dest_missing_path": "--dest {index}=... is missing a folder path.",
+    "cli.name_invalid_multi": (
+        "Invalid --name value: {spec}\n"
+        "Use INDEX=NAME, e.g. --name 2=\"My Book\""
+    ),
+    "cli.name_invalid_single": (
+        "Invalid --name value: {spec}\n"
+        "With several URLs use INDEX=NAME, e.g. --name 2=\"My Book\""
+    ),
+    "cli.name_out_of_range": "--name index {index} is out of range (1-{count}).",
+    "cli.error": "Error: {message}",
+    "cli.unexpected_error": "Unexpected error: {message}",
+    "cli.cancelled": "Cancelled.",
+    "cli.downloading_multi": (
+        "Downloading {total} documents ({parallel} at a time)…"
+    ),
+    "cli.job_name": "  [{index}] {url}  ->  {target}  [file name: {name}]",
+    "cli.job_default": "  [{index}] {url}  ->  {target}",
+    "cli.progress_doc_tty": (
+        "[{percent:5.1f}%] {count} document(s) - doc {index} in progress"
+    ),
+    "cli.progress_docs": "[{percent:5.1f}%] {count} document(s)",
+    "cli.saved": "\nSaved: {path}",
+    "cli.pages_line": (
+        "Pages: {pages} (text/rendered: {text}, image-only: {images})"
+    ),
+    "cli.size_line": "Size:  {size:.1f} MB   Time: {elapsed:.1f}s",
+    "cli.results_header": "\nResults ({saved}/{total} saved):",
+    "cli.result_ok": (
+        "  [{index}] OK   {path}  ({pages} pages, {size:.1f} MB, {elapsed:.1f}s)"
+    ),
+    "cli.result_cancelled": "  [{index}] CANCELLED  {url}",
+    "cli.result_failed": "  [{index}] FAILED  {url}\n       {error}",
+    "cli.total_time": "Total time: {elapsed:.1f}s",
+    "cli.unknown_error": "Unknown error",
+    # ---- GUI ----
+    "gui.language": "Language:",
+    "gui.subtitle": (
+        "Paste one or more Scribd links and save them as high-quality PDFs."
+    ),
+    "gui.theme_dark": "Dark theme",
+    "gui.theme_light": "Light theme",
+    "gui.links_heading": "Document links (one or more)",
+    "gui.paste": "Paste",
+    "gui.add_queue": "Add to queue",
+    "gui.links_hint": (
+        "Paste multiple links at once (one per line or separated by spaces). "
+        "Each queued item can use the shared folder or its own folder."
+    ),
+    "gui.shared_folder": "Shared save folder",
+    "gui.browse": "Browse…",
+    "gui.set_folder": "Set folder…",
+    "gui.use_shared": "Use shared",
+    "gui.set_name": "Set name…",
+    "gui.default_name": "Default name",
+    "gui.remove": "Remove",
+    "gui.clear": "Clear",
+    "gui.col_link": "Document link",
+    "gui.col_folder": "Destination",
+    "gui.col_filename": "File name",
+    "gui.col_status": "Status",
+    "gui.col_progress": "Progress",
+    "gui.download_all": "Download All",
+    "gui.cancel": "Cancel",
+    "gui.open_pdf": "Open PDF",
+    "gui.open_folder": "Open Folder",
+    "gui.footer_hint": (
+        "Double-click a finished item to open it. Use Set name… or "
+        "Set folder… for queued items."
+    ),
+    "gui.activity": "Activity",
+    "gui.ready_status": (
+        "Ready — paste links above, add them to the queue and click Download All."
+    ),
+    "gui.ready_log": (
+        "Ready. Paste one or more Scribd links above, then click Add to queue."
+    ),
+    "gui.default_name_label": "Default (document title)",
+    "gui.queued": "Queued",
+    "gui.status_running": "Downloading…",
+    "gui.status_done": "Done",
+    "gui.status_failed": "Failed",
+    "gui.status_cancelled": "Cancelled",
+    "gui.custom_folder": "[custom] {path}",
+    "gui.folder_title_shared": "Choose the shared folder for PDFs",
+    "gui.folder_title_many": "Choose a folder for the selected document(s)",
+    "gui.folder_title_one": "Choose a folder for this document",
+    "gui.no_links_title": "No Scribd links found",
+    "gui.no_links_message": (
+        "No Scribd document links were found in the text.\n\n"
+        "Paste links such as:\n"
+        "https://www.scribd.com/doc/204300289/Title\n"
+        "or\n"
+        "https://ro.scribd.com/document/490121379/Title"
+    ),
+    "gui.links_empty": "Paste one or more Scribd links into the box first.",
+    "gui.clipboard_pasted_one": "Pasted 1 Scribd link from the clipboard.",
+    "gui.clipboard_pasted_many": (
+        "Pasted {count} Scribd links from the clipboard."
+    ),
+    "gui.skipped_duplicate": "Skipped duplicate link: {url}",
+    "gui.added_one": "Added 1 document to the queue.",
+    "gui.added_many": "Added {count} documents to the queue.",
+    "gui.queue_count_status": (
+        "{count} item(s) in the queue — click Download All to start."
+    ),
+    "gui.removed_items": "Removed {count} item(s) from the queue.",
+    "gui.cleared_items": "Cleared {count} item(s) from the queue.",
+    "gui.queue_cleared": "Queue cleared.",
+    "gui.queue_title": "Download queue ({total})",
+    "gui.queue_title_done": "Download queue ({total}, {finished} done)",
+    "gui.name_dialog_title": "Output file name",
+    "gui.name_prompt_one": (
+        "File name for document #{id} (without .pdf):\n"
+        "Leave empty to use the default (the document title)."
+    ),
+    "gui.name_prompt_many": (
+        "File name for the {count} selected documents (without .pdf):\n"
+        "Leave empty to use the default (the document title).\n"
+        "If two documents share a folder and name, a number is added."
+    ),
+    "gui.name_invalid": (
+        "That file name has no usable characters.\n\n"
+        "Please enter a valid file name."
+    ),
+    "gui.name_set_one": "Output name for #{id} set to: {name}.pdf",
+    "gui.name_set_many": "Output name for {count} items set to: {name}.pdf",
+    "gui.name_reset_one": (
+        "Output name reset to default (document title) for #{id}."
+    ),
+    "gui.name_reset_many": (
+        "Output name reset to default (document title) for {count} items."
+    ),
+    "gui.folder_follow_shared": (
+        "{count} item(s) now follow the shared folder: {folder}"
+    ),
+    "gui.folder_set": "Destination for {count} item(s) set to: {folder}",
+    "gui.open_pdf_error": "Could not open the PDF:\n{error}",
+    "gui.open_folder_error": "Could not open the folder:\n{error}",
+    "gui.all_done_info": (
+        "All documents in the queue are already downloaded.\n\n"
+        "Add more links or remove finished items to download them again."
+    ),
+    "gui.need_link_info": "Add at least one Scribd link first.",
+    "gui.shared_folder_error": (
+        "Could not create the shared output folder:\n{path}\n\n{error}"
+    ),
+    "gui.shared_not_folder": "The shared output path is not a folder:\n{path}",
+    "gui.custom_folder_error": (
+        "Could not use the folder for document #{id}:\n{path}\n\n{error}"
+    ),
+    "gui.custom_not_folder": (
+        "The destination for document #{id} is not a folder:\n{path}"
+    ),
+    "gui.preparing": "Preparing {count} document(s)…",
+    "gui.starting_log": (
+        "Starting {count} download(s) to {folder} "
+        "(up to {parallel} at a time)…"
+    ),
+    "gui.cancelling": "Cancelling…",
+    "gui.cancelling_log": "Cancelling all downloads…",
+    "gui.worker_unexpected": "Unexpected error: {error}",
+    "gui.downloading_status": (
+        "Downloading {count} document(s)… up to {parallel} at a time"
+    ),
+    "gui.saved_log": (
+        "[{id}] Saved: {path}  ({pages} pages, {size:.1f} MB, {elapsed:.0f}s)"
+    ),
+    "gui.cancelled_log": "[{id}] Cancelled.",
+    "gui.failed_log": "[{id}] Failed: {error}",
+    "gui.cancelled_status": "Cancelled",
+    "gui.cancelled_status_note": (
+        "Cancelled — {saved} of {total} saved before cancelling"
+    ),
+    "gui.cancelled_summary_log": (
+        "Cancelled: {saved} saved, {cancelled} cancelled, {failed} failed."
+    ),
+    "gui.finished_status": "Finished — {saved} of {total} saved",
+    "gui.finished_failed_part": ", {failed} failed",
+    "gui.more_failures": "… and {count} more (see Activity)",
+    "gui.failed_dialog_title": "Downloads finished with errors",
+    "gui.failed_dialog_body": (
+        "Saved: {saved}\nFailed: {failed}\n\n{detail}"
+    ),
+    "gui.download_complete_title": "Download complete",
+    "gui.download_complete_body": (
+        "Your PDF is ready:\n\n{path}\n\n{pages} pages · {size:.1f} MB"
+    ),
+    "gui.downloads_complete_title": "Downloads complete",
+    "gui.downloads_complete_body": "Saved {count} PDFs:\n\n{listed}",
+    "gui.more_files": "\n… and {count} more",
+    "gui.cancel_no_partial_log": (
+        "Download cancelled. No incomplete PDF was kept."
+    ),
+    "gui.download_failed_status": "Download failed",
+    "gui.error_log": "Error: {error}",
+    "gui.close_confirm": (
+        "Downloads are still in progress.\n\nCancel them and exit?"
+    ),
+    "gui.unknown_error": "Unknown error",
+    "gui.language_changed_log": "Language changed to {language}.",
+    # ---- run.py startup errors ----
+    "run.missing_package": (
+        "A required package is missing: {name}\n\n"
+        "Open a terminal in this folder and run:\n"
+        "    pip install -r requirements.txt\n\n"
+        "Then start the app again."
+    ),
+    "run.start_failed": "Could not start Scribd PDF Downloader:\n\n{details}",
+    "run.crashed": (
+        "Scribd PDF Downloader stopped unexpectedly:\n\n{details}"
+    ),
+    # ---- argparse built-in strings ----
+    "ap.required_invalid_positional": "'required' is an invalid argument for positionals",
+    "ap.cant_open": "can't open '%(filename)s': %(error)s",
+    "ap.version_help": "show program's version number and exit",
+    "ap.default_help": " (default: %(default)s)",
+    "ap.heading": "%(heading)s:",
+    "ap.error_format": "%(prog)s: error: %(message)s\n",
+    "ap.not_callable": "%r is not callable",
+    "ap.call_not_defined": ".__call__() not defined",
+    "ap.ambiguous_option": "ambiguous option: %(option)s could match %(matches)s",
+    "ap.dash_mode": 'argument "-" with mode %r',
+    "ap.argument_error": "argument %(argument_name)s: %(message)s",
+    "ap.multiple_subparser": "cannot have multiple subparser arguments",
+    "ap.merge_groups": "cannot merge actions - two groups are named %r",
+    "ap.conflicting_subparser_alias": "conflicting subparser alias: %s",
+    "ap.conflicting_subparser": "conflicting subparser: %s",
+    "ap.dest_required": "dest= is required for options like %r",
+    "ap.expected_at_least_one": "expected at least one argument",
+    "ap.expected_at_most_one": "expected at most one argument",
+    "ap.expected_one": "expected one argument",
+    "ap.ignored_explicit": "ignored explicit argument %r",
+    "ap.invalid_type": "invalid %(type)s value: %(value)r",
+    "ap.invalid_choice": "invalid choice: %(value)r (choose from %(choices)s)",
+    "ap.invalid_conflict": "invalid conflict_resolution value: %r",
+    "ap.mutually_exclusive": "mutually exclusive arguments must be optional",
+    "ap.not_allowed": "not allowed with argument %s",
+    "ap.one_required": "one of the arguments %s is required",
+    "ap.options": "options",
+    "ap.positional": "positional arguments",
+    "ap.help_help": "show this help message and exit",
+    "ap.subcommands": "subcommands",
+    "ap.required_args": "the following arguments are required: %s",
+    "ap.unexpected_option": "unexpected option string: %s",
+    "ap.unknown_parser": "unknown parser %(parser_name)r (choices: %(choices)s)",
+    "ap.unrecognized_args": "unrecognized arguments: %s",
+    "ap.usage": "usage: ",
+}
