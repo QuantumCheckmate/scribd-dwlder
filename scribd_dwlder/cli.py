@@ -46,7 +46,14 @@ def _argparse_gettext(message: str) -> str:
     return t(key)
 
 
-argparse._ = _argparse_gettext
+def _parse_args(argv: list[str]) -> argparse.Namespace:
+    """Parse with localized argparse messages without leaking a global patch."""
+    previous_gettext = argparse._
+    argparse._ = _argparse_gettext
+    try:
+        return build_parser().parse_args(argv)
+    finally:
+        argparse._ = previous_gettext
 
 
 class _ProgressPrinter:
@@ -75,6 +82,21 @@ class _ProgressPrinter:
         if self.tty:
             sys.stdout.write("\n")
             sys.stdout.flush()
+
+
+def _positive_int(value: str) -> int:
+    """Argparse type for options that must be greater than zero."""
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number <= 0:
+        message = t("ap.invalid_type") % {
+            "type": "positive integer",
+            "value": value,
+        }
+        raise argparse.ArgumentTypeError(message)
+    return number
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -109,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--parallel",
-        type=int,
+        type=_positive_int,
         default=2,
         help=t("cli.parallel_help"),
     )
@@ -120,13 +142,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--workers",
-        type=int,
+        type=_positive_int,
         default=8,
         help=t("cli.workers_help"),
     )
     parser.add_argument(
         "--batch-size",
-        type=int,
+        type=_positive_int,
         default=20,
         help=t("cli.batch_size_help"),
     )
@@ -260,6 +282,12 @@ def _apply_output_actions(
             exported.append(exported_path)
     if merge_target:
         sources = exported if page_spec else list(paths)
+        if len(sources) < 2:
+            print(
+                t("cli.error", message=t("merge.need_two")),
+                file=sys.stderr,
+            )
+            return 1
         try:
             merged_path = merge_pdfs(sources, merge_target)
         except DownloadError as exc:
@@ -277,7 +305,8 @@ def _apply_output_actions(
 
 
 def _peek_language(argv: list[str]) -> str:
-    """Find --lang before argparse builds (localized) help and errors."""
+    """Find the last --lang before argparse builds localized output."""
+    language = DEFAULT_LANGUAGE
     for index, value in enumerate(argv):
         if value == "--":
             break
@@ -289,10 +318,10 @@ def _peek_language(argv: list[str]) -> str:
             candidate = value.split("=", 1)[1]
         if candidate is not None:
             try:
-                return normalize_language(candidate)
+                language = normalize_language(candidate)
             except ValueError:
-                return DEFAULT_LANGUAGE
-    return DEFAULT_LANGUAGE
+                language = DEFAULT_LANGUAGE
+    return language
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -304,15 +333,18 @@ def main(argv: list[str] | None = None) -> int:
 
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     set_language(_peek_language(raw_argv))
-    args = build_parser().parse_args(raw_argv)
+    args = _parse_args(raw_argv)
     set_language(args.lang or DEFAULT_LANGUAGE)
+    if args.merge and len(args.url) < 2:
+        print(t("cli.error", message=t("merge.need_two")), file=sys.stderr)
+        return 1
     output_dir = args.output or default_download_dir()
     options = DownloadOptions(
-        workers=max(1, args.workers),
-        batch_size=max(1, args.batch_size),
+        workers=args.workers,
+        batch_size=args.batch_size,
         browser_path=args.browser,
         keep_temp=args.keep_temp,
-        max_parallel=max(1, args.parallel),
+        max_parallel=args.parallel,
     )
 
     printer = _ProgressPrinter()
@@ -358,7 +390,10 @@ def main(argv: list[str] | None = None) -> int:
             if not args.quiet:
                 printer.finish()
 
-        size_mb = result.path.stat().st_size / (1024 * 1024)
+        try:
+            size_mb = result.path.stat().st_size / (1024 * 1024)
+        except OSError:
+            size_mb = 0.0
         print(t("cli.saved", path=result.path))
         print(
             t(
@@ -518,13 +553,14 @@ def main(argv: list[str] | None = None) -> int:
             )
     print(t("cli.total_time", elapsed=summary.elapsed))
     action_rc = 0
-    if not summary.cancelled and summary.succeeded:
+    successful_paths = [
+        item.result.path
+        for item in summary.succeeded
+        if item.result is not None
+    ]
+    if not summary.cancelled and (successful_paths or args.merge):
         action_rc = _apply_output_actions(
-            [
-                item.result.path
-                for item in summary.succeeded
-                if item.result is not None
-            ],
+            successful_paths,
             args.merge,
             args.pages,
         )
