@@ -230,12 +230,14 @@ TRANSLATIONS = {
     "gui.col_status": "Statut",
     "gui.col_progress": "Progression",
     "gui.download_all": "Tout télécharger",
+    "gui.download_selected": "Télécharger la sélection",
+    "gui.download_this_document": "Télécharger ce document",
     "gui.cancel": "Annuler",
     "gui.open_pdf": "Ouvrir le PDF",
     "gui.open_folder": "Ouvrir le dossier",
     "gui.footer_hint": (
-        "Double-cliquez sur un élément terminé pour l’ouvrir. Utilisez Nom… "
-        "ou Dossier… pour les éléments en attente."
+        "Double-cliquez sur un élément terminé pour l’ouvrir. Clic droit sur "
+        "une ligne pour plus d’actions."
     ),
     "gui.activity": "Activité",
     "gui.ready_status": (
@@ -322,6 +324,11 @@ TRANSLATIONS = {
         "Tous les documents de la file sont déjà téléchargés.\n\n"
         "Ajoutez d’autres liens ou retirez les éléments terminés pour les "
         "télécharger à nouveau."
+    ),
+    "gui.no_runnable_selected": (
+        "Sélectionnez un ou plusieurs éléments en attente, échoués ou "
+        "annulés à télécharger.\n\n"
+        "Les documents terminés sont déjà enregistrés."
     ),
     "gui.need_link_info": "Ajoutez d’abord au moins un lien Scribd.",
     "gui.shared_folder_error": (

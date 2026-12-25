@@ -204,12 +204,14 @@ TRANSLATIONS = {
     "gui.col_status": "Status",
     "gui.col_progress": "Progress",
     "gui.download_all": "Download All",
+    "gui.download_selected": "Download Selected",
+    "gui.download_this_document": "Download this document",
     "gui.cancel": "Cancel",
     "gui.open_pdf": "Open PDF",
     "gui.open_folder": "Open Folder",
     "gui.footer_hint": (
-        "Double-click a finished item to open it. Use Set name… or "
-        "Set folder… for queued items."
+        "Double-click a finished item to open it. Right-click a row for more "
+        "actions."
     ),
     "gui.activity": "Activity",
     "gui.ready_status": (
@@ -283,6 +285,10 @@ TRANSLATIONS = {
     "gui.all_done_info": (
         "All documents in the queue are already downloaded.\n\n"
         "Add more links or remove finished items to download them again."
+    ),
+    "gui.no_runnable_selected": (
+        "Select one or more queued, failed or cancelled items to download.\n\n"
+        "Finished documents are already saved."
     ),
     "gui.need_link_info": "Add at least one Scribd link first.",
     "gui.shared_folder_error": (

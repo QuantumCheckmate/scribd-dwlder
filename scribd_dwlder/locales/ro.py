@@ -231,12 +231,14 @@ TRANSLATIONS = {
     "gui.col_status": "Stare",
     "gui.col_progress": "Progres",
     "gui.download_all": "Descarcă tot",
+    "gui.download_selected": "Descarcă selecția",
+    "gui.download_this_document": "Descarcă acest document",
     "gui.cancel": "Anulează",
     "gui.open_pdf": "Deschide PDF",
     "gui.open_folder": "Deschide dosarul",
     "gui.footer_hint": (
-        "Dublu-clic pe un element finalizat pentru a-l deschide. Folosește "
-        "Nume… sau Dosar… pentru elementele din coadă."
+        "Dublu-clic pe un element finalizat pentru a-l deschide. Clic dreapta "
+        "pe un rând pentru mai multe acțiuni."
     ),
     "gui.activity": "Activitate",
     "gui.ready_status": (
@@ -324,6 +326,11 @@ TRANSLATIONS = {
         "Toate documentele din coadă sunt deja descărcate.\n\n"
         "Adaugă mai multe linkuri sau elimină elementele finalizate pentru "
         "a le descărca din nou."
+    ),
+    "gui.no_runnable_selected": (
+        "Selectează unul sau mai multe elemente în așteptare, eșuate sau "
+        "anulate pentru descărcare.\n\n"
+        "Documentele finalizate sunt deja salvate."
     ),
     "gui.need_link_info": "Adaugă mai întâi cel puțin un link Scribd.",
     "gui.shared_folder_error": (

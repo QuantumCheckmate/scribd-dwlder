@@ -231,12 +231,14 @@ TRANSLATIONS = {
     "gui.col_status": "Status",
     "gui.col_progress": "Fortschritt",
     "gui.download_all": "Alle herunterladen",
+    "gui.download_selected": "Auswahl herunterladen",
+    "gui.download_this_document": "Dieses Dokument herunterladen",
     "gui.cancel": "Abbrechen",
     "gui.open_pdf": "PDF öffnen",
     "gui.open_folder": "Ordner öffnen",
     "gui.footer_hint": (
-        "Doppelklicke ein fertiges Element, um es zu öffnen. Verwende Name… "
-        "oder Ordner… für Elemente in der Warteschlange."
+        "Doppelklicke ein fertiges Element, um es zu öffnen. Rechtsklick auf "
+        "eine Zeile für mehr Aktionen."
     ),
     "gui.activity": "Aktivität",
     "gui.ready_status": (
@@ -324,6 +326,11 @@ TRANSLATIONS = {
         "Alle Dokumente in der Warteschlange wurden bereits heruntergeladen.\n\n"
         "Füge weitere Links hinzu oder entferne fertige Elemente, um sie "
         "erneut herunterzuladen."
+    ),
+    "gui.no_runnable_selected": (
+        "Wähle ein oder mehrere Elemente in der Warteschlange, "
+        "fehlgeschlagene oder abgebrochene Elemente zum Herunterladen aus.\n\n"
+        "Fertige Dokumente sind bereits gespeichert."
     ),
     "gui.need_link_info": "Füge zuerst mindestens einen Scribd-Link hinzu.",
     "gui.shared_folder_error": (

@@ -288,6 +288,7 @@ class ScribdDownloaderGUI:
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
         self.download_btn.configure(text=t("gui.download_all"))
+        self.download_selected_btn.configure(text=t("gui.download_selected"))
         self.cancel_btn.configure(text=t("gui.cancel"))
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
@@ -615,6 +616,17 @@ class ScribdDownloaderGUI:
 
         self._style_links_text()
         self._style_download_button()
+        if hasattr(self, "tree_menu"):
+            self.tree_menu.configure(
+                bg=palette["entry_bg"],
+                fg=palette["entry_fg"],
+                activebackground=palette["accent"],
+                activeforeground="#ffffff",
+                disabledforeground=palette["entry_disabled_fg"],
+                selectcolor=palette["entry_fg"],
+                relief="flat",
+                borderwidth=1,
+            )
         if hasattr(self, "theme_label"):
             self.theme_label.configure(
                 text=t(
@@ -902,11 +914,15 @@ class ScribdDownloaderGUI:
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self._remove_selected())
+        self.tree_menu = tk.Menu(self.root, tearoff=0)
+        self.tree.bind("<Button-3>", self._on_tree_right_click)
+        if sys.platform == "darwin":
+            self.tree.bind("<Button-2>", self._on_tree_right_click)
 
         # Action row
         action_row = ttk.Frame(outer)
         action_row.grid(row=8, column=0, sticky="ew", pady=(12, 8))
-        action_row.grid_columnconfigure(2, weight=1)
+        action_row.grid_columnconfigure(3, weight=1)
         palette = self._palette()
         self.download_btn = tk.Button(
             action_row,
@@ -928,13 +944,20 @@ class ScribdDownloaderGUI:
         self.download_btn.grid(row=0, column=0, sticky="w")
         self.download_btn.bind("<Enter>", lambda _e: self._hover_download(True))
         self.download_btn.bind("<Leave>", lambda _e: self._hover_download(False))
+        self.download_selected_btn = ttk.Button(
+            action_row,
+            text=t("gui.download_selected"),
+            command=self.start_selected_download,
+        )
+        self.download_selected_btn.grid(row=0, column=1, padx=(10, 0), sticky="w")
+        self.download_selected_btn.state(["disabled"])
         self.cancel_btn = ttk.Button(
             action_row,
             text=t("gui.cancel"),
             width=10,
             command=self.cancel_download,
         )
-        self.cancel_btn.grid(row=0, column=1, padx=(10, 0))
+        self.cancel_btn.grid(row=0, column=2, padx=(10, 0))
         self.cancel_btn.state(["disabled"])
         self.percent_label = self._make_label(
             action_row,
@@ -942,7 +965,7 @@ class ScribdDownloaderGUI:
             "percent",
             font=(FONT_FAMILY, 11, "bold"),
         )
-        self.percent_label.grid(row=0, column=3, sticky="e")
+        self.percent_label.grid(row=0, column=4, sticky="e")
 
         # Overall progress + status
         self.progress = ttk.Progressbar(
@@ -1332,10 +1355,82 @@ class ScribdDownloaderGUI:
             self._set_selected_folder()
         return "break"
 
+    def _on_tree_right_click(self, event):
+        iid = self.tree.identify_row(event.y)
+        if not iid:
+            return "break"
+        if iid not in self.tree.selection():
+            self.tree.selection_set(iid)
+        self.tree.focus(iid)
+        self._update_queue_controls()
+        menu = self._populate_tree_menu()
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            try:
+                menu.grab_release()
+            except tk.TclError:
+                pass
+        return "break"
+
+    def _populate_tree_menu(self) -> tk.Menu:
+        menu = self.tree_menu
+        menu.delete(0, "end")
+        selected = self._selected_tasks()
+        editable = self._editable_selected_tasks()
+        runnable = [task for task in editable if task.status in RUNNABLE_STATUSES]
+        idle = not self.busy
+        download_label = (
+            t("gui.download_this_document")
+            if len(selected) == 1
+            else t("gui.download_selected")
+        )
+        menu.add_command(
+            label=download_label,
+            command=self.start_selected_download,
+            state="normal" if idle and runnable else "disabled",
+        )
+        menu.add_separator()
+        menu.add_command(
+            label=t("gui.set_folder"),
+            command=self._set_selected_folder,
+            state="normal" if idle and editable else "disabled",
+        )
+        menu.add_command(
+            label=t("gui.use_shared"),
+            command=self._use_shared_folder,
+            state=(
+                "normal"
+                if idle and any(task.custom_dir for task in editable)
+                else "disabled"
+            ),
+        )
+        menu.add_command(
+            label=t("gui.set_name"),
+            command=self._set_selected_name,
+            state="normal" if idle and editable else "disabled",
+        )
+        menu.add_command(
+            label=t("gui.default_name"),
+            command=self._default_selected_name,
+            state=(
+                "normal"
+                if idle and any(task.custom_name for task in editable)
+                else "disabled"
+            ),
+        )
+        menu.add_separator()
+        menu.add_command(
+            label=t("gui.remove"),
+            command=self._remove_selected,
+            state="normal" if idle and selected else "disabled",
+        )
+        return menu
+
     def _set_selected_folder(self) -> None:
         if self.busy:
             return
-        selected = self._selected_tasks()
+        selected = self._editable_selected_tasks()
         if not selected:
             return
         initial = selected[0].custom_dir or self._shared_folder_text()
@@ -1374,7 +1469,9 @@ class ScribdDownloaderGUI:
     def _use_shared_folder(self) -> None:
         if self.busy:
             return
-        selected = [t for t in self._selected_tasks() if t.custom_dir]
+        selected = [
+            task for task in self._editable_selected_tasks() if task.custom_dir
+        ]
         for task in selected:
             task.custom_dir = None
             self._refresh_task_row(task)
@@ -1504,9 +1601,11 @@ class ScribdDownloaderGUI:
 
         selected = self._selected_tasks()
         editable = [t for t in selected if t.status != "Done"]
+        runnable = [t for t in editable if t.status in RUNNABLE_STATUSES]
         has_selection = bool(selected)
         has_editable = bool(editable)
-        has_custom = any(t.custom_dir for t in selected)
+        has_runnable = bool(runnable)
+        has_custom = any(t.custom_dir for t in editable)
         has_custom_name = any(t.custom_name for t in editable)
 
         def set_enabled(widget, enabled: bool) -> None:
@@ -1519,7 +1618,8 @@ class ScribdDownloaderGUI:
         set_enabled(self.add_btn, idle)
         set_enabled(self.paste_btn, idle)
         set_enabled(self.browse_btn, idle)
-        set_enabled(self.set_folder_btn, idle and has_selection)
+        set_enabled(self.download_selected_btn, idle and has_runnable)
+        set_enabled(self.set_folder_btn, idle and has_editable)
         set_enabled(self.use_shared_btn, idle and has_custom)
         set_enabled(self.set_name_btn, idle and has_editable)
         set_enabled(self.default_name_btn, idle and has_custom_name)
@@ -1586,7 +1686,27 @@ class ScribdDownloaderGUI:
                 )
                 self.links_text.focus_set()
             return
+        self._start_tasks(runnable)
 
+    def start_selected_download(self) -> None:
+        if self.busy:
+            return
+        selected_ids = {task.id for task in self._selected_tasks()}
+        runnable = [
+            task
+            for task in self.tasks
+            if task.id in selected_ids and task.status in RUNNABLE_STATUSES
+        ]
+        if not runnable:
+            messagebox.showinfo(
+                APP_NAME,
+                t("gui.no_runnable_selected"),
+                parent=self.root,
+            )
+            return
+        self._start_tasks(runnable)
+
+    def _start_tasks(self, runnable: list[QueueTask]) -> None:
         shared_text = self._shared_folder_text()
         shared_dir = Path(shared_text).expanduser()
         try:

@@ -7,6 +7,8 @@ high-quality PDF files, including several documents at once.
   and locale links such as `https://ro.scribd.com/document/…`.
 - Downloads multiple documents simultaneously, all into one shared folder or
   with a separate folder for each document anywhere on the PC.
+- Downloads the whole queue, selected items, or one item at a time; one folder
+  (or file name) can be applied to several selected items at once.
 - Keeps the document title as the default PDF file name, with an optional
   custom output name for any document (and a one-click return to the default).
 - Available in English (default), Romanian, French and German, with a language
@@ -50,25 +52,33 @@ startup errors in the terminal.
 2. Choose a **Shared save folder** for the queue (defaults to your Downloads
    folder). To save a document somewhere else, select it in the queue and click
    **Set folder…**; **Use shared** switches it back to the shared folder.
-   `Ctrl`/`Shift`-click selects several queue items at once.
+   `Ctrl`/`Shift`-click selects several queue items at once; with several items
+   selected, **Set folder…** applies the same chosen folder to all of them and
+   **Use shared** resets all of them at once.
    To choose the output file name, select one or more queued documents and
    click **Set name…** (`.pdf` is added automatically). The **File name**
    column shows the chosen name, or **Default (document title)** when the
    automatic name is used. Click **Default name** (or clear the box in
    **Set name…**) to return to the default at any time, even after setting a
    custom name. For finished items the column shows the actual saved file name.
-3. Click **Download All**. Up to two documents download at the same time, each
+3. Click **Download All**. To download only specific items, select one or more
+   queued, failed or cancelled rows and click **Download Selected** (or
+   right-click a single row and choose **Download this document**). Unselected
+   items stay in the queue. Up to two documents download at the same time, each
    with its own status and progress in the queue, plus an overall progress bar.
    If **Document links** still contains text when you click **Download All**,
-   those links are added to the queue and started too.
+   those links are added to the queue and started too; **Download Selected**
+   only downloads the selected rows.
 4. Double-click a finished item to open its PDF, or use **Open PDF** /
    **Open Folder** for the selected item. Double-clicking an item that is not
-   finished opens the folder chooser for it.
+   finished opens the folder chooser for it. Right-click any queue row for a
+   menu with download, folder, name and remove actions.
 
 If one document fails (for example a removed or mistyped link), the other
 documents continue. Failed items are marked in red, the reason is shown in the
 Activity panel, and a summary lists them when the batch ends. Failed or
-cancelled items stay in the queue so you can retry them with **Download All**
+cancelled items stay in the queue so you can retry just them (select them and
+click **Download Selected**) or retry the whole queue with **Download All**
 after fixing their folder or name (for a mistyped link, remove the failed row
 and add the corrected link). **Cancel** stops all running downloads and removes
 incomplete PDFs.
@@ -146,9 +156,10 @@ Startup errors shown by the launcher/`run.py` can be localized by setting the
   reproduced as Scribd provides them.
 - **Some documents in a batch failed** – the other documents still finish.
   Failed rows stay in the queue with their error shown in the Activity panel
-  (CLI: listed at the end of the results). Fix the folder and click
-  **Download All** again to retry them; for a mistyped link, remove the row and
-  add the corrected link (CLI: rerun with the corrected links).
+  (CLI: listed at the end of the results). Fix the folder and select the failed
+  rows and click **Download Selected** (or click **Download All** to retry the
+  whole queue); for a mistyped link, remove the row and add the corrected link
+  (CLI: rerun with the corrected links).
 - **Output file name** – the document title is used by default. You can choose
   a custom name in the GUI with **Set name…** or in the CLI with `--name`
   (the `.pdf` extension is added automatically). Use **Default name** in the
