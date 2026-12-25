@@ -38,6 +38,10 @@ python run.py
 3. Click **Download PDF**.
 4. When it finishes, use **Open PDF** or **Open Folder**.
 
+The GUI uses a dark theme by default. Use the **Dark theme** switch in the
+top-right corner to toggle between dark and light appearance at any time,
+including while a download is running.
+
 Progress, page counts and errors are shown in the Activity panel. A download
 can be cancelled at any time; incomplete PDFs are removed.
 
