@@ -398,6 +398,18 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Wird abgebrochen…",
     "gui.cancelling_log": "Alle Downloads werden abgebrochen…",
+    "gui.pause": "Pause",
+    "gui.resume": "Fortsetzen",
+    "gui.paused_log": (
+        "Pausiert — bis zur Fortsetzung starten keine neuen Dokumente."
+    ),
+    "gui.resumed_log": "Fortgesetzt — die Warteschlange wird weiter abgearbeitet.",
+    "gui.paused_status": (
+        "Pausiert — laufende Downloads werden beendet, danach starten keine "
+        "neuen Dokumente"
+    ),
+    "gui.cancel_this_document": "Dieses Dokument abbrechen",
+    "gui.cancel_selected": "Ausgewählte abbrechen",
     "gui.worker_unexpected": "Unerwarteter Fehler: {error}",
     "gui.downloading_status": (
         "{count} Dokument(e) werden heruntergeladen… bis zu {parallel} "
@@ -419,6 +431,7 @@ TRANSLATIONS = {
     ),
     "gui.finished_status": "Fertig — {saved} von {total} gespeichert",
     "gui.finished_failed_part": ", {failed} fehlgeschlagen",
+    "gui.finished_cancelled_part": ", {cancelled} abgebrochen",
     "gui.more_failures": "… und {count} weitere (siehe Aktivität)",
     "gui.failed_dialog_title": "Downloads mit Fehlern beendet",
     "gui.failed_dialog_body": (

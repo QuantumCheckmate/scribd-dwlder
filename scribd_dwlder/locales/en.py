@@ -344,6 +344,15 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Cancelling…",
     "gui.cancelling_log": "Cancelling all downloads…",
+    "gui.pause": "Pause",
+    "gui.resume": "Resume",
+    "gui.paused_log": "Paused — no new documents will start until you resume.",
+    "gui.resumed_log": "Resumed — continuing with queued documents.",
+    "gui.paused_status": (
+        "Paused — running downloads will finish, then no new documents start"
+    ),
+    "gui.cancel_this_document": "Cancel this document",
+    "gui.cancel_selected": "Cancel selected",
     "gui.worker_unexpected": "Unexpected error: {error}",
     "gui.downloading_status": (
         "Downloading {count} document(s)… up to {parallel} at a time"
@@ -362,6 +371,7 @@ TRANSLATIONS = {
     ),
     "gui.finished_status": "Finished — {saved} of {total} saved",
     "gui.finished_failed_part": ", {failed} failed",
+    "gui.finished_cancelled_part": ", {cancelled} cancelled",
     "gui.more_failures": "… and {count} more (see Activity)",
     "gui.failed_dialog_title": "Downloads finished with errors",
     "gui.failed_dialog_body": (

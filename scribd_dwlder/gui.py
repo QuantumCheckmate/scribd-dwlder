@@ -190,6 +190,8 @@ class ScribdDownloaderGUI:
         self.queue: queue.Queue = queue.Queue()
         self.worker: threading.Thread | None = None
         self.cancel_event = threading.Event()
+        self.pause_event = threading.Event()
+        self.paused = False
         self.last_pdf: Path | None = None
         self.busy = False
 
@@ -197,6 +199,7 @@ class ScribdDownloaderGUI:
         self.task_by_id: dict[int, QueueTask] = {}
         self._next_task_id = 1
         self.run_task_ids: list[int] = []
+        self.item_cancel_events: dict[int, threading.Event] = {}
 
         self.theme_name = DEFAULT_THEME
         self._language_codes = {
@@ -374,6 +377,9 @@ class ScribdDownloaderGUI:
         self.download_btn.configure(text=t("gui.download_all"))
         self.download_selected_btn.configure(text=t("gui.download_selected"))
         self.cancel_btn.configure(text=t("gui.cancel"))
+        self.pause_btn.configure(
+            text=t("gui.resume") if self.paused else t("gui.pause")
+        )
         self.retry_failed_btn.configure(text=t("gui.retry_failed"))
         self.remove_finished_btn.configure(text=t("gui.remove_finished"))
         self.copy_log_btn.configure(text=t("gui.copy_log"))
@@ -1178,7 +1184,7 @@ class ScribdDownloaderGUI:
         # Action row
         action_row = ttk.Frame(outer)
         action_row.grid(row=10, column=0, sticky="ew", pady=(0, 8))
-        action_row.grid_columnconfigure(3, weight=1)
+        action_row.grid_columnconfigure(4, weight=1)
         palette = self._palette()
         self.download_btn = tk.Button(
             action_row,
@@ -1215,13 +1221,21 @@ class ScribdDownloaderGUI:
         )
         self.cancel_btn.grid(row=0, column=2, padx=(10, 0))
         self.cancel_btn.state(["disabled"])
+        self.pause_btn = ttk.Button(
+            action_row,
+            text=t("gui.pause"),
+            width=10,
+            command=self.toggle_pause,
+        )
+        self.pause_btn.grid(row=0, column=3, padx=(6, 0))
+        self.pause_btn.state(["disabled"])
         self.percent_label = self._make_label(
             action_row,
             "0%",
             "percent",
             font=(FONT_FAMILY, 11, "bold"),
         )
-        self.percent_label.grid(row=0, column=4, sticky="e")
+        self.percent_label.grid(row=0, column=5, sticky="e")
 
         # Overall progress + status
         self.progress = ttk.Progressbar(
@@ -1903,6 +1917,25 @@ class ScribdDownloaderGUI:
         editable = self._editable_selected_tasks()
         runnable = [task for task in editable if task.status in RUNNABLE_STATUSES]
         idle = not self.busy
+        if self.busy:
+            cancellable = [
+                task
+                for task in selected
+                if task.id in self.item_cancel_events
+                and task.status in ("Pending", "Running")
+                and not self.cancel_event.is_set()
+            ]
+            cancel_label = (
+                t("gui.cancel_this_document")
+                if len(selected) == 1
+                else t("gui.cancel_selected")
+            )
+            menu.add_command(
+                label=cancel_label,
+                command=self._cancel_selected_downloads,
+                state="normal" if cancellable else "disabled",
+            )
+            menu.add_separator()
         download_label = (
             t("gui.download_this_document")
             if len(selected) == 1
@@ -1964,6 +1997,31 @@ class ScribdDownloaderGUI:
             state="normal" if idle and has_done else "disabled",
         )
         return menu
+
+    def _cancel_selected_downloads(self) -> None:
+        if not self.busy or self.cancel_event.is_set():
+            return
+        targets = [
+            task
+            for task in self._selected_tasks()
+            if task.id in self.item_cancel_events
+            and task.status in ("Pending", "Running")
+        ]
+        if not targets:
+            return
+        for task in targets:
+            event = self.item_cancel_events.get(task.id)
+            if event is not None:
+                event.set()
+            task.status = "Cancelled"
+            task.message = "Cancelled"
+            task.error = None
+            self._refresh_task_row(task)
+            self._append_log_key(
+                "gui.cancelled_log", tag="muted", id=task.id
+            )
+        self._update_queue_controls()
+        self._update_footer_buttons()
 
     def _set_selected_folder(self) -> None:
         if self.busy:
@@ -2283,10 +2341,16 @@ class ScribdDownloaderGUI:
         if busy:
             self.shared_entry.state(["disabled"])
             self.cancel_btn.state(["!disabled"])
+            self.pause_btn.state(["!disabled"])
+            self.pause_btn.configure(text=t("gui.pause"))
             self.links_text.configure(state="disabled")
         else:
             self.shared_entry.state(["!disabled"])
             self.cancel_btn.state(["disabled"])
+            self.pause_btn.state(["disabled"])
+            self.pause_btn.configure(text=t("gui.pause"))
+            self.paused = False
+            self.pause_event.clear()
             self.links_text.configure(state="normal")
         self._style_links_text()
         self._style_download_button()
@@ -2401,7 +2465,12 @@ class ScribdDownloaderGUI:
             self._refresh_task_row(task)
 
         self.cancel_event = threading.Event()
+        self.pause_event = threading.Event()
+        self.paused = False
         self.run_task_ids = [t.id for t in runnable]
+        self.item_cancel_events = {
+            t.id: threading.Event() for t in runnable
+        }
         items = [
             (t.id, t.url, t.custom_dir, t.custom_name) for t in runnable
         ]
@@ -2422,7 +2491,14 @@ class ScribdDownloaderGUI:
         )
         worker = threading.Thread(
             target=self._worker,
-            args=(items, str(shared_dir), options, self.cancel_event),
+            args=(
+                items,
+                str(shared_dir),
+                options,
+                self.cancel_event,
+                self.pause_event,
+                dict(self.item_cancel_events),
+            ),
             daemon=True,
         )
         self.worker = worker
@@ -2432,9 +2508,33 @@ class ScribdDownloaderGUI:
         if not self.busy:
             return
         self.cancel_event.set()
+        self.paused = False
+        self.pause_event.clear()
         self.cancel_btn.state(["disabled"])
+        self.pause_btn.state(["disabled"])
+        self.pause_btn.configure(text=t("gui.pause"))
         self._set_status_key("gui.cancelling")
         self._append_log_key("gui.cancelling_log", tag="muted")
+
+    def toggle_pause(self) -> None:
+        if not self.busy or self.cancel_event.is_set():
+            return
+        if not self.paused:
+            self.paused = True
+            self.pause_event.set()
+            self.pause_btn.configure(text=t("gui.resume"))
+            self._set_status_key("gui.paused_status")
+            self._append_log_key("gui.paused_log", tag="muted")
+        else:
+            self.paused = False
+            self.pause_event.clear()
+            self.pause_btn.configure(text=t("gui.pause"))
+            self._set_status_key(
+                "gui.downloading_status",
+                count=len(self.run_task_ids),
+                parallel=self.run_parallel,
+            )
+            self._append_log_key("gui.resumed_log", tag="muted")
 
     def _worker(
         self,
@@ -2442,10 +2542,17 @@ class ScribdDownloaderGUI:
         shared_folder: str,
         options: DownloadOptions,
         cancel: threading.Event,
+        pause: threading.Event,
+        item_events: dict[int, threading.Event],
     ) -> None:
         index_to_task = {
             i: tid
             for i, (tid, _url, _custom, _name) in enumerate(items, 1)
+        }
+        item_cancel_events = {
+            i: item_events[tid]
+            for i, (tid, _url, _custom, _name) in enumerate(items, 1)
+            if tid in item_events
         }
         jobs = [
             DownloadJob(url, custom, name)
@@ -2478,6 +2585,8 @@ class ScribdDownloaderGUI:
                 log=log,
                 status=item_status,
                 cancel_event=cancel,
+                pause_event=pause,
+                item_cancel_events=item_cancel_events,
             )
             self.queue.put(("batch_done", summary))
         except CancelledError:
@@ -2544,7 +2653,7 @@ class ScribdDownloaderGUI:
         overall = max(0.0, min(100.0, overall))
         self.progress["value"] = overall
         self.percent_label.configure(text=f"{overall:.0f}%")
-        if self.busy:
+        if self.busy and not self.paused:
             self._set_status_key(
                 "gui.downloading_status",
                 count=len(self.run_task_ids),
@@ -2553,6 +2662,7 @@ class ScribdDownloaderGUI:
 
     def _finalize_running_tasks(self) -> None:
         self.run_task_ids = []
+        self.item_cancel_events = {}
         self.worker = None
 
     def _handle_batch_done(self, summary: BatchDownloadSummary) -> None:
@@ -2590,11 +2700,15 @@ class ScribdDownloaderGUI:
                     elapsed=item.result.elapsed,
                 )
             elif item.cancelled:
+                already_cancelled = task.status == "Cancelled"
                 task.status = "Cancelled"
                 task.message = "Cancelled"
                 task.error = None
                 self._refresh_task_row(task)
-                self._append_log_key("gui.cancelled_log", tag="muted", id=task.id)
+                if not already_cancelled:
+                    self._append_log_key(
+                        "gui.cancelled_log", tag="muted", id=task.id
+                    )
             else:
                 task.status = "Failed"
                 task.message = "Failed"
@@ -2613,7 +2727,7 @@ class ScribdDownloaderGUI:
         self._update_queue_controls()
         self._update_footer_buttons()
 
-        if summary.cancelled or cancelled:
+        if summary.cancelled:
             if succeeded:
                 self._status_spec = lambda: t(
                     "gui.cancelled_status_note",
@@ -2639,6 +2753,8 @@ class ScribdDownloaderGUI:
             text = t("gui.finished_status", saved=succeeded, total=total_run)
             if failed:
                 text += t("gui.finished_failed_part", failed=failed)
+            if cancelled:
+                text += t("gui.finished_cancelled_part", cancelled=cancelled)
             return text
 
         self._status_spec = finished_text
@@ -2646,7 +2762,7 @@ class ScribdDownloaderGUI:
         self.status_label.configure(text=summary_text)
         self._append_log_factory(
             lambda: finished_text() + ".",
-            tag="success" if not failed else "error",
+            tag="error" if failed else ("muted" if cancelled else "success"),
         )
 
         try:

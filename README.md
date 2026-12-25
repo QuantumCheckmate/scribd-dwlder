@@ -81,9 +81,14 @@ cancelled items stay in the queue so you can retry just them (select them and
 click **Download Selected**, click **Retry failed**, or right-click a row),
 remove finished rows with **Remove finished**, or retry the whole queue with
 **Download All** after fixing their folder or name (for a mistyped link, remove
-the failed row and add the corrected link). **Cancel** stops all running
-downloads and removes incomplete PDFs. Both **Retry failed** and **Remove
-finished** are also available from the queue right-click menu.
+the failed row and add the corrected link). While a batch is running,
+**Pause** stops new documents from starting until you click **Resume**
+(documents already downloading finish normally), and **Cancel** stops all
+running downloads and removes incomplete PDFs. To stop just one document,
+right-click it while busy and choose **Cancel this document**, or select several
+rows and choose **Cancel selected**; the other downloads continue and the
+finished summary reports cancelled items separately. Both **Retry failed** and
+**Remove finished** are also available from the queue right-click menu.
 
 Use the checkboxes above the queue to turn on **Sound + flash when finished**
 (an alert and a flashing taskbar button when a batch ends) and **Open folder

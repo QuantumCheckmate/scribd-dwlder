@@ -393,6 +393,20 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Annulation…",
     "gui.cancelling_log": "Annulation de tous les téléchargements…",
+    "gui.pause": "Pause",
+    "gui.resume": "Reprendre",
+    "gui.paused_log": (
+        "En pause — aucun nouveau document ne démarrera avant la reprise."
+    ),
+    "gui.resumed_log": (
+        "Reprise — poursuite avec les documents en file d’attente."
+    ),
+    "gui.paused_status": (
+        "En pause — les téléchargements en cours vont se terminer, puis "
+        "aucun nouveau document ne démarrera"
+    ),
+    "gui.cancel_this_document": "Annuler ce document",
+    "gui.cancel_selected": "Annuler la sélection",
     "gui.worker_unexpected": "Erreur inattendue : {error}",
     "gui.downloading_status": (
         "Téléchargement de {count} document(s)… {parallel} au maximum à la fois"
@@ -412,6 +426,7 @@ TRANSLATIONS = {
     ),
     "gui.finished_status": "Terminé — {saved} sur {total} enregistrés",
     "gui.finished_failed_part": ", {failed} échoués",
+    "gui.finished_cancelled_part": ", {cancelled} annulés",
     "gui.more_failures": "… et {count} de plus (voir Activité)",
     "gui.failed_dialog_title": "Téléchargements terminés avec des erreurs",
     "gui.failed_dialog_body": (

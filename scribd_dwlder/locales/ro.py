@@ -392,6 +392,18 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Se anulează…",
     "gui.cancelling_log": "Se anulează toate descărcările…",
+    "gui.pause": "Pauză",
+    "gui.resume": "Reia",
+    "gui.paused_log": (
+        "Pauză — nu vor începe documente noi până la reluare."
+    ),
+    "gui.resumed_log": "Reluat — se continuă cu documentele din coadă.",
+    "gui.paused_status": (
+        "Pauză — descărcările în curs se vor termina, apoi nu vor mai "
+        "porni documente noi"
+    ),
+    "gui.cancel_this_document": "Anulează acest document",
+    "gui.cancel_selected": "Anulează selecția",
     "gui.worker_unexpected": "Eroare neașteptată: {error}",
     "gui.downloading_status": (
         "Se descarcă {count} document(e)… cel mult {parallel} simultan"
@@ -410,6 +422,7 @@ TRANSLATIONS = {
     ),
     "gui.finished_status": "Finalizat — {saved} din {total} salvate",
     "gui.finished_failed_part": ", {failed} eșuate",
+    "gui.finished_cancelled_part": ", {cancelled} anulate",
     "gui.more_failures": "… și încă {count} (vezi Activitate)",
     "gui.failed_dialog_title": "Descărcările s-au terminat cu erori",
     "gui.failed_dialog_body": (

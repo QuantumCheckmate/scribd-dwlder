@@ -30,7 +30,12 @@ import tempfile
 import threading
 import time
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    ThreadPoolExecutor,
+    as_completed,
+    wait,
+)
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
@@ -59,6 +64,20 @@ class DownloadError(Exception):
 
 class CancelledError(Exception):
     """Raised internally when the user cancels a download."""
+
+
+class _CombinedCancel:
+    """Cancel view that is signalled by any of several events."""
+
+    def __init__(self, *events: threading.Event) -> None:
+        self._events = events
+
+    def is_set(self) -> bool:
+        return any(event.is_set() for event in self._events)
+
+    def set(self) -> None:
+        for event in self._events:
+            event.set()
 
 
 def _noop(*_args, **_kwargs) -> None:
@@ -1957,6 +1976,8 @@ def download_documents(
     status: Optional[Callable[[int, str], None]] = None,
     item_progress: Optional[Callable[[int, float, str], None]] = None,
     cancel_event: Optional[threading.Event] = None,
+    pause_event: Optional[threading.Event] = None,
+    item_cancel_events: Optional[dict[int, threading.Event]] = None,
 ) -> BatchDownloadSummary:
     """Download several Scribd documents at the same time.
 
@@ -1969,6 +1990,12 @@ def download_documents(
     Up to ``options.max_parallel`` documents are downloaded concurrently.
     Per-document errors are captured in the returned
     :class:`BatchDownloadSummary` instead of aborting the whole batch.
+
+    Setting ``pause_event`` pauses scheduling: running documents finish, but
+    no new documents are started until the event is cleared.  Setting an
+    event in ``item_cancel_events`` (mapping a 1-based job index to a
+    :class:`threading.Event`) cancels only that document while the rest of
+    the batch continues.
 
     Callbacks are called from worker threads:
 
@@ -1983,6 +2010,7 @@ def download_documents(
     status = status or _noop
     item_progress = item_progress or _noop
     cancel = cancel_event or threading.Event()
+    item_cancels = item_cancel_events or {}
     started = time.time()
 
     normalized_jobs = _coerce_jobs(jobs)
@@ -2096,9 +2124,24 @@ def download_documents(
             progress(index, total_jobs, overall, message)
 
     def run_one(
-        index: int, url: str, target: Path, output_name: Optional[str]
+        index: int,
+        url: str,
+        target: Path,
+        output_name: Optional[str],
+        item_cancel: Optional[threading.Event] = None,
     ) -> BatchDownloadItem:
         item = items[index]
+        if item_cancel is not None and item_cancel.is_set():
+            with state_lock:
+                weights[index] = 0.0001
+            return BatchDownloadItem(
+                url=url, output_dir=str(target), cancelled=True
+            )
+        doc_cancel = (
+            _CombinedCancel(cancel, item_cancel)
+            if item_cancel is not None
+            else cancel
+        )
         try:
             def doc_progress(percent: float, message: str) -> None:
                 report_progress(index, percent, message)
@@ -2112,7 +2155,7 @@ def download_documents(
                 options=options,
                 progress=doc_progress,
                 log=doc_log,
-                cancel_event=cancel,
+                cancel_event=doc_cancel,
                 reserved_names=reserved_names,
                 output_name=output_name,
             )
@@ -2144,30 +2187,81 @@ def download_documents(
 
     workers = max(1, min(int(options.max_parallel), len(prepared)))
     executor = ThreadPoolExecutor(max_workers=workers)
-    futures = {}
+    futures: dict = {}
+    next_pos = 0
     try:
-        for index, url, target, output_name in prepared:
+        while next_pos < len(prepared) or futures:
             if cancel.is_set():
-                items[index] = BatchDownloadItem(
-                    url=url, output_dir=str(target), cancelled=True
-                )
+                break
+            if pause_event is None or not pause_event.is_set():
+                while len(futures) < workers and next_pos < len(prepared):
+                    index, url, target, output_name = prepared[next_pos]
+                    next_pos += 1
+                    if cancel.is_set():
+                        next_pos -= 1
+                        break
+                    item_event = item_cancels.get(index)
+                    if item_event is not None and item_event.is_set():
+                        with state_lock:
+                            weights[index] = 0.0001
+                        items[index] = BatchDownloadItem(
+                            url=url,
+                            output_dir=str(target),
+                            cancelled=True,
+                        )
+                        continue
+                    log(index, t("batch.starting_log", url=url))
+                    status(index, t("batch.starting_status"))
+                    future = executor.submit(
+                        run_one,
+                        index,
+                        url,
+                        target,
+                        output_name,
+                        item_event,
+                    )
+                    futures[future] = index
+            if not futures:
+                if cancel.is_set() or next_pos >= len(prepared):
+                    break
+                # Skip queued items that were cancelled individually while
+                # paused.  If nothing else is waiting, the batch can finish
+                # without needing a resume.
+                remaining_live = False
+                while next_pos < len(prepared):
+                    index, url, target, _output_name = prepared[next_pos]
+                    item_event = item_cancels.get(index)
+                    if item_event is None or not item_event.is_set():
+                        remaining_live = True
+                        break
+                    next_pos += 1
+                    with state_lock:
+                        weights[index] = 0.0001
+                    items[index] = BatchDownloadItem(
+                        url=url,
+                        output_dir=str(target),
+                        cancelled=True,
+                    )
+                if not remaining_live:
+                    continue
+                # Paused with no active download: wait for resume or cancel.
+                time.sleep(0.05)
                 continue
-            log(index, t("batch.starting_log", url=url))
-            status(index, t("batch.starting_status"))
-            future = executor.submit(
-                run_one, index, url, target, output_name
+            done, _ = wait(
+                futures.keys(),
+                timeout=0.1,
+                return_when=FIRST_COMPLETED,
             )
-            futures[future] = index
-        for future in as_completed(futures):
-            index = futures[future]
-            try:
-                items[index] = future.result()
-            except Exception as exc:
-                items[index] = BatchDownloadItem(
-                    url=normalized_jobs[index - 1].url,
-                    output_dir=items[index].output_dir,
-                    error=t("batch.unexpected_error", error=exc),
-                )
+            for future in done:
+                index = futures.pop(future)
+                try:
+                    items[index] = future.result()
+                except Exception as exc:
+                    items[index] = BatchDownloadItem(
+                        url=normalized_jobs[index - 1].url,
+                        output_dir=items[index].output_dir,
+                        error=t("batch.unexpected_error", error=exc),
+                    )
     finally:
         if cancel.is_set():
             executor.shutdown(wait=False, cancel_futures=True)
