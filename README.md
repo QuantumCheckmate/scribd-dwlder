@@ -27,11 +27,15 @@ pip install -r requirements.txt
 
 ## Using the GUI
 
-Double-click **`Scribd Downloader.bat`** or run:
+Double-click **`Scribd Downloader.vbs`** (it launches the GUI without any
+console window) or run:
 
 ```powershell
-python run.py
+pythonw run.py
 ```
+
+If you prefer to use `python run.py` from a terminal, that works too and shows
+startup errors in the terminal.
 
 1. Paste a Scribd link into **Document link** (or press **Paste**).
 2. Choose where the PDF should be saved (defaults to your Downloads folder).
