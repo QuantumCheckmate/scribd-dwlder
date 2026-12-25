@@ -1369,11 +1369,20 @@ def _unique_output_path(
     title: str,
     doc_id: str,
     reserved_names: Optional[set[str]] = None,
+    output_name: Optional[str] = None,
 ) -> Path:
-    """Pick a non-existing PDF path, reserving it for parallel downloads."""
+    """Pick a non-existing PDF path, reserving it for parallel downloads.
+
+    By default the document title is used.  When ``output_name`` is given,
+    that user-chosen name is sanitized and used instead.
+    """
     if reserved_names is None:
         reserved_names = set()
-    name = sanitize_filename(title, f"scribd-document-{doc_id}")
+    default_name = sanitize_filename(title, f"scribd-document-{doc_id}")
+    if output_name is not None and str(output_name).strip():
+        name = sanitize_filename(str(output_name), default_name)
+    else:
+        name = default_name
     with _OUTPUT_NAME_LOCK:
         candidate = output_dir / f"{name}.pdf"
         counter = 2
@@ -1496,13 +1505,15 @@ def download_document(
     log: Optional[LogCallback] = None,
     cancel_event: Optional[threading.Event] = None,
     reserved_names: Optional[set[str]] = None,
+    output_name: Optional[str] = None,
 ) -> DownloadResult:
     """Download a Scribd document and save it as a PDF.
 
     Raises DownloadError (with a user-facing message) on failure and
     CancelledError when ``cancel_event`` is set.  ``reserved_names`` is an
     optional shared set used internally so parallel downloads never pick the
-    same output file name.
+    same output file name.  ``output_name`` overrides the default file name
+    (the document title); ``None`` or an empty value uses the default.
     """
     options = options or DownloadOptions()
     progress = progress or _noop
@@ -1761,7 +1772,9 @@ def download_document(
 
         # ---- 5. Assemble the final PDF -----------------------------------
         _check_cancel(cancel)
-        final_path = _unique_output_path(out_dir, title, doc_id, reserved_names)
+        final_path = _unique_output_path(
+            out_dir, title, doc_id, reserved_names, output_name=output_name
+        )
         part_path = final_path.with_name(final_path.name + ".part")
         try:
             if part_path.exists():
@@ -1847,11 +1860,13 @@ class DownloadJob:
     """One document in a multi-document download request.
 
     ``output_dir`` may be ``None`` to use the shared target directory passed
-    to :func:`download_documents`.
+    to :func:`download_documents`.  ``output_name`` overrides the default file
+    name (the document title); ``None`` or an empty value uses the default.
     """
 
     url: str
     output_dir: Optional[str | os.PathLike] = None
+    output_name: Optional[str] = None
 
 
 @dataclass
@@ -1896,7 +1911,12 @@ class BatchDownloadSummary:
 
 
 def _coerce_jobs(
-    jobs: Sequence[DownloadJob | str | tuple[str, Optional[str | os.PathLike]]],
+    jobs: Sequence[
+        DownloadJob
+        | str
+        | tuple[str, Optional[str | os.PathLike]]
+        | tuple[str, Optional[str | os.PathLike], Optional[str]]
+    ],
 ) -> list[DownloadJob]:
     result: list[DownloadJob] = []
     for job in jobs:
@@ -1904,6 +1924,9 @@ def _coerce_jobs(
             result.append(job)
         elif isinstance(job, str):
             result.append(DownloadJob(job))
+        elif len(job) >= 3:
+            url, out, name = job[0], job[1], job[2]  # type: ignore[misc]
+            result.append(DownloadJob(url, out, name))
         else:
             url, out = job  # type: ignore[misc]
             result.append(DownloadJob(url, out))
@@ -1925,7 +1948,12 @@ def _check_output_dir(output_dir: str | os.PathLike) -> Path:
 
 
 def download_documents(
-    jobs: Sequence[DownloadJob | str | tuple[str, Optional[str | os.PathLike]]],
+    jobs: Sequence[
+        DownloadJob
+        | str
+        | tuple[str, Optional[str | os.PathLike]]
+        | tuple[str, Optional[str | os.PathLike], Optional[str]]
+    ],
     output_dir: str | os.PathLike | None = None,
     options: Optional[DownloadOptions] = None,
     progress: Optional[Callable[[int, int, float, str], None]] = None,
@@ -1936,10 +1964,11 @@ def download_documents(
 ) -> BatchDownloadSummary:
     """Download several Scribd documents at the same time.
 
-    Each item is a :class:`DownloadJob` (or a URL / ``(url, output_dir)``
-    tuple).  A job without its own ``output_dir`` is saved to the shared
-    ``output_dir`` (default: Downloads).  Different jobs may target different
-    folders on the PC.
+    Each item is a :class:`DownloadJob` (or a URL / ``(url, output_dir)`` /
+    ``(url, output_dir, output_name)`` tuple).  A job without its own
+    ``output_dir`` is saved to the shared ``output_dir`` (default: Downloads).
+    Different jobs may target different folders on the PC.  ``output_name``
+    overrides the default PDF file name (the Scribd document title).
 
     Up to ``options.max_parallel`` documents are downloaded concurrently.
     Per-document errors are captured in the returned
@@ -1966,7 +1995,7 @@ def download_documents(
         raise DownloadError("Please add at least one Scribd document link.")
 
     # Validate URLs and output folders before starting any worker.
-    prepared: list[tuple[int, str, Path]] = []
+    prepared: list[tuple[int, str, Path, Optional[str]]] = []
     errors: dict[int, str] = {}
     default_dir_text = (
         os.fspath(output_dir) if output_dir is not None else default_download_dir()
@@ -1998,7 +2027,7 @@ def download_documents(
             errors[index] = str(exc)
             status(index, "Invalid folder")
             continue
-        prepared.append((index, url, target))
+        prepared.append((index, url, target, job.output_name))
 
     items: dict[int, BatchDownloadItem] = {}
     for index, job in enumerate(normalized_jobs, 1):
@@ -2070,7 +2099,9 @@ def download_documents(
         if emit_progress:
             progress(index, total_jobs, overall, message)
 
-    def run_one(index: int, url: str, target: Path) -> BatchDownloadItem:
+    def run_one(
+        index: int, url: str, target: Path, output_name: Optional[str]
+    ) -> BatchDownloadItem:
         item = items[index]
         try:
             def doc_progress(percent: float, message: str) -> None:
@@ -2087,6 +2118,7 @@ def download_documents(
                 log=doc_log,
                 cancel_event=cancel,
                 reserved_names=reserved_names,
+                output_name=output_name,
             )
             with state_lock:
                 weights[index] = 1.0
@@ -2118,7 +2150,7 @@ def download_documents(
     executor = ThreadPoolExecutor(max_workers=workers)
     futures = {}
     try:
-        for index, url, target in prepared:
+        for index, url, target, output_name in prepared:
             if cancel.is_set():
                 items[index] = BatchDownloadItem(
                     url=url, output_dir=str(target), cancelled=True
@@ -2126,7 +2158,9 @@ def download_documents(
                 continue
             log(index, f"Starting download: {url}")
             status(index, "Starting…")
-            future = executor.submit(run_one, index, url, target)
+            future = executor.submit(
+                run_one, index, url, target, output_name
+            )
             futures[future] = index
         for future in as_completed(futures):
             index = futures[future]

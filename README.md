@@ -7,6 +7,8 @@ high-quality PDF files, including several documents at once.
   and locale links such as `https://ro.scribd.com/document/…`.
 - Downloads multiple documents simultaneously, all into one shared folder or
   with a separate folder for each document anywhere on the PC.
+- Keeps the document title as the default PDF file name, with an optional
+  custom output name for any document (and a one-click return to the default).
 - Text-based pages are rendered with your installed Microsoft Edge or Google
   Chrome, so text stays sharp and selectable and embedded fonts are preserved.
 - Scanned/image-only pages are placed directly into the PDF at full quality
@@ -47,6 +49,12 @@ startup errors in the terminal.
    folder). To save a document somewhere else, select it in the queue and click
    **Set folder…**; **Use shared** switches it back to the shared folder.
    `Ctrl`/`Shift`-click selects several queue items at once.
+   To choose the output file name, select one or more queued documents and
+   click **Set name…** (`.pdf` is added automatically). The **File name**
+   column shows the chosen name, or **Default (document title)** when the
+   automatic name is used. Click **Default name** (or clear the box in
+   **Set name…**) to return to the default at any time, even after setting a
+   custom name. For finished items the column shows the actual saved file name.
 3. Click **Download All**. Up to two documents download at the same time, each
    with its own status and progress in the queue, plus an overall progress bar.
    If **Document links** still contains text when you click **Download All**,
@@ -59,8 +67,8 @@ If one document fails (for example a removed or mistyped link), the other
 documents continue. Failed items are marked in red, the reason is shown in the
 Activity panel, and a summary lists them when the batch ends. Failed or
 cancelled items stay in the queue so you can retry them with **Download All**
-after fixing their folder (for a mistyped link, remove the failed row and add
-the corrected link). **Cancel** stops all running downloads and removes
+after fixing their folder or name (for a mistyped link, remove the failed row
+and add the corrected link). **Cancel** stops all running downloads and removes
 incomplete PDFs.
 
 The GUI uses a dark theme by default. Use the **Dark theme** switch in the
@@ -85,6 +93,13 @@ python -m scribd_dwlder "URL1" "URL2" "URL3" -o "D:\Books"
 python -m scribd_dwlder "URL1" "URL2" "URL3" -o "D:\Books" `
     --dest 2="D:\Favorites" --dest 3="E:\Archive"
 
+# custom output file name for one document
+python -m scribd_dwlder "URL1" -o "D:\Books" --name "My Book"
+
+# custom names in a batch
+python -m scribd_dwlder "URL1" "URL2" -o "D:\Books" `
+    --name 1="First Book" --name 2="Second Book"
+
 # options
 python -m scribd_dwlder --help
 ```
@@ -92,9 +107,13 @@ python -m scribd_dwlder --help
 With several URLs, documents download simultaneously — two at a time by
 default (`--parallel N` changes this). `-o/--output` is the shared folder;
 `--dest INDEX=PATH` (repeatable) gives the URL at position `INDEX` its own
-folder. A single URL without `--dest` works the same as before. Bare numeric
-Scribd document ids are accepted too. A failure on one document does not stop
-the rest; the final results list shows which succeeded and why any failed.
+folder. `--name INDEX=NAME` (repeatable) sets that URL's output PDF file name
+(without `.pdf`); with a single URL you can omit the index and just write
+`--name "My Book"`. Without `--name`, the Scribd document title is used, and
+passing an empty name such as `--name 2=` also selects the default title. A
+single URL without `--dest` works the same as before. Bare numeric Scribd
+document ids are accepted too. A failure on one document does not stop the
+rest; the final results list shows which succeeded and why any failed.
 
 Other useful options: `--browser PATH` (choose Edge/Chrome explicitly),
 `--workers N` (concurrent page/image downloads per document, default 8),
@@ -116,9 +135,14 @@ Other useful options: `--browser PATH` (choose Edge/Chrome explicitly),
   (CLI: listed at the end of the results). Fix the folder and click
   **Download All** again to retry them; for a mistyped link, remove the row and
   add the corrected link (CLI: rerun with the corrected links).
-- **Output file name** – the document title is used and made safe for Windows.
-  If a file with that name already exists (including from another document in
-  the same batch), ` (2)`, ` (3)`, … is appended instead of overwriting it.
+- **Output file name** – the document title is used by default. You can choose
+  a custom name in the GUI with **Set name…** or in the CLI with `--name`
+  (the `.pdf` extension is added automatically). Use **Default name** in the
+  GUI or omit `--name` to go back to the title-based default. Names are made
+  safe for Windows (invalid characters such as `\ / : * ? " < > |` become
+  spaces). If a file with that name already exists (including from another
+  document in the same batch), ` (2)`, ` (3)`, … is appended instead of
+  overwriting it.
 
 ## Notes
 

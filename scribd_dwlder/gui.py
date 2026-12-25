@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .core import (
     APP_NAME,
@@ -26,6 +26,7 @@ from .core import (
     default_download_dir,
     download_documents,
     extract_scribd_links,
+    sanitize_filename,
 )
 
 THEMES = {
@@ -113,6 +114,7 @@ THEMES = {
 DEFAULT_THEME = "dark"
 MAX_PARALLEL_DOWNLOADS = 2
 RUNNABLE_STATUSES = ("Pending", "Failed", "Cancelled")
+DEFAULT_NAME_LABEL = "Default (document title)"
 
 if sys.platform.startswith("win"):
     FONT_FAMILY = "Segoe UI"
@@ -130,6 +132,7 @@ class QueueTask:
     id: int
     url: str
     custom_dir: str | None = None
+    custom_name: str | None = None
     status: str = "Pending"
     progress: float = 0.0
     message: str = ""
@@ -661,18 +664,32 @@ class ScribdDownloaderGUI:
         self.use_shared_btn = ttk.Button(
             queue_btns,
             text="Use shared",
-            width=11,
+            width=10,
             command=self._use_shared_folder,
         )
-        self.use_shared_btn.pack(side="left", padx=(6, 0))
+        self.use_shared_btn.pack(side="left", padx=(5, 0))
+        self.set_name_btn = ttk.Button(
+            queue_btns,
+            text="Set name…",
+            width=11,
+            command=self._set_selected_name,
+        )
+        self.set_name_btn.pack(side="left", padx=(5, 0))
+        self.default_name_btn = ttk.Button(
+            queue_btns,
+            text="Default name",
+            width=12,
+            command=self._default_selected_name,
+        )
+        self.default_name_btn.pack(side="left", padx=(5, 0))
         self.remove_btn = ttk.Button(
-            queue_btns, text="Remove", width=8, command=self._remove_selected
+            queue_btns, text="Remove", width=7, command=self._remove_selected
         )
-        self.remove_btn.pack(side="left", padx=(6, 0))
+        self.remove_btn.pack(side="left", padx=(5, 0))
         self.clear_btn = ttk.Button(
-            queue_btns, text="Clear", width=7, command=self._clear_tasks
+            queue_btns, text="Clear", width=6, command=self._clear_tasks
         )
-        self.clear_btn.pack(side="left", padx=(6, 0))
+        self.clear_btn.pack(side="left", padx=(5, 0))
 
         # Queue tree
         p = self._palette()
@@ -688,7 +705,7 @@ class ScribdDownloaderGUI:
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
             queue_frame,
-            columns=("num", "link", "folder", "status", "progress"),
+            columns=("num", "link", "folder", "filename", "status", "progress"),
             show="headings",
             selectmode="extended",
             height=5,
@@ -697,13 +714,15 @@ class ScribdDownloaderGUI:
         self.tree.heading("num", text="#")
         self.tree.heading("link", text="Document link")
         self.tree.heading("folder", text="Destination")
+        self.tree.heading("filename", text="File name")
         self.tree.heading("status", text="Status")
         self.tree.heading("progress", text="Progress")
-        self.tree.column("num", width=36, minwidth=32, stretch=False, anchor="center")
-        self.tree.column("link", width=320, minwidth=160, stretch=True, anchor="w")
-        self.tree.column("folder", width=235, minwidth=140, stretch=True, anchor="w")
-        self.tree.column("status", width=185, minwidth=110, stretch=False, anchor="w")
-        self.tree.column("progress", width=64, minwidth=56, stretch=False, anchor="center")
+        self.tree.column("num", width=34, minwidth=30, stretch=False, anchor="center")
+        self.tree.column("link", width=240, minwidth=130, stretch=True, anchor="w")
+        self.tree.column("folder", width=190, minwidth=100, stretch=True, anchor="w")
+        self.tree.column("filename", width=150, minwidth=110, stretch=True, anchor="w")
+        self.tree.column("status", width=140, minwidth=110, stretch=False, anchor="w")
+        self.tree.column("progress", width=62, minwidth=54, stretch=False, anchor="center")
         self.tree_scroll = ttk.Scrollbar(
             queue_frame, orient="vertical", command=self.tree.yview
         )
@@ -825,7 +844,7 @@ class ScribdDownloaderGUI:
         self.open_folder_btn.grid(row=0, column=1, padx=(8, 0), sticky="w")
         self._make_label(
             footer,
-            "Double-click a finished item to open it, or any other item to change its folder.",
+            "Double-click a finished item to open it. Use Set name… or Set folder… for queued items.",
             "muted",
             font=(FONT_FAMILY, 9),
         ).grid(row=0, column=3, sticky="e")
@@ -920,6 +939,13 @@ class ScribdDownloaderGUI:
             return f"[custom] {task.custom_dir}"
         return self._shared_folder_text()
 
+    def _task_filename_display(self, task: QueueTask) -> str:
+        if task.status == "Done" and task.result_path is not None:
+            return task.result_path.name
+        if task.custom_name:
+            return f"{task.custom_name}.pdf"
+        return DEFAULT_NAME_LABEL
+
     def _task_tag(self, task: QueueTask) -> str:
         if task.status == "Done":
             return "done"
@@ -955,6 +981,7 @@ class ScribdDownloaderGUI:
                 task.id,
                 task.url,
                 self._task_dest_display(task),
+                self._task_filename_display(task),
                 status_text,
                 progress_text,
             ),
@@ -995,7 +1022,14 @@ class ScribdDownloaderGUI:
                 "",
                 "end",
                 iid=iid,
-                values=(task.id, task.url, shared, "Queued", "0%"),
+                values=(
+                    task.id,
+                    task.url,
+                    shared,
+                    DEFAULT_NAME_LABEL,
+                    "Queued",
+                    "0%",
+                ),
                 tags=("pending",),
             )
             added += 1
@@ -1037,6 +1071,10 @@ class ScribdDownloaderGUI:
         except tk.TclError:
             pass
         return selected
+
+    def _editable_selected_tasks(self) -> list[QueueTask]:
+        """Selected tasks whose output settings can still affect a download."""
+        return [t for t in self._selected_tasks() if t.status != "Done"]
 
     def _on_tree_select(self) -> None:
         self._update_queue_controls()
@@ -1116,6 +1154,89 @@ class ScribdDownloaderGUI:
             )
         self._update_queue_controls()
 
+    def _set_selected_name(self) -> None:
+        if self.busy:
+            return
+        selected = self._editable_selected_tasks()
+        if not selected:
+            return
+        if len(selected) == 1:
+            initial = selected[0].custom_name or ""
+            prompt = (
+                f"File name for document #{selected[0].id} (without .pdf):\n"
+                "Leave empty to use the default (the document title)."
+            )
+        else:
+            initial = ""
+            prompt = (
+                f"File name for the {len(selected)} selected documents "
+                "(without .pdf):\n"
+                "Leave empty to use the default (the document title).\n"
+                "If two documents share a folder and name, a number is added."
+            )
+        entered = simpledialog.askstring(
+            "Output file name",
+            prompt,
+            initialvalue=initial,
+            parent=self.root,
+        )
+        if entered is None:
+            return
+        name = entered.strip()
+        if not name:
+            self._apply_default_name(selected)
+            return
+
+        cleaned = sanitize_filename(name, "")
+        if not cleaned:
+            messagebox.showwarning(
+                APP_NAME,
+                "That file name has no usable characters.\n\n"
+                "Please enter a valid file name.",
+                parent=self.root,
+            )
+            return
+
+        for task in selected:
+            task.custom_name = cleaned
+            self._refresh_task_row(task)
+        if len(selected) == 1:
+            message = (
+                f"Output name for #{selected[0].id} set to: {cleaned}.pdf"
+            )
+        else:
+            message = (
+                f"Output name for {len(selected)} items set to: {cleaned}.pdf"
+            )
+        self._append_log(message)
+        self._update_queue_controls()
+
+    def _default_selected_name(self) -> None:
+        if self.busy:
+            return
+        selected = self._editable_selected_tasks()
+        if selected:
+            self._apply_default_name(selected)
+
+    def _apply_default_name(self, tasks: list[QueueTask]) -> None:
+        custom = [task for task in tasks if task.custom_name]
+        if not custom:
+            return
+        for task in custom:
+            task.custom_name = None
+            self._refresh_task_row(task)
+        if len(custom) == 1:
+            message = (
+                f"Output name reset to default (document title) for #{custom[0].id}."
+            )
+        else:
+            message = (
+                f"Output name reset to default (document title) "
+                f"for {len(custom)} items."
+            )
+        self._append_log(message, "muted")
+        self._update_queue_controls()
+
     def _remove_selected(self) -> None:
         if self.busy:
             return
@@ -1158,8 +1279,11 @@ class ScribdDownloaderGUI:
         self.queue_label.configure(text=text)
 
         selected = self._selected_tasks()
+        editable = [t for t in selected if t.status != "Done"]
         has_selection = bool(selected)
+        has_editable = bool(editable)
         has_custom = any(t.custom_dir for t in selected)
+        has_custom_name = any(t.custom_name for t in editable)
 
         def set_enabled(widget, enabled: bool) -> None:
             if enabled:
@@ -1173,6 +1297,8 @@ class ScribdDownloaderGUI:
         set_enabled(self.browse_btn, idle)
         set_enabled(self.set_folder_btn, idle and has_selection)
         set_enabled(self.use_shared_btn, idle and has_custom)
+        set_enabled(self.set_name_btn, idle and has_editable)
+        set_enabled(self.default_name_btn, idle and has_custom_name)
         set_enabled(self.remove_btn, idle and has_selection)
         set_enabled(self.clear_btn, idle and total > 0)
 
@@ -1295,7 +1421,9 @@ class ScribdDownloaderGUI:
 
         self.cancel_event = threading.Event()
         self.run_task_ids = [t.id for t in runnable]
-        items = [(t.id, t.url, t.custom_dir) for t in runnable]
+        items = [
+            (t.id, t.url, t.custom_dir, t.custom_name) for t in runnable
+        ]
 
         self._set_busy(True)
         self._clear_log()
@@ -1323,13 +1451,19 @@ class ScribdDownloaderGUI:
 
     def _worker(
         self,
-        items: list[tuple[int, str, str | None]],
+        items: list[tuple[int, str, str | None, str | None]],
         shared_folder: str,
         options: DownloadOptions,
         cancel: threading.Event,
     ) -> None:
-        index_to_task = {i: tid for i, (tid, _url, _custom) in enumerate(items, 1)}
-        jobs = [DownloadJob(url, custom) for _tid, url, custom in items]
+        index_to_task = {
+            i: tid
+            for i, (tid, _url, _custom, _name) in enumerate(items, 1)
+        }
+        jobs = [
+            DownloadJob(url, custom, name)
+            for _tid, url, custom, name in items
+        ]
 
         def item_progress(index: int, percent: float, message: str) -> None:
             self.queue.put(

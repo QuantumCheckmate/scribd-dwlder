@@ -79,6 +79,19 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--name",
+        action="append",
+        default=None,
+        metavar="INDEX=NAME",
+        help=(
+            "Output PDF file name (without .pdf) for the URL at 1-based INDEX, "
+            "e.g. --name 2=\"My Book\". With a single URL, INDEX may be omitted: "
+            "--name \"My Book\". May be given multiple times; URLs without "
+            "--name use the Scribd document title. Pass an empty value to use "
+            "the default."
+        ),
+    )
+    parser.add_argument(
         "--parallel",
         type=int,
         default=2,
@@ -148,6 +161,38 @@ def _parse_destinations(
     return destinations
 
 
+def _parse_names(specs: list[str] | None, url_count: int) -> dict[int, str]:
+    names: dict[int, str] = {}
+    if not specs:
+        return names
+    for spec in specs:
+        if "=" in spec:
+            index_text, name_text = spec.split("=", 1)
+            try:
+                index = int(index_text.strip())
+            except ValueError:
+                if url_count != 1:
+                    raise DownloadError(
+                        f"Invalid --name value: {spec}\n"
+                        "Use INDEX=NAME, e.g. --name 2=\"My Book\""
+                    ) from None
+                index, name_text = 1, spec
+            else:
+                if index < 1 or index > url_count:
+                    raise DownloadError(
+                        f"--name index {index} is out of range (1-{url_count})."
+                    )
+        else:
+            if url_count != 1:
+                raise DownloadError(
+                    f"Invalid --name value: {spec}\n"
+                    "With several URLs use INDEX=NAME, e.g. --name 2=\"My Book\""
+                )
+            index, name_text = 1, spec
+        names[index] = name_text.strip().strip('"').strip()
+    return names
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")
@@ -168,6 +213,12 @@ def main(argv: list[str] | None = None) -> int:
     printer = _ProgressPrinter()
     log_line = (lambda _msg: None) if args.quiet else (lambda msg: print(msg, flush=True))
 
+    try:
+        names = _parse_names(args.name, len(args.url))
+    except DownloadError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
     # Single document: keep the original, simple output style.
     if len(args.url) == 1 and not args.dest:
         cancel = threading.Event()
@@ -179,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
                 progress=(lambda _p, _m: None) if args.quiet else printer,
                 log=log_line,
                 cancel_event=cancel,
+                output_name=names.get(1),
             )
         except KeyboardInterrupt:
             cancel.set()
@@ -218,14 +270,22 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     jobs = [
-        DownloadJob(url, destinations.get(i))
+        DownloadJob(url, destinations.get(i), names.get(i))
         for i, url in enumerate(args.url, 1)
     ]
     total = len(jobs)
     if not args.quiet:
         print(f"Downloading {total} documents ({options.max_parallel} at a time)…", flush=True)
         for i, job in enumerate(jobs, 1):
-            print(f"  [{i}] {job.url}  ->  {job.output_dir or output_dir}", flush=True)
+            target = job.output_dir or output_dir
+            if job.output_name:
+                print(
+                    f"  [{i}] {job.url}  ->  {target}  "
+                    f"[file name: {job.output_name}]",
+                    flush=True,
+                )
+            else:
+                print(f"  [{i}] {job.url}  ->  {target}", flush=True)
 
     def progress_cb(index: int, count: int, percent: float, _message: str) -> None:
         if args.quiet:
