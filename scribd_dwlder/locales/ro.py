@@ -487,6 +487,16 @@ TRANSLATIONS = {
         "    pip install -r requirements.txt\n\n"
         "Apoi pornește din nou aplicația."
     ),
+    "run.missing_tkinter": (
+        "Tkinter (Tcl/Tk) este necesar pentru interfața grafică, dar nu este "
+        "instalat.\n\nPe Windows, repară Python și activează „tcl/tk and IDLE”. "
+        "Pe Linux, instalează pachetul python3-tk al distribuției. Apoi pornește "
+        "din nou aplicația."
+    ),
+    "run.unsupported_python": (
+        "Este necesar Python 3.10 sau mai nou.\n\nVersiunea actuală: {version}\n\n"
+        "Instalează o versiune Python acceptată și pornește din nou aplicația."
+    ),
     "run.start_failed": (
         "Scribd PDF Downloader nu a putut porni:\n\n{details}"
     ),

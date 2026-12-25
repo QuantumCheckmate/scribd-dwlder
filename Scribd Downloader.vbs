@@ -102,13 +102,14 @@ started = False
 ' python.exe (and any helper console) completely hidden.
 On Error Resume Next
 
+' Prefer the Python launcher so the newest installed Python 3 is selected.
 Err.Clear
-shell.Run "pythonw """ & runPy & """", 0, False
+shell.Run "pyw -3 """ & runPy & """", 0, False
 If Err.Number = 0 Then started = True
 
 If Not started Then
     Err.Clear
-    shell.Run "pyw -3 """ & runPy & """", 0, False
+    shell.Run "pythonw """ & runPy & """", 0, False
     If Err.Number = 0 Then started = True
 End If
 

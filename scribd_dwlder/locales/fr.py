@@ -493,6 +493,16 @@ TRANSLATIONS = {
         "    pip install -r requirements.txt\n\n"
         "Puis relancez l’application."
     ),
+    "run.missing_tkinter": (
+        "Tkinter (Tcl/Tk) est requis pour l’interface graphique, mais il n’est "
+        "pas installé.\n\nSous Windows, réparez Python et activez « tcl/tk and "
+        "IDLE ». Sous Linux, installez le paquet python3-tk de votre distribution. "
+        "Puis relancez l’application."
+    ),
+    "run.unsupported_python": (
+        "Python 3.10 ou plus récent est requis.\n\nVersion actuelle : {version}\n\n"
+        "Installez une version de Python prise en charge et relancez l’application."
+    ),
     "run.start_failed": (
         "Impossible de démarrer Scribd PDF Downloader :\n\n{details}"
     ),

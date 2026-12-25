@@ -26,6 +26,15 @@ def _translate(key: str, **kwargs) -> str:
                 "    pip install -r requirements.txt\n\n"
                 "Then start the app again."
             ),
+            "run.missing_tkinter": (
+                "Tkinter (Tcl/Tk) is required for the graphical interface but "
+                "is not installed.\n\nOn Windows, repair Python and enable "
+                "'tcl/tk and IDLE'. On Linux, install your distribution's "
+                "python3-tk package. Then start the app again."
+            ),
+            "run.unsupported_python": (
+                "Python 3.10 or newer is required.\n\nCurrent version: {version}"
+            ),
             "run.start_failed": (
                 "Could not start Scribd PDF Downloader:\n\n{details}"
             ),
@@ -36,6 +45,21 @@ def _translate(key: str, **kwargs) -> str:
         return fallback.get(key, key).format(**kwargs)
 
 
+def _show_native_windows_error(message: str) -> bool:
+    """Show an error without Tkinter, including from a pythonw process."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(
+            None, str(message), "Scribd PDF Downloader", 0x10
+        )
+        return True
+    except Exception:
+        return False
+
+
 def _show_startup_error(message: str) -> None:
     try:
         import tkinter as tk
@@ -43,20 +67,36 @@ def _show_startup_error(message: str) -> None:
 
         root = tk.Tk()
         root.withdraw()
-        messagebox.showerror("Scribd PDF Downloader", message)
-        root.destroy()
-    except Exception:
         try:
-            print(message, file=sys.stderr)
-        except Exception:
-            pass
+            messagebox.showerror("Scribd PDF Downloader", message)
+        finally:
+            root.destroy()
+        return
+    except Exception:
+        if _show_native_windows_error(message):
+            return
+    try:
+        print(message, file=sys.stderr)
+    except Exception:
+        pass
 
 
 def main() -> int:
+    if sys.version_info < (3, 10):
+        version = ".".join(str(part) for part in sys.version_info[:3])
+        _show_startup_error(
+            _translate("run.unsupported_python", version=version)
+        )
+        return 1
     try:
         from scribd_dwlder.gui import main as gui_main
     except ModuleNotFoundError as exc:
-        _show_startup_error(_translate("run.missing_package", name=exc.name))
+        key = (
+            "run.missing_tkinter"
+            if exc.name in {"tkinter", "_tkinter"}
+            else "run.missing_package"
+        )
+        _show_startup_error(_translate(key, name=exc.name))
         return 1
     except Exception:
         _show_startup_error(
