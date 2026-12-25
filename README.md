@@ -92,6 +92,12 @@ English, Română, Français and Deutsch at any time. All labels, buttons, statu
 messages, dialogs and the Activity panel are translated, and English is the
 default.
 
+Your language, theme, shared save folder, window size and the queue (including
+per-item folders, file names and failed items) are saved when you close the
+window (in `%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and
+restored the next time you launch the app. Items that were still running when
+the window closed are restored as queued so you can start them again.
+
 Progress, page counts and errors are shown in the Activity panel.
 
 ## Using the command line

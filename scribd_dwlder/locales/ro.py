@@ -277,6 +277,9 @@ TRANSLATIONS = {
     "gui.skipped_duplicate": "Link duplicat omis: {url}",
     "gui.added_one": "S-a adăugat 1 document în coadă.",
     "gui.added_many": "S-au adăugat {count} documente în coadă.",
+    "gui.restored_log": (
+        "Au fost restaurate {count} element(e) din coadă din sesiunea anterioară."
+    ),
     "gui.queue_count_status": (
         "{count} element(e) în coadă — apasă Descarcă tot pentru a începe."
     ),

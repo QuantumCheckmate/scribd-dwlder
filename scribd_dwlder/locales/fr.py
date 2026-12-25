@@ -276,6 +276,9 @@ TRANSLATIONS = {
     "gui.skipped_duplicate": "Lien en double ignoré : {url}",
     "gui.added_one": "1 document ajouté à la file.",
     "gui.added_many": "{count} documents ajoutés à la file.",
+    "gui.restored_log": (
+        "{count} élément(s) de la file restauré(s) depuis la session précédente."
+    ),
     "gui.queue_count_status": (
         "{count} élément(s) dans la file — cliquez sur Tout télécharger pour "
         "commencer."

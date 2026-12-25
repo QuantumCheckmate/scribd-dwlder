@@ -246,6 +246,9 @@ TRANSLATIONS = {
     "gui.skipped_duplicate": "Skipped duplicate link: {url}",
     "gui.added_one": "Added 1 document to the queue.",
     "gui.added_many": "Added {count} documents to the queue.",
+    "gui.restored_log": (
+        "Restored {count} queue item(s) from the last session."
+    ),
     "gui.queue_count_status": (
         "{count} item(s) in the queue — click Download All to start."
     ),

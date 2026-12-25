@@ -277,6 +277,10 @@ TRANSLATIONS = {
     "gui.skipped_duplicate": "Doppelter Link übersprungen: {url}",
     "gui.added_one": "1 Dokument zur Warteschlange hinzugefügt.",
     "gui.added_many": "{count} Dokumente zur Warteschlange hinzugefügt.",
+    "gui.restored_log": (
+        "{count} Element(e) der Warteschlange aus der letzten Sitzung "
+        "wiederhergestellt."
+    ),
     "gui.queue_count_status": (
         "{count} Element(e) in der Warteschlange — klicke auf Alle "
         "herunterladen, um zu starten."

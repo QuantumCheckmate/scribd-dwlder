@@ -35,6 +35,7 @@ from .core import (
     extract_scribd_links,
     sanitize_filename,
 )
+from . import settings as settings_store
 
 THEMES = {
     "dark": {
@@ -187,7 +188,6 @@ class ScribdDownloaderGUI:
         self.run_task_ids: list[int] = []
 
         self.theme_name = DEFAULT_THEME
-        self.language = set_ui_language(DEFAULT_LANGUAGE)
         self._language_codes = {
             name: code for code, name in LANGUAGES.items()
         }
@@ -195,7 +195,28 @@ class ScribdDownloaderGUI:
         self._log_entries: list[tuple[str, object, tuple[str, ...]]] = []
         self._status_spec = lambda: t("gui.ready_status")
 
-        self.shared_folder_var = tk.StringVar(value=default_download_dir())
+        self._saved_settings = settings_store.load_settings()
+        saved_theme = self._saved_settings.get("theme")
+        self.theme_name = (
+            saved_theme if saved_theme in THEMES else DEFAULT_THEME
+        )
+        saved_language = DEFAULT_LANGUAGE
+        try:
+            saved_language = normalize_language(
+                str(self._saved_settings.get("language") or DEFAULT_LANGUAGE)
+            )
+        except ValueError:
+            pass
+        self.language = set_ui_language(saved_language)
+        self._language_codes = {
+            name: code for code, name in LANGUAGES.items()
+        }
+        self._themed: list[tuple[tk.Widget, str, str]] = []
+        saved_shared = self._saved_settings.get("shared_folder")
+        if not isinstance(saved_shared, str) or not saved_shared.strip():
+            saved_shared = default_download_dir()
+
+        self.shared_folder_var = tk.StringVar(value=saved_shared.strip())
         self.language_var = tk.StringVar(value=LANGUAGES[self.language])
 
         self._configure_window()
@@ -203,10 +224,11 @@ class ScribdDownloaderGUI:
         self._apply_theme()
         self._retranslate()
         self.shared_folder_var.trace_add("write", self._on_shared_folder_changed)
+        self._restore_queue(self._saved_settings.get("queue"))
         self._prefill_from_clipboard()
         self._update_queue_controls()
         self._update_footer_buttons()
-        self.root.after(80, self._poll_queue)
+        self._poll_after_id = self.root.after(80, self._poll_queue)
 
     # ---------------------------------------------------------------- theme
     def _palette(self) -> dict[str, str]:
@@ -656,6 +678,17 @@ class ScribdDownloaderGUI:
         width, height = 920, 770
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
+        window = self._saved_settings.get("window")
+        if isinstance(window, dict):
+            try:
+                saved_w = int(window.get("width", width))
+                saved_h = int(window.get("height", height))
+            except (TypeError, ValueError):
+                saved_w = saved_h = 0
+            if saved_w >= 760 and saved_h >= 650:
+                width, height = saved_w, saved_h
+        width = min(width, max(760, screen_w - 80))
+        height = min(height, max(650, screen_h - 80))
         x = max(0, (screen_w - width) // 2)
         y = max(0, (screen_h - height) // 3)
         self.root.geometry(f"{width}x{height}+{x}+{y}")
@@ -1236,6 +1269,139 @@ class ScribdDownloaderGUI:
             ),
             tags=(self._task_tag(task),),
         )
+
+    def _restore_queue(self, saved_queue) -> int:
+        if not isinstance(saved_queue, list):
+            return 0
+        existing_urls: set[str] = set()
+        restored = 0
+        for record in saved_queue[:500]:
+            if not isinstance(record, dict):
+                continue
+            url = record.get("url")
+            if not isinstance(url, str) or not url.strip():
+                continue
+            url = url.strip()
+            if url in existing_urls:
+                continue
+            try:
+                task_id = int(record.get("id", 0))
+            except (TypeError, ValueError):
+                task_id = 0
+            if task_id <= 0 or task_id in self.task_by_id:
+                task_id = self._next_task_id
+            while task_id in self.task_by_id:
+                task_id += 1
+            if task_id >= self._next_task_id:
+                self._next_task_id = task_id + 1
+
+            status = record.get("status")
+            if status not in ("Pending", "Running", "Done", "Failed", "Cancelled"):
+                status = "Pending"
+            if status == "Running":
+                status = "Pending"
+
+            custom_dir = record.get("custom_dir")
+            custom_dir = (
+                custom_dir.strip()
+                if isinstance(custom_dir, str) and custom_dir.strip()
+                else None
+            )
+            custom_name = record.get("custom_name")
+            custom_name = (
+                sanitize_filename(custom_name.strip(), "")
+                if isinstance(custom_name, str) and custom_name.strip()
+                else None
+            ) or None
+
+            progress = 0.0
+            if status in ("Failed", "Cancelled"):
+                try:
+                    progress = max(0.0, min(100.0, float(record.get("progress", 0.0))))
+                except (TypeError, ValueError):
+                    progress = 0.0
+            error = None
+            result_path: Path | None = None
+            page_count = 0
+            size_mb = 0.0
+            if status == "Done":
+                raw_path = record.get("result_path")
+                path = (
+                    Path(raw_path).expanduser()
+                    if isinstance(raw_path, str) and raw_path.strip()
+                    else None
+                )
+                if path is not None and path.is_file():
+                    result_path = path
+                    try:
+                        page_count = max(0, int(record.get("page_count", 0)))
+                    except (TypeError, ValueError):
+                        page_count = 0
+                    try:
+                        size_mb = max(0.0, float(record.get("size_mb", 0.0)))
+                    except (TypeError, ValueError):
+                        size_mb = 0.0
+                    if size_mb == 0.0:
+                        try:
+                            size_mb = path.stat().st_size / (1024 * 1024)
+                        except OSError:
+                            size_mb = 0.0
+                else:
+                    status = "Pending"
+            elif status == "Failed":
+                raw_error = record.get("error")
+                error = (
+                    str(raw_error)
+                    if isinstance(raw_error, str) and raw_error.strip()
+                    else t("gui.unknown_error")
+                )
+
+            task = QueueTask(
+                id=task_id,
+                url=url,
+                custom_dir=custom_dir,
+                custom_name=custom_name,
+                status=status,
+                progress=progress,
+                message=status if status in ("Done", "Failed", "Cancelled") else "",
+                result_path=result_path,
+                error=error,
+                page_count=page_count,
+                size_mb=size_mb,
+            )
+            self.tasks.append(task)
+            self.task_by_id[task.id] = task
+            existing_urls.add(url)
+            iid = str(task.id)
+            self.tree.insert(
+                "",
+                "end",
+                iid=iid,
+                values=(
+                    task.id,
+                    task.url,
+                    self._task_dest_display(task),
+                    self._task_filename_display(task),
+                    t("gui.queued"),
+                    "0%",
+                ),
+                tags=("pending",),
+            )
+            self._refresh_task_row(task)
+            restored += 1
+
+        if restored:
+            for task in reversed(self.tasks):
+                if (
+                    task.status == "Done"
+                    and task.result_path
+                    and task.result_path.is_file()
+                ):
+                    self.last_pdf = task.result_path
+                    break
+            self._append_log_key("gui.restored_log", tag="muted", count=restored)
+            self._set_status_key("gui.queue_count_status", count=len(self.tasks))
+        return restored
 
     def _add_links_from_box(self, clear: bool = True, silent: bool = False) -> int:
         text = self.links_text.get("1.0", "end").strip()
@@ -1879,9 +2045,9 @@ class ScribdDownloaderGUI:
         except queue.Empty:
             pass
         try:
-            self.root.after(80, self._poll_queue)
+            self._poll_after_id = self.root.after(80, self._poll_queue)
         except tk.TclError:
-            pass
+            self._poll_after_id = None
 
     def _handle_item_status(self, task_id: int, message: str) -> None:
         task = self.task_by_id.get(task_id)
@@ -2157,6 +2323,51 @@ class ScribdDownloaderGUI:
                 parent=self.root,
             )
 
+    def _collect_settings(self) -> dict:
+        try:
+            width = int(self.root.winfo_width())
+            height = int(self.root.winfo_height())
+        except tk.TclError:
+            width, height = 920, 770
+        if width < 200 or height < 200:
+            width, height = 920, 770
+        queue_items = []
+        for task in self.tasks:
+            status = "Pending" if task.status == "Running" else task.status
+            queue_items.append(
+                {
+                    "id": task.id,
+                    "url": task.url,
+                    "custom_dir": task.custom_dir,
+                    "custom_name": task.custom_name,
+                    "status": status,
+                    "progress": round(float(task.progress), 1)
+                    if status in ("Failed", "Cancelled")
+                    else 0.0,
+                    "result_path": str(task.result_path)
+                    if task.result_path is not None
+                    else None,
+                    "error": task.error if status == "Failed" else None,
+                    "page_count": task.page_count if status == "Done" else 0,
+                    "size_mb": round(task.size_mb, 2) if status == "Done" else 0.0,
+                }
+            )
+        return {
+            "version": 1,
+            "language": self.language,
+            "theme": self.theme_name,
+            "shared_folder": self._shared_folder_text(),
+            "window": {"width": width, "height": height},
+            "next_task_id": self._next_task_id,
+            "queue": queue_items,
+        }
+
+    def _save_settings(self) -> None:
+        try:
+            settings_store.save_settings(self._collect_settings())
+        except Exception:
+            pass
+
     def _on_close(self) -> None:
         if self.busy:
             if not messagebox.askyesno(
@@ -2166,6 +2377,12 @@ class ScribdDownloaderGUI:
             ):
                 return
             self.cancel_event.set()
+        self._save_settings()
+        try:
+            if self._poll_after_id is not None:
+                self.root.after_cancel(self._poll_after_id)
+        except tk.TclError:
+            pass
         self.root.destroy()
 
 
