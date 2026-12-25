@@ -39,12 +39,17 @@ from concurrent.futures import (
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import pymupdf
 import requests
 from curl_cffi import requests as cffi_requests
 
+from .htmlsafe import (
+    is_safe_scribd_url,
+    sanitize_font_css,
+    sanitize_page_html,
+)
 from .i18n import t
 from .tempclean import rmtree_force
 
@@ -310,6 +315,7 @@ def parse_document_html(
                 content_url = "https:" + content_url
             elif content_url.startswith("/"):
                 content_url = "https://www.scribd.com" + content_url
+            _require_safe_asset_url(content_url)
 
         fonts_raw = grab(r"fonts\s*:\s*\[([^\]]*)\]", "") or ""
         font_ids = re.findall(r"\d+", fonts_raw)
@@ -355,6 +361,7 @@ def parse_document_html(
         if hosts_match
         else []
     )
+    font_hosts = [host for host in font_hosts if is_safe_scribd_url(host)]
     if not font_hosts:
         font_hosts = ["https://html.scribdassets.com"]
 
@@ -395,6 +402,71 @@ def _check_cancel(cancel: threading.Event) -> None:
         raise CancelledError()
 
 
+def _require_safe_asset_url(url: str) -> None:
+    if not is_safe_scribd_url(url):
+        raise DownloadError(t("fetch.unsafe_url", url=url))
+
+
+def _redirect_target(response, current_url: str) -> Optional[str]:
+    if response.status_code not in {301, 302, 303, 307, 308}:
+        return None
+    location = response.headers.get("location", "").strip()
+    if not location:
+        raise DownloadError(t("page.http", status=response.status_code))
+    target = urljoin(current_url, location)
+    _require_safe_asset_url(target)
+    return target
+
+
+def _http_get(
+    url: str,
+    cancel: threading.Event,
+    *,
+    timeout: int,
+    headers: Optional[dict[str, str]] = None,
+):
+    """GET an asset without ever following a redirect to an untrusted host."""
+    current = url
+    for _ in range(6):
+        _check_cancel(cancel)
+        _require_safe_asset_url(current)
+        response = _http().get(
+            current,
+            timeout=timeout,
+            headers=headers,
+            allow_redirects=False,
+        )
+        try:
+            target = _redirect_target(response, current)
+        except BaseException:
+            response.close()
+            raise
+        if target is None:
+            return response
+        response.close()
+        current = target
+    raise requests.TooManyRedirects(f"Too many redirects for {url}")
+
+
+def _cffi_get(session, url: str, cancel: threading.Event, *, timeout: int):
+    """curl_cffi equivalent of :func:`_http_get` for document pages."""
+    current = url
+    for _ in range(6):
+        _check_cancel(cancel)
+        _require_safe_asset_url(current)
+        response = session.get(current, timeout=timeout, allow_redirects=False)
+        try:
+            target = _redirect_target(response, current)
+        except BaseException:
+            response.close()
+            raise
+        if target is None:
+            return response
+        response.close()
+        current = target
+    raise requests.TooManyRedirects(f"Too many redirects for {url}")
+
+
 def _sleep_cancel(seconds: float, cancel: threading.Event) -> None:
     deadline = time.time() + seconds
     while time.time() < deadline:
@@ -413,33 +485,36 @@ def _fetch_document_html(
         candidates.append(canonical)
 
     last_error = ""
-    for candidate_index, candidate in enumerate(candidates):
-        for attempt in range(1, 4):
-            _check_cancel(cancel)
-            try:
-                response = session.get(candidate, timeout=60)
-                text = response.text or ""
-                if (
-                    response.status_code == 200
-                    and "docManager.addPage" in text
-                ):
-                    return text, str(response.url)
-                if response.status_code == 200:
-                    head = text[:6000]
-                    if "Client Challenge" in head or "_fs-ch-" in head:
-                        last_error = t("fetch.challenge")
+    try:
+        for candidate_index, candidate in enumerate(candidates):
+            for attempt in range(1, 4):
+                _check_cancel(cancel)
+                try:
+                    response = _cffi_get(session, candidate, cancel, timeout=60)
+                    text = response.text or ""
+                    if (
+                        response.status_code == 200
+                        and "docManager.addPage" in text
+                    ):
+                        return text, str(response.url)
+                    if response.status_code == 200:
+                        head = text[:6000]
+                        if "Client Challenge" in head or "_fs-ch-" in head:
+                            last_error = t("fetch.challenge")
+                        else:
+                            last_error = t("fetch.no_data")
                     else:
-                        last_error = t("fetch.no_data")
-                else:
-                    last_error = t("fetch.http", status=response.status_code)
-            except CancelledError:
-                raise
-            except Exception as exc:  # network / TLS errors
-                last_error = t("fetch.network", error=exc)
-            _sleep_cancel(0.8 * attempt, cancel)
-        # If the locale-specific host failed, try the canonical www URL next.
-        if candidate_index + 1 < len(candidates):
-            log(t("fetch.retry_main"))
+                        last_error = t("fetch.http", status=response.status_code)
+                except CancelledError:
+                    raise
+                except Exception as exc:  # network / TLS errors
+                    last_error = t("fetch.network", error=exc)
+                _sleep_cancel(0.8 * attempt, cancel)
+            # If the locale-specific host failed, try the canonical www URL next.
+            if candidate_index + 1 < len(candidates):
+                log(t("fetch.retry_main"))
+    finally:
+        session.close()
 
     raise DownloadError(
         t("fetch.failed", error=last_error or t("fetch.unknown_error"))
@@ -462,9 +537,10 @@ def decode_jsonp(text: str) -> Optional[str]:
         return None
 
     if isinstance(data, list):
-        return "".join(part for part in data if isinstance(part, str))
+        decoded = "".join(part for part in data if isinstance(part, str))
+        return decoded if decoded.strip() else None
     if isinstance(data, str):
-        return data
+        return data if data.strip() else None
     return None
 
 
@@ -472,18 +548,24 @@ def _fetch_page_body(
     page: Page, cancel: threading.Event, retries: int, timeout: int
 ) -> str:
     if not page.content_url:
-        return ""
+        raise DownloadError(t("page.missing_url", page=page.num))
     last_error = ""
     for attempt in range(1, max(1, retries) + 1):
         _check_cancel(cancel)
         try:
-            response = _http().get(page.content_url, timeout=timeout)
+            response = _http_get(
+                page.content_url, cancel, timeout=timeout
+            )
             if response.status_code == 200:
                 # Scribd JSONP is UTF-8; don't let requests guess latin-1.
                 text = response.content.decode("utf-8", errors="replace")
                 html = decode_jsonp(text)
                 if html is not None:
-                    return html
+                    head = html[:10000].lower()
+                    challenge = "client challenge" in head or "_fs-ch-" in head
+                    full_document = "<html" in head or "<!doctype" in head
+                    if not challenge and not (full_document and "newpage" not in head):
+                        return html
                 last_error = t("page.unexpected_data")
             else:
                 last_error = t("page.http", status=response.status_code)
@@ -538,7 +620,7 @@ def normalize_image_url(raw: str, base_url: str = "https://www.scribd.com/") -> 
         and "/images/" in url
     ):
         url = "https://html.scribd.com/" + url[len("https://html.scribdassets.com/"):]
-    return url
+    return url if is_safe_scribd_url(url) else ""
 
 
 def extract_image_urls(body_html: str) -> list[str]:
@@ -592,6 +674,7 @@ def download_image(
     url: str, temp_dir: Path, cancel: threading.Event, retries: int = 3, timeout: int = 60
 ) -> str:
     """Download one image and return its local file name inside temp_dir."""
+    _require_safe_asset_url(url)
     base = "img_" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
     for ext in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"):
         existing = temp_dir / (base + ext)
@@ -603,8 +686,9 @@ def download_image(
         for attempt in range(1, max(1, retries) + 1):
             _check_cancel(cancel)
             try:
-                response = _http().get(
+                response = _http_get(
                     candidate,
+                    cancel,
                     timeout=timeout,
                     headers={
                         "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
@@ -665,9 +749,8 @@ def rewrite_images(body_html: str, downloaded: dict[str, str]) -> str:
             return tag
         url = normalize_image_url(src)
         local = downloaded.get(url)
-        if not local:
-            return tag
-        return _set_img_local(tag, local)
+        # Never leave a remote or relative resource for the local-file browser.
+        return _set_img_local(tag, local or "")
 
     return _IMG_TAG_RE.sub(repl, body_html)
 
@@ -682,21 +765,23 @@ _HEIGHT_STYLE_RE = re.compile(r"height\s*:\s*([\d.]+)\s*px", re.I)
 
 
 def _sanitize_page_html(body: str) -> str:
-    body = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", body, flags=re.I | re.S)
-    body = re.sub(r"<script\b[^>]*/>", "", body, flags=re.I)
-    body = re.sub(r"<iframe\b[^>]*>.*?</iframe\s*>", "", body, flags=re.I | re.S)
-    body = re.sub(
-        r"\son[a-z]+\s*=\s*(?:\"[^\"]*\"|'[^']*')", "", body, flags=re.I
+    return sanitize_page_html(body)
+
+
+def _page_has_visible_content(body: str) -> bool:
+    text = html_mod.unescape(re.sub(r"<[^>]+>", "", body))
+    if text.strip():
+        return True
+    return any(
+        _img_source(match.group(0))
+        for match in _IMG_TAG_RE.finditer(body)
     )
-    return body.strip()
 
 
 def _prepare_page_body(body: str, page: Page) -> None:
     body = _sanitize_page_html(body)
-    if not body:
-        page.body_html = ""
-        page.is_html = False
-        return
+    if not body or not _page_has_visible_content(body):
+        raise DownloadError(t("page.empty", page=page.num))
 
     open_tag = _NEWPAGE_OPEN_RE.search(body)
     if open_tag:
@@ -752,12 +837,19 @@ def _fetch_font_group(
     for attempt in range(1, max(1, retries) + 1):
         _check_cancel(cancel)
         try:
-            response = _http().get(
-                url, timeout=timeout, headers={"Referer": SCRIBD_REFERER}
+            response = _http_get(
+                url,
+                cancel,
+                timeout=timeout,
+                headers={"Referer": SCRIBD_REFERER},
             )
-            if response.status_code == 200 and response.text.strip():
-                return response.text
-            last_error = t("page.http", status=response.status_code)
+            if response.status_code == 200:
+                css = sanitize_font_css(response.text)
+                if css.strip():
+                    return css
+                last_error = t("page.unexpected_data")
+            else:
+                last_error = t("page.http", status=response.status_code)
             if response.status_code in (400, 404, 414):
                 break
         except CancelledError:
@@ -812,18 +904,37 @@ def fetch_font_css(
     return "\n".join(part for part in parts if part)
 
 
+def _safe_font_family(value: str, fallback: str) -> str:
+    family = re.sub(r"[^a-zA-Z0-9_-]", "", value or "")
+    return family or fallback
+
+
+def _safe_font_fallback(value: str) -> str:
+    value = re.sub(r"[\\;{}<>@]", "", value or "")
+    if re.search(r"url\s*\(|expression\s*\(|javascript\s*:", value, re.I):
+        return "Arial, sans-serif"
+    return value.strip() or "Arial, sans-serif"
+
+
 def _build_font_rules(used_ids: set[str], fonts: dict[str, FontDef]) -> str:
     rules: list[str] = []
     for fid in sorted(used_ids, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else 0, x)):
         font = fonts.get(fid)
         if not font:
             continue
-        family = font.family or f"ff{fid}"
-        fallback = font.fallback or "Arial, sans-serif"
+        family = _safe_font_family(font.family, f"ff{fid}")
+        fallback = _safe_font_fallback(font.fallback)
+        weight = (font.weight or "normal").strip().lower()
+        if weight not in {"normal", "bold", "bolder", "lighter"} and not re.fullmatch(
+            r"[1-9]00", weight
+        ):
+            weight = "normal"
+        style = (font.style or "normal").strip().lower()
+        if style not in {"normal", "italic", "oblique"}:
+            style = "normal"
         rules.append(
             f".{family}, .{family} span {{ font-family: {family}, {fallback}; "
-            f"font-weight: {font.weight or 'normal'}; "
-            f"font-style: {font.style or 'normal'}; }}"
+            f"font-weight: {weight}; font-style: {style}; }}"
         )
     return "\n".join(rules)
 
@@ -1221,7 +1332,6 @@ def _run_browser_print(
         "--media-cache-size=1",
         f"--user-data-dir={profile_dir}",
         "--no-pdf-header-footer",
-        "--allow-file-access-from-files",
         f"--print-to-pdf={pdf_path}",
         "--virtual-time-budget=5000",
         "--run-all-compositor-stages-before-draw",
@@ -1282,8 +1392,15 @@ def _build_batch_html(batch: list[Page], max_w: int, max_h: int) -> str:
         f'<div class="pw" style="width:{max_w}px;height:{max_h}px">{page.body_html}</div>'
         for page in batch
     )
+    csp = (
+        "default-src 'none'; script-src 'none'; object-src 'none'; "
+        "frame-src 'none'; connect-src 'none'; base-uri 'none'; "
+        "form-action 'none'; img-src data: file:; font-src data: file:; "
+        "style-src 'unsafe-inline' file:"
+    )
     head = (
         '<!doctype html><html><head><meta charset="utf-8">'
+        f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
         '<link rel="stylesheet" href="fonts.css">'
         f"<style>@page {{ size: {max_w}px {max_h}px; margin: 0; }}\n"
         f"{_BASE_CSS}</style></head><body>"

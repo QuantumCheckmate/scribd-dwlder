@@ -94,7 +94,7 @@ class CoreFilesystemTests(unittest.TestCase):
                     height=1200,
                     orig_width=900,
                     orig_height=1200,
-                    content_url=None,
+                    content_url="https://www.scribd.com/page/1",
                 )
                 return [page], {}, None, [], "Same title"
 
@@ -105,6 +105,11 @@ class CoreFilesystemTests(unittest.TestCase):
             with (
                 mock.patch.object(core, "_fetch_document_html", fake_fetch),
                 mock.patch.object(core, "parse_document_html", fake_parse),
+                mock.patch.object(
+                    core,
+                    "_fetch_page_body",
+                    return_value='<div class="newpage"><span>Page</span></div>',
+                ),
                 mock.patch.object(core, "_assemble_pdf", fake_assemble),
                 ThreadPoolExecutor(max_workers=2) as executor,
             ):
@@ -150,7 +155,7 @@ class CoreFilesystemTests(unittest.TestCase):
                     height=1200,
                     orig_width=900,
                     orig_height=1200,
-                    content_url=None,
+                    content_url="https://www.scribd.com/page/1",
                 )
                 return [page], {}, None, [], "Collision"
 
@@ -163,6 +168,11 @@ class CoreFilesystemTests(unittest.TestCase):
             with (
                 mock.patch.object(core, "_fetch_document_html", fake_fetch),
                 mock.patch.object(core, "parse_document_html", fake_parse),
+                mock.patch.object(
+                    core,
+                    "_fetch_page_body",
+                    return_value='<div class="newpage"><span>Page</span></div>',
+                ),
                 mock.patch.object(core, "_assemble_pdf", fake_assemble),
             ):
                 result = core.download_document(

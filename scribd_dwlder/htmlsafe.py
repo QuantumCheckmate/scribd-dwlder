@@ -213,3 +213,35 @@ def sanitize_page_html(body: str) -> str:
     parser.feed(body or "")
     parser.close()
     return "".join(parser.parts).strip()
+
+
+_FONT_FACE_RE = re.compile(r"@font-face\s*\{[^{}]*\}", re.I | re.S)
+_CSS_URL_RE = re.compile(r"url\s*\(\s*([\"']?)(.*?)\1\s*\)", re.I | re.S)
+_BASE64_DATA = re.compile(r"^[a-z0-9+/=\s]+$", re.I)
+
+
+def _safe_data_font(url: str) -> bool:
+    header, separator, payload = url.partition(",")
+    media_type = header[5:].partition(";")[0].lower()
+    return bool(
+        url.lower().startswith("data:")
+        and separator
+        and header.lower().endswith(";base64")
+        and not any(active in media_type for active in ("html", "svg", "xml", "javascript"))
+        and _BASE64_DATA.fullmatch(payload)
+    )
+
+
+def sanitize_font_css(css: str) -> str:
+    """Retain only font-face rules whose embedded resources are data URLs."""
+    css = re.sub(r"/\*.*?\*/", "", css or "", flags=re.S)
+    rules: list[str] = []
+    for match in _FONT_FACE_RE.finditer(css):
+        rule = match.group(0)
+        if re.search(r"@import|expression\s*\(|javascript\s*:|behavior\s*:", rule, re.I):
+            continue
+        resources = [item[1].strip() for item in _CSS_URL_RE.findall(rule)]
+        if not resources or any(not _safe_data_font(url) for url in resources):
+            continue
+        rules.append(rule)
+    return "\n".join(rules)

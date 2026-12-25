@@ -27,7 +27,10 @@ TRANSLATIONS = {
     "fetch.retry_main": "Nouvelle tentative sur le site principal Scribd…",
     "fetch.failed": "Impossible de charger le document Scribd.\n{error}",
     "fetch.unknown_error": "Erreur inconnue",
+    "fetch.unsafe_url": "Scribd a renvoyé une URL de ressource dangereuse ou inattendue : {url}",
     "page.unexpected_data": "format inattendu des données de page",
+    "page.missing_url": "Scribd n’a pas fourni d’URL de contenu pour la page {page}.",
+    "page.empty": "Scribd a renvoyé un contenu vide ou invalide pour la page {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Impossible de télécharger la page {page} depuis Scribd ({error}).",
     "image.failed": (

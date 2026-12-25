@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import unittest
 
-from scribd_dwlder.htmlsafe import is_safe_scribd_url, sanitize_page_html
+from scribd_dwlder.htmlsafe import (
+    is_safe_scribd_url,
+    sanitize_font_css,
+    sanitize_page_html,
+)
 
 
 class HtmlSafetyTests(unittest.TestCase):
@@ -88,6 +92,26 @@ class HtmlSafetyTests(unittest.TestCase):
             cleaned,
             '<img><img><img><img><img src="data:image/png;base64,iVBORw0KGgo=">',
         )
+
+
+class FontCssSafetyTests(unittest.TestCase):
+    def test_only_embedded_font_face_rules_survive(self) -> None:
+        embedded = (
+            "@font-face{font-family:ff1;src:"
+            "url(data:font/ttf;base64,AAECAwQ=) format('truetype');}"
+        )
+        source = (
+            "@import url(https://evil.test/font.css);"
+            "@font-face{font-family:bad;src:url(https://evil.test/font.woff2);}"
+            "@font-face{font-family:bad2;src:url(file:///etc/passwd);}"
+            "@font-face{font-family:bad3;src:url(data:image/svg+xml;base64,PHN2Zz4=);}"
+            "body{background:url(https://evil.test/a);}" + embedded
+        )
+
+        self.assertEqual(sanitize_font_css(source), embedded)
+
+    def test_font_rules_without_any_resource_are_dropped(self) -> None:
+        self.assertEqual(sanitize_font_css("@font-face{font-family:test;}"), "")
 
 
 class UrlSafetyTests(unittest.TestCase):

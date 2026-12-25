@@ -27,7 +27,10 @@ TRANSLATIONS = {
     "fetch.retry_main": "Se reîncearcă pe site-ul principal Scribd…",
     "fetch.failed": "Nu s-a putut încărca documentul Scribd.\n{error}",
     "fetch.unknown_error": "Eroare necunoscută",
+    "fetch.unsafe_url": "Scribd a returnat un URL de resursă nesigur sau neașteptat: {url}",
     "page.unexpected_data": "format neașteptat al datelor paginii",
+    "page.missing_url": "Scribd nu a furnizat un URL de conținut pentru pagina {page}.",
+    "page.empty": "Scribd a returnat conținut gol sau invalid pentru pagina {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Nu s-a putut descărca pagina {page} de pe Scribd ({error}).",
     "image.failed": (
