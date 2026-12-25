@@ -1,0 +1,128 @@
+"""Localization catalog and fallback tests."""
+
+import re
+from string import Formatter
+
+import pytest
+
+from scribd_dwlder import i18n
+from scribd_dwlder.locales import de, en, fr, ro
+
+
+CATALOGS = {
+    "en": en.TRANSLATIONS,
+    "ro": ro.TRANSLATIONS,
+    "fr": fr.TRANSLATIONS,
+    "de": de.TRANSLATIONS,
+}
+PRINTF_PLACEHOLDER = re.compile(
+    r"%(?:\(([^)]+)\))?([#0\- +]*\d*(?:\.\d+)?[diouxXeEfFgGcrsa])"
+)
+
+
+@pytest.fixture(autouse=True)
+def restore_language():
+    previous = i18n.get_language()
+    i18n.set_language(i18n.DEFAULT_LANGUAGE)
+    yield
+    i18n.set_language(previous)
+
+
+def format_placeholders(text):
+    return sorted(
+        (field, format_spec, conversion)
+        for _literal, field, format_spec, conversion in Formatter().parse(text)
+        if field is not None
+    )
+
+
+def printf_placeholders(text):
+    return sorted(match.groups() for match in PRINTF_PLACEHOLDER.finditer(text))
+
+
+def test_registered_languages_match_catalogs():
+    assert set(i18n.LANGUAGES) == set(CATALOGS)
+    assert i18n.DEFAULT_LANGUAGE in CATALOGS
+
+
+@pytest.mark.parametrize("language", sorted(CATALOGS))
+def test_catalog_has_exact_key_and_placeholder_parity(language):
+    reference = CATALOGS[i18n.DEFAULT_LANGUAGE]
+    catalog = CATALOGS[language]
+    assert set(catalog) == set(reference)
+    for key, english_text in reference.items():
+        translated_text = catalog[key]
+        assert isinstance(translated_text, str) and translated_text.strip(), key
+        assert format_placeholders(translated_text) == format_placeholders(
+            english_text
+        ), key
+        assert printf_placeholders(translated_text) == printf_placeholders(
+            english_text
+        ), key
+
+
+@pytest.mark.parametrize(
+    ("alias", "expected"),
+    [
+        ("en", "en"),
+        (" ENGLISH ", "en"),
+        ("ro", "ro"),
+        ("Romanian", "ro"),
+        ("română", "ro"),
+        ("FR", "fr"),
+        ("francais", "fr"),
+        ("français", "fr"),
+        ("de", "de"),
+        ("German", "de"),
+        ("Deutsch", "de"),
+    ],
+)
+def test_normalize_language_accepts_codes_and_names(alias, expected):
+    assert i18n.normalize_language(alias) == expected
+
+
+@pytest.mark.parametrize("value", [None, "", "  ", "es", "en-US", "english-us"])
+def test_normalize_language_rejects_unknown_values(value):
+    with pytest.raises(ValueError):
+        i18n.normalize_language(value)
+
+
+def test_set_language_updates_current_language_and_language_name():
+    assert i18n.set_language("română") == "ro"
+    assert i18n.get_language() == "ro"
+    assert i18n.language_name() == "Română"
+    assert i18n.language_name("de") == "Deutsch"
+
+
+def test_rejected_language_does_not_change_current_language():
+    i18n.set_language("fr")
+    with pytest.raises(ValueError):
+        i18n.set_language("unsupported")
+    assert i18n.get_language() == "fr"
+
+
+def test_translation_uses_active_catalog_and_formats_placeholders():
+    i18n.set_language("en")
+    english = i18n.t("fetch.http", status=503)
+    i18n.set_language("ro")
+    romanian = i18n.t("fetch.http", status=503)
+    assert english == "Scribd returned HTTP 503."
+    assert romanian == "Scribd a returnat HTTP 503."
+    assert romanian != english
+
+
+def test_missing_translation_falls_back_to_english(monkeypatch):
+    monkeypatch.setitem(i18n._CATALOGS, "fr", {"gui.language": "Langue :"})
+    i18n.set_language("fr")
+    assert i18n.t("gui.language") == "Langue :"
+    assert i18n.t("fetch.http", status=404) == "Scribd returned HTTP 404."
+
+
+def test_unknown_key_falls_back_to_key_itself():
+    assert i18n.t("tests.no_such_key") == "tests.no_such_key"
+
+
+def test_formatting_failure_returns_unformatted_translation():
+    assert i18n.t("fetch.http", unexpected=500) == "Scribd returned HTTP {status}."
+    text = i18n.t("cli.size_line", size="not-a-number", elapsed=1)
+    assert "{size:.1f}" in text

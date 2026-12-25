@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scribd-pdf-downloader"
+description = "Download public Scribd documents as high-quality PDF files"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = [
+    "curl_cffi>=0.7.0",
+    "pymupdf>=1.24.0",
+    "requests>=2.31.0",
+    "pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "coverage>=7",
+]
+
+[project.scripts]
+scribd-downloader = "scribd_dwlder.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "scribd_dwlder.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["scribd_dwlder*"]
+exclude = ["tests*"]
+namespaces = false
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = ["-ra", "--strict-config", "--strict-markers"]
+
+[tool.coverage.run]
+branch = true
+source = ["scribd_dwlder"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -1,0 +1,143 @@
+"""Tests for persistent settings."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from scribd_dwlder import settings
+
+
+@pytest.fixture
+def config_path(tmp_path, monkeypatch):
+    path = tmp_path / "nested" / "settings.json"
+    monkeypatch.setenv("SCRIBD_CONFIG_PATH", str(path))
+    return path
+
+
+def test_override_path_is_trimmed(tmp_path, monkeypatch):
+    path = tmp_path / "custom.json"
+    monkeypatch.setenv("SCRIBD_CONFIG_PATH", f"  {path}  ")
+    assert settings.settings_path() == path
+
+
+def test_load_returns_defaults_for_missing_file(config_path):
+    assert settings.load_settings() == {}
+
+
+@pytest.mark.parametrize("contents", ["not json", "[]", "null", '"text"', "42"])
+def test_load_returns_defaults_for_invalid_or_non_object_json(config_path, contents):
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text(contents, encoding="utf-8")
+    assert settings.load_settings() == {}
+
+
+def test_load_returns_defaults_when_file_cannot_be_read(config_path, monkeypatch):
+    def fail_open(*args, **kwargs):
+        raise OSError("unreadable")
+
+    monkeypatch.setattr("builtins.open", fail_open)
+    assert settings.load_settings() == {}
+
+
+def test_save_creates_parents_and_round_trips_unicode(config_path):
+    data = {"language": "ro", "title": "Carte și manual", "queue": [1, 2]}
+    assert settings.save_settings(data) is True
+    assert settings.load_settings() == data
+    assert "Carte și manual" in config_path.read_text(encoding="utf-8")
+    assert json.loads(config_path.read_text(encoding="utf-8")) == data
+
+
+def test_save_atomically_replaces_existing_file(config_path, monkeypatch):
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text('{"old": true}', encoding="utf-8")
+    real_replace = settings.os.replace
+    observed = {}
+
+    def recording_replace(source, destination):
+        temporary = Path(source)
+        observed["temporary"] = temporary
+        observed["json"] = json.loads(temporary.read_text(encoding="utf-8"))
+        assert temporary.parent == config_path.parent
+        assert temporary != config_path
+        assert Path(destination) == config_path
+        real_replace(source, destination)
+
+    monkeypatch.setattr(settings.os, "replace", recording_replace)
+    data = {"new": "value"}
+    assert settings.save_settings(data) is True
+    assert observed["json"] == data
+    assert not observed["temporary"].exists()
+    assert list(config_path.parent.glob("*.tmp")) == []
+    assert json.loads(config_path.read_text(encoding="utf-8")) == data
+
+
+def test_failed_replace_preserves_old_file_and_removes_temporary_file(
+    config_path, monkeypatch
+):
+    config_path.parent.mkdir(parents=True)
+    original = '{"old": true}\n'
+    config_path.write_text(original, encoding="utf-8")
+
+    def fail_replace(_source, _destination):
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr(settings.os, "replace", fail_replace)
+    assert settings.save_settings({"new": True}) is False
+    assert config_path.read_text(encoding="utf-8") == original
+    assert list(config_path.parent.glob("*.tmp")) == []
+
+
+def test_serialization_failure_leaves_no_complete_or_temporary_file(config_path):
+    assert settings.save_settings({"not_json": {1, 2}}) is False
+    assert not config_path.exists()
+    assert list(config_path.parent.glob("*.tmp")) == []
+
+
+def test_save_returns_false_when_parent_cannot_be_created(tmp_path, monkeypatch):
+    parent = tmp_path / "not-a-directory"
+    parent.write_text("file", encoding="utf-8")
+    monkeypatch.setenv("SCRIBD_CONFIG_PATH", str(parent / "settings.json"))
+    assert settings.save_settings({"key": "value"}) is False
+
+
+def test_windows_default_path_prefers_appdata(tmp_path, monkeypatch):
+    monkeypatch.delenv("SCRIBD_CONFIG_PATH", raising=False)
+    monkeypatch.setattr(settings.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert settings.settings_path() == (
+        tmp_path / "roaming" / settings.APP_DIR_NAME / settings.SETTINGS_FILENAME
+    )
+
+
+def test_windows_default_path_uses_local_appdata_as_fallback(tmp_path, monkeypatch):
+    monkeypatch.delenv("SCRIBD_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.setattr(settings.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert settings.settings_path() == (
+        tmp_path / "local" / settings.APP_DIR_NAME / settings.SETTINGS_FILENAME
+    )
+
+
+def test_macos_default_path(tmp_path, monkeypatch):
+    monkeypatch.delenv("SCRIBD_CONFIG_PATH", raising=False)
+    monkeypatch.setattr(settings.sys, "platform", "darwin")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    assert settings.settings_path() == (
+        tmp_path
+        / "Library"
+        / "Application Support"
+        / settings.APP_DIR_NAME
+        / settings.SETTINGS_FILENAME
+    )
+
+
+def test_linux_default_path_honors_xdg_config_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("SCRIBD_CONFIG_PATH", raising=False)
+    monkeypatch.setattr(settings.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert settings.settings_path() == (
+        tmp_path / "xdg" / "scribd-pdf-downloader" / settings.SETTINGS_FILENAME
+    )
