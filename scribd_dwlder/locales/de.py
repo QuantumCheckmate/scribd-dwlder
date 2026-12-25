@@ -54,6 +54,17 @@ TRANSLATIONS = {
     ),
     "assemble.progress": "PDF wird zusammengesetzt… {done}/{total} Seiten",
     "assemble.saving": "PDF wird gespeichert…",
+    "pages.empty": "Bitte geben Sie einen Seitenbereich wie 1-3,5,8- ein.",
+    "pages.bad_range": "Ungültiger Seitenbereich „{range}“ in „{spec}“.",
+    "pages.out_of_range": "Seite {page} liegt außerhalb des Dokuments (1-{count}).",
+    "pages.missing": "Datei nicht gefunden:\n{path}",
+    "pages.failed": "Die Seiten konnten nicht exportiert werden: {error}",
+    "pages.saved_log": "Seiten {spec} gespeichert in {path}.",
+    "pages.export_name": "{stem} (Seiten).pdf",
+    "merge.need_two": "Wählen Sie mindestens zwei PDFs zum Zusammenführen aus.",
+    "merge.missing": "Zusammenführen nicht möglich — Datei nicht gefunden:\n{path}",
+    "merge.failed": "Die PDFs konnten nicht zusammengeführt werden: {error}",
+    "merge.saved_log": "{count} PDFs zusammengeführt in {path}.",
     "doc.contacting_log": "Kontaktiere Scribd: {url}",
     "doc.contacting_progress": "Kontaktiere Scribd…",
     "doc.loaded": "Geladen: {url}",
@@ -149,6 +160,14 @@ TRANSLATIONS = {
     "cli.keep_temp_help": (
         "Heruntergeladene temporäre Dateien behalten (zum Debuggen)"
     ),
+    "cli.merge_help": (
+        "Nach dem Herunterladen alle heruntergeladenen PDFs (in "
+        "URL-Reihenfolge) in FILE zusammenführen"
+    ),
+    "cli.pages_help": (
+        "Nach dem Herunterladen nur diese Seiten (z. B. 1-3,5,8-) für jedes "
+        "Dokument als neue Datei „… (Seiten).pdf“ exportieren"
+    ),
     "cli.quiet_help": "Nur Fehler und das Endergebnis anzeigen",
     "cli.lang_help": (
         "Oberflächensprache: en (Englisch), ro (Rumänisch), fr (Französisch) "
@@ -202,6 +221,8 @@ TRANSLATIONS = {
     "cli.result_failed": "  [{index}] FEHLGESCHLAGEN  {url}\n       {error}",
     "cli.total_time": "Gesamtzeit: {elapsed:.1f}s",
     "cli.unknown_error": "Unbekannter Fehler",
+    "cli.merged": "{count} PDF(s) zusammengeführt in: {path}",
+    "cli.pages_saved": "Seiten {spec} gespeichert in: {path}",
     "gui.language": "Sprache:",
     "gui.subtitle": (
         "Füge einen oder mehrere Scribd-Links ein und speichere sie als "
@@ -250,6 +271,20 @@ TRANSLATIONS = {
     "gui.cancel": "Abbrechen",
     "gui.open_pdf": "PDF öffnen",
     "gui.open_folder": "Ordner öffnen",
+    "gui.merge_selected": "Ausgewählte PDFs zusammenführen…",
+    "gui.merge_need_two": "Wählen Sie mindestens zwei fertige PDFs zum Zusammenführen aus.",
+    "gui.merge_default_name": "merged.pdf",
+    "gui.merged_log": "{count} PDF(s) zusammengeführt in: {path}",
+    "gui.merged_title": "PDFs zusammengeführt",
+    "gui.merged_body": "Das zusammengeführte PDF wurde gespeichert:\n\n{path}",
+    "gui.merge_error": "Die PDFs konnten nicht zusammengeführt werden:\n{error}",
+    "gui.export_pages": "Seiten exportieren…",
+    "gui.pages_dialog_title": "Seitenbereich exportieren",
+    "gui.pages_prompt": "Zu exportierende Seiten (z. B. 1-3,5,8-):",
+    "gui.pages_exported_log": "Seiten {spec} exportiert nach: {path}",
+    "gui.pages_exported_title": "Seiten exportiert",
+    "gui.pages_exported_body": "Die ausgewählten Seiten wurden gespeichert:\n\n{path}",
+    "gui.pages_error": "Die Seiten konnten nicht exportiert werden:\n{error}",
     "gui.footer_hint": (
         "Doppelklicke ein fertiges Element, um es zu öffnen. Rechtsklick auf "
         "eine Zeile für mehr Aktionen."
@@ -279,6 +314,7 @@ TRANSLATIONS = {
     ),
     "gui.save_log_title": "Aktivitätsprotokoll speichern",
     "gui.filetype_text": "Textdateien",
+    "gui.filetype_pdf": "PDF-Dateien",
     "gui.filetype_all": "Alle Dateien",
     "gui.activity": "Aktivität",
     "gui.ready_status": (

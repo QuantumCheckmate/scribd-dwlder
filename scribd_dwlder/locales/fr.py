@@ -53,6 +53,17 @@ TRANSLATIONS = {
     ),
     "assemble.progress": "Assemblage du PDF… {done}/{total} pages",
     "assemble.saving": "Enregistrement du PDF…",
+    "pages.empty": "Veuillez saisir une plage de pages, par exemple 1-3,5,8-.",
+    "pages.bad_range": "Plage de pages invalide « {range} » dans « {spec} ».",
+    "pages.out_of_range": "La page {page} est hors du document (1-{count}).",
+    "pages.missing": "Fichier introuvable :\n{path}",
+    "pages.failed": "Impossible d’exporter les pages : {error}",
+    "pages.saved_log": "Pages {spec} enregistrées dans {path}.",
+    "pages.export_name": "{stem} (pages).pdf",
+    "merge.need_two": "Sélectionnez au moins deux PDF à fusionner.",
+    "merge.missing": "Impossible de fusionner — fichier introuvable :\n{path}",
+    "merge.failed": "Impossible de fusionner les PDF : {error}",
+    "merge.saved_log": "{count} PDF fusionnés dans {path}.",
     "doc.contacting_log": "Connexion à Scribd : {url}",
     "doc.contacting_progress": "Connexion à Scribd…",
     "doc.loaded": "Chargé : {url}",
@@ -148,6 +159,15 @@ TRANSLATIONS = {
     "cli.keep_temp_help": (
         "Conserver les fichiers temporaires téléchargés (pour le débogage)"
     ),
+    "cli.merge_help": (
+        "Après le téléchargement, fusionne tous les PDF téléchargés (dans "
+        "l’ordre des URL) dans FILE"
+    ),
+    "cli.pages_help": (
+        "Après le téléchargement, exporte uniquement ces pages "
+        "(ex. 1-3,5,8-) pour chaque document dans un nouveau fichier "
+        "« … (pages).pdf »"
+    ),
     "cli.quiet_help": "Afficher uniquement les erreurs et le résultat final",
     "cli.lang_help": (
         "Langue de l’interface : en (anglais), ro (roumain), fr (français) "
@@ -201,6 +221,8 @@ TRANSLATIONS = {
     "cli.result_failed": "  [{index}] ÉCHEC  {url}\n       {error}",
     "cli.total_time": "Durée totale : {elapsed:.1f}s",
     "cli.unknown_error": "Erreur inconnue",
+    "cli.merged": "{count} PDF fusionnés dans : {path}",
+    "cli.pages_saved": "Pages {spec} enregistrées dans : {path}",
     "gui.language": "Langue :",
     "gui.subtitle": (
         "Collez un ou plusieurs liens Scribd et enregistrez-les en PDF de "
@@ -251,6 +273,20 @@ TRANSLATIONS = {
     "gui.cancel": "Annuler",
     "gui.open_pdf": "Ouvrir le PDF",
     "gui.open_folder": "Ouvrir le dossier",
+    "gui.merge_selected": "Fusionner les PDF sélectionnés…",
+    "gui.merge_need_two": "Sélectionnez au moins deux PDF terminés à fusionner.",
+    "gui.merge_default_name": "merged.pdf",
+    "gui.merged_log": "{count} PDF fusionnés dans : {path}",
+    "gui.merged_title": "PDF fusionnés",
+    "gui.merged_body": "Le PDF fusionné a été enregistré :\n\n{path}",
+    "gui.merge_error": "Impossible de fusionner les PDF :\n{error}",
+    "gui.export_pages": "Exporter des pages…",
+    "gui.pages_dialog_title": "Exporter une plage de pages",
+    "gui.pages_prompt": "Pages à exporter (ex. 1-3,5,8-) :",
+    "gui.pages_exported_log": "Pages {spec} exportées dans : {path}",
+    "gui.pages_exported_title": "Pages exportées",
+    "gui.pages_exported_body": "Les pages sélectionnées ont été enregistrées :\n\n{path}",
+    "gui.pages_error": "Impossible d’exporter les pages :\n{error}",
     "gui.footer_hint": (
         "Double-cliquez sur un élément terminé pour l’ouvrir. Clic droit sur "
         "une ligne pour plus d’actions."
@@ -278,6 +314,7 @@ TRANSLATIONS = {
     ),
     "gui.save_log_title": "Enregistrer le journal d’activité",
     "gui.filetype_text": "Fichiers texte",
+    "gui.filetype_pdf": "Fichiers PDF",
     "gui.filetype_all": "Tous les fichiers",
     "gui.activity": "Activité",
     "gui.ready_status": (

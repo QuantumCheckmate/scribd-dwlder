@@ -9,6 +9,8 @@ high-quality PDF files, including several documents at once.
   with a separate folder for each document anywhere on the PC.
 - Downloads the whole queue, selected items, or one item at a time; one folder
   (or file name) can be applied to several selected items at once.
+- Merges selected finished PDFs into one bookmarked PDF and exports custom
+  page ranges (GUI and CLI).
 - Keeps the document title as the default PDF file name, with an optional
   custom output name for any document (and a one-click return to the default).
 - Available in English (default), Romanian, French and German, with a language
@@ -123,6 +125,14 @@ between launches.
 
 Progress, page counts and errors are shown in the Activity panel.
 
+Finished PDFs can be combined and trimmed from the queue: select two or more
+**Done** rows and click **Merge selected PDFs…** (also in the row right-click
+menu) to save them as one PDF in queue order, with a bookmark for each source
+document and its existing table of contents nested underneath. Select a single
+**Done** row and choose **Export pages…** from the right-click menu to save just
+some of its pages; enter ranges such as `1-3,5,8-` (inclusive, open-ended
+ranges allowed).
+
 ## Using the command line
 
 ```powershell
@@ -145,6 +155,13 @@ python -m scribd_dwlder "URL1" -o "D:\Books" --name "My Book"
 # custom names in a batch
 python -m scribd_dwlder "URL1" "URL2" -o "D:\Books" `
     --name 1="First Book" --name 2="Second Book"
+
+# export only pages 1-3, 5 and 8 onward to a new "(pages)" PDF
+python -m scribd_dwlder "URL1" -o "D:\Books" --pages "1-3,5,8-"
+
+# merge the downloaded PDFs into one file (in URL order)
+python -m scribd_dwlder "URL1" "URL2" "URL3" -o "D:\Books" `
+    --merge "D:\Books\Combined.pdf"
 
 # interface language (en = English, ro = Romanian, fr = French, de = German)
 python -m scribd_dwlder --lang ro "URL1" -o "D:\Books"
@@ -169,6 +186,14 @@ short form `-l`), `--browser PATH` (choose Edge/Chrome explicitly),
 `--workers N` (concurrent page/image downloads per document, default 8),
 `--batch-size N` (pages per browser render pass, default 20), `--keep-temp`
 (keep temporary files for debugging), `--quiet`.
+
+Optional post-download actions: `--pages "RANGE"` also exports the selected
+pages of every downloaded document as a new `<name> (pages).pdf` file next to
+the original (`1-3,5,8-` means pages 1–3, page 5 and page 8 to the end);
+`--merge FILE` merges the downloaded PDFs in URL order into `FILE`, adding a
+bookmark per document and nesting each source PDF's existing table of contents.
+If both are given, the page-range exports are merged. Existing original PDFs
+are kept either way.
 
 Startup errors shown by the launcher/`run.py` can be localized by setting the
 `SCRIBD_LANG` environment variable to `en`, `ro`, `fr` or `de` (default `en`).

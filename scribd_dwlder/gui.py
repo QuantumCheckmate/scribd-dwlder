@@ -32,7 +32,9 @@ from .core import (
     DownloadOptions,
     default_download_dir,
     download_documents,
+    extract_pdf_pages,
     extract_scribd_links,
+    merge_pdfs,
     sanitize_filename,
 )
 from . import settings as settings_store
@@ -397,6 +399,7 @@ class ScribdDownloaderGUI:
         )
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
+        self.merge_btn.configure(text=t("gui.merge_selected"))
         self.footer_hint_label.configure(text=t("gui.footer_hint"))
         self.activity_label.configure(text=t("gui.activity"))
         self.theme_label.configure(
@@ -1322,6 +1325,14 @@ class ScribdDownloaderGUI:
             footer, text=t("gui.open_folder"), width=13, command=self._open_folder
         )
         self.open_folder_btn.grid(row=0, column=1, padx=(8, 0), sticky="w")
+        self.merge_btn = ttk.Button(
+            footer,
+            text=t("gui.merge_selected"),
+            width=22,
+            command=self._merge_selected,
+        )
+        self.merge_btn.grid(row=0, column=2, padx=(8, 0), sticky="w")
+        self.merge_btn.state(["disabled"])
         self.footer_hint_label = self._make_label(
             footer,
             t("gui.footer_hint"),
@@ -1996,6 +2007,18 @@ class ScribdDownloaderGUI:
             command=self._remove_finished,
             state="normal" if idle and has_done else "disabled",
         )
+        done_pdfs = self._selected_done_pdfs()
+        menu.add_separator()
+        menu.add_command(
+            label=t("gui.export_pages"),
+            command=self._export_pages,
+            state="normal" if idle and len(done_pdfs) == 1 else "disabled",
+        )
+        menu.add_command(
+            label=t("gui.merge_selected"),
+            command=self._merge_selected,
+            state="normal" if idle and len(done_pdfs) >= 2 else "disabled",
+        )
         return menu
 
     def _cancel_selected_downloads(self) -> None:
@@ -2317,6 +2340,25 @@ class ScribdDownloaderGUI:
         has_log = bool(self._log_entries)
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)
+        self._update_footer_buttons()
+
+    def _selected_done_pdfs(self) -> list[Path]:
+        paths: list[Path] = []
+        seen: set[str] = set()
+        for task in self._selected_tasks():
+            path = task.result_path
+            if (
+                task.status != "Done"
+                or path is None
+                or not path.is_file()
+            ):
+                continue
+            key = os.path.normcase(str(path))
+            if key in seen:
+                continue
+            seen.add(key)
+            paths.append(path)
+        return paths
 
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):
@@ -2335,6 +2377,11 @@ class ScribdDownloaderGUI:
             self.open_pdf_btn.state(["!disabled"])
         else:
             self.open_pdf_btn.state(["disabled"])
+        if hasattr(self, "merge_btn"):
+            if not self.busy and len(self._selected_done_pdfs()) >= 2:
+                self.merge_btn.state(["!disabled"])
+            else:
+                self.merge_btn.state(["disabled"])
 
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
@@ -2926,6 +2973,107 @@ class ScribdDownloaderGUI:
         self._update_footer_buttons()
         messagebox.showerror(
             t("gui.download_failed_status"), message, parent=self.root
+        )
+
+    def _merge_selected(self) -> None:
+        if self.busy:
+            return
+        paths = self._selected_done_pdfs()
+        if len(paths) < 2:
+            messagebox.showwarning(
+                APP_NAME,
+                t("gui.merge_need_two"),
+                parent=self.root,
+            )
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root,
+            title=t("gui.merge_selected"),
+            initialdir=str(paths[0].parent),
+            initialfile=t("gui.merge_default_name"),
+            defaultextension=".pdf",
+            filetypes=[
+                (t("gui.filetype_pdf"), "*.pdf"),
+                (t("gui.filetype_all"), "*.*"),
+            ],
+        )
+        if not chosen:
+            return
+        try:
+            merged = merge_pdfs(paths, chosen)
+        except DownloadError as exc:
+            messagebox.showerror(APP_NAME, str(exc), parent=self.root)
+            return
+        except Exception as exc:
+            messagebox.showerror(
+                APP_NAME,
+                t("gui.merge_error", error=exc),
+                parent=self.root,
+            )
+            return
+        self._append_log_key(
+            "gui.merged_log",
+            tag="muted",
+            count=len(paths),
+            path=merged,
+        )
+        messagebox.showinfo(
+            t("gui.merged_title"),
+            t("gui.merged_body", path=merged),
+            parent=self.root,
+        )
+
+    def _export_pages(self) -> None:
+        if self.busy:
+            return
+        paths = self._selected_done_pdfs()
+        if len(paths) != 1:
+            return
+        source = paths[0]
+        spec = simpledialog.askstring(
+            t("gui.pages_dialog_title"),
+            t("gui.pages_prompt"),
+            initialvalue="1-",
+            parent=self.root,
+        )
+        if spec is None or not spec.strip():
+            return
+        spec = spec.strip()
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root,
+            title=t("gui.export_pages"),
+            initialdir=str(source.parent),
+            initialfile=t("pages.export_name", stem=source.stem),
+            defaultextension=".pdf",
+            filetypes=[
+                (t("gui.filetype_pdf"), "*.pdf"),
+                (t("gui.filetype_all"), "*.*"),
+            ],
+        )
+        if not chosen:
+            return
+        try:
+            exported = extract_pdf_pages(source, chosen, spec)
+        except DownloadError as exc:
+            messagebox.showerror(APP_NAME, str(exc), parent=self.root)
+            return
+        except Exception as exc:
+            messagebox.showerror(
+                APP_NAME,
+                t("gui.pages_error", error=exc),
+                parent=self.root,
+            )
+            return
+        self._append_log_key(
+            "gui.pages_exported_log",
+            tag="muted",
+            spec=spec,
+            path=exported,
+        )
+        messagebox.showinfo(
+            t("gui.pages_exported_title"),
+            t("gui.pages_exported_body", path=exported),
+            parent=self.root,
         )
 
     # ------------------------------------------------------------- footer

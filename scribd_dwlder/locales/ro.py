@@ -53,6 +53,17 @@ TRANSLATIONS = {
     ),
     "assemble.progress": "Se asamblează PDF-ul… {done}/{total} pagini",
     "assemble.saving": "Se salvează PDF-ul…",
+    "pages.empty": "Introduceți un interval de pagini, de exemplu 1-3,5,8-.",
+    "pages.bad_range": "Interval de pagini invalid „{range}” în „{spec}”.",
+    "pages.out_of_range": "Pagina {page} este în afara documentului (1-{count}).",
+    "pages.missing": "Fișierul nu a fost găsit:\n{path}",
+    "pages.failed": "Nu s-au putut exporta paginile: {error}",
+    "pages.saved_log": "Pagini {spec} salvate în {path}.",
+    "pages.export_name": "{stem} (pagini).pdf",
+    "merge.need_two": "Selectați cel puțin două PDF-uri pentru a le uni.",
+    "merge.missing": "Nu se poate uni — fișierul nu a fost găsit:\n{path}",
+    "merge.failed": "Nu s-au putut uni PDF-urile: {error}",
+    "merge.saved_log": "Unite {count} PDF-uri în {path}.",
     "doc.contacting_log": "Se contactează Scribd: {url}",
     "doc.contacting_progress": "Se contactează Scribd…",
     "doc.loaded": "Încărcat: {url}",
@@ -148,6 +159,14 @@ TRANSLATIONS = {
     "cli.keep_temp_help": (
         "Păstrează fișierele temporare descărcate (pentru depanare)"
     ),
+    "cli.merge_help": (
+        "După descărcare, unește toate PDF-urile descărcate (în ordinea "
+        "linkurilor) în FILE"
+    ),
+    "cli.pages_help": (
+        "După descărcare, exportă doar aceste pagini (ex. 1-3,5,8-) pentru "
+        "fiecare document într-un fișier nou „… (pagini).pdf”"
+    ),
     "cli.quiet_help": "Afișează doar erorile și rezultatul final",
     "cli.lang_help": (
         "Limba interfeței: en (engleză), ro (română), fr (franceză) "
@@ -202,6 +221,8 @@ TRANSLATIONS = {
     "cli.result_failed": "  [{index}] EȘUAT  {url}\n       {error}",
     "cli.total_time": "Timp total: {elapsed:.1f}s",
     "cli.unknown_error": "Eroare necunoscută",
+    "cli.merged": "Unite {count} PDF-uri în: {path}",
+    "cli.pages_saved": "Pagini {spec} salvate în: {path}",
     "gui.language": "Limbă:",
     "gui.subtitle": (
         "Lipește unul sau mai multe linkuri Scribd și salvează-le ca PDF-uri "
@@ -250,6 +271,20 @@ TRANSLATIONS = {
     "gui.cancel": "Anulează",
     "gui.open_pdf": "Deschide PDF",
     "gui.open_folder": "Deschide dosarul",
+    "gui.merge_selected": "Unește PDF-urile selectate…",
+    "gui.merge_need_two": "Selectați cel puțin două PDF-uri finalizate pentru a le uni.",
+    "gui.merge_default_name": "merged.pdf",
+    "gui.merged_log": "Unite {count} PDF-uri în: {path}",
+    "gui.merged_title": "PDF-uri unite",
+    "gui.merged_body": "PDF-ul unit a fost salvat:\n\n{path}",
+    "gui.merge_error": "Nu s-au putut uni PDF-urile:\n{error}",
+    "gui.export_pages": "Exportă paginile…",
+    "gui.pages_dialog_title": "Exportă interval de pagini",
+    "gui.pages_prompt": "Pagini de exportat (ex. 1-3,5,8-):",
+    "gui.pages_exported_log": "Pagini {spec} exportate în: {path}",
+    "gui.pages_exported_title": "Pagini exportate",
+    "gui.pages_exported_body": "Paginile selectate au fost salvate:\n\n{path}",
+    "gui.pages_error": "Nu s-au putut exporta paginile:\n{error}",
     "gui.footer_hint": (
         "Dublu-clic pe un element finalizat pentru a-l deschide. Clic dreapta "
         "pe un rând pentru mai multe acțiuni."
@@ -276,6 +311,7 @@ TRANSLATIONS = {
     ),
     "gui.save_log_title": "Salvează jurnalul de activitate",
     "gui.filetype_text": "Fișiere text",
+    "gui.filetype_pdf": "Fișiere PDF",
     "gui.filetype_all": "Toate fișierele",
     "gui.activity": "Activitate",
     "gui.ready_status": (

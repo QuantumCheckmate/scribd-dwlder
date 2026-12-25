@@ -6,6 +6,7 @@ import argparse
 import sys
 import threading
 import time
+from pathlib import Path
 
 from . import __version__
 from .i18n import (
@@ -25,6 +26,8 @@ from .core import (
     default_download_dir,
     download_document,
     download_documents,
+    extract_pdf_pages,
+    merge_pdfs,
 )
 
 
@@ -133,6 +136,18 @@ def build_parser() -> argparse.ArgumentParser:
         help=t("cli.keep_temp_help"),
     )
     parser.add_argument(
+        "--merge",
+        metavar="FILE",
+        default=None,
+        help=t("cli.merge_help"),
+    )
+    parser.add_argument(
+        "--pages",
+        metavar="RANGE",
+        default=None,
+        help=t("cli.pages_help"),
+    )
+    parser.add_argument(
         "--quiet",
         action="store_true",
         help=t("cli.quiet_help"),
@@ -205,6 +220,60 @@ def _parse_names(specs: list[str] | None, url_count: int) -> dict[int, str]:
             index, name_text = 1, spec
         names[index] = name_text.strip().strip('"').strip()
     return names
+
+
+def _pages_export_target(source: Path) -> Path:
+    candidate = source.with_name(
+        t("pages.export_name", stem=source.stem)
+    )
+    suffix = candidate.suffix or ".pdf"
+    stem = candidate.stem
+    counter = 2
+    while candidate.exists():
+        candidate = source.with_name(f"{stem} ({counter}){suffix}")
+        counter += 1
+    return candidate
+
+
+def _apply_output_actions(
+    paths: list[Path],
+    merge_target: str | None,
+    page_spec: str | None,
+) -> int:
+    """Run optional --pages / --merge actions after downloads finish."""
+    if not merge_target and not page_spec:
+        return 0
+
+    exported: list[Path] = []
+    if page_spec:
+        for source in paths:
+            target = _pages_export_target(source)
+            try:
+                exported_path = extract_pdf_pages(source, target, page_spec)
+            except DownloadError as exc:
+                print(t("cli.error", message=exc), file=sys.stderr)
+                return 1
+            print(
+                t("cli.pages_saved", spec=page_spec, path=exported_path),
+                flush=True,
+            )
+            exported.append(exported_path)
+    if merge_target:
+        sources = exported if page_spec else list(paths)
+        try:
+            merged_path = merge_pdfs(sources, merge_target)
+        except DownloadError as exc:
+            print(t("cli.error", message=exc), file=sys.stderr)
+            return 1
+        print(
+            t(
+                "cli.merged",
+                count=len(sources),
+                path=merged_path,
+            ),
+            flush=True,
+        )
+    return 0
 
 
 def _peek_language(argv: list[str]) -> str:
@@ -300,7 +369,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         print(t("cli.size_line", size=size_mb, elapsed=result.elapsed))
-        return 0
+        return _apply_output_actions(
+            [result.path], args.merge, args.pages
+        )
 
     # Multiple documents (or explicit per-document destinations).
     try:
@@ -446,9 +517,20 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
     print(t("cli.total_time", elapsed=summary.elapsed))
+    action_rc = 0
+    if not summary.cancelled and summary.succeeded:
+        action_rc = _apply_output_actions(
+            [
+                item.result.path
+                for item in summary.succeeded
+                if item.result is not None
+            ],
+            args.merge,
+            args.pages,
+        )
     if summary.cancelled:
         return 130
-    return 0 if summary.ok else 1
+    return 0 if summary.ok and action_rc == 0 else 1
 
 
 if __name__ == "__main__":

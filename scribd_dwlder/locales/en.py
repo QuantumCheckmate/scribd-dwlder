@@ -48,6 +48,17 @@ TRANSLATIONS = {
     ),
     "assemble.progress": "Assembling PDF… {done}/{total} pages",
     "assemble.saving": "Saving PDF…",
+    "pages.empty": "Please enter a page range such as 1-3,5,8-.",
+    "pages.bad_range": "Invalid page range “{range}” in “{spec}”.",
+    "pages.out_of_range": "Page {page} is outside the document (1-{count}).",
+    "pages.missing": "File not found:\n{path}",
+    "pages.failed": "Could not export the pages: {error}",
+    "pages.saved_log": "Saved pages {spec} to {path}.",
+    "pages.export_name": "{stem} (pages).pdf",
+    "merge.need_two": "Select at least two PDFs to merge.",
+    "merge.missing": "Cannot merge — file not found:\n{path}",
+    "merge.failed": "Could not merge the PDFs: {error}",
+    "merge.saved_log": "Merged {count} PDFs into {path}.",
     "doc.contacting_log": "Contacting Scribd: {url}",
     "doc.contacting_progress": "Contacting Scribd…",
     "doc.loaded": "Loaded: {url}",
@@ -128,6 +139,13 @@ TRANSLATIONS = {
     "cli.workers_help": "Concurrent page/image downloads per document (default: 8)",
     "cli.batch_size_help": "Pages per headless-browser render pass (default: 20)",
     "cli.keep_temp_help": "Keep temporary downloaded files (for debugging)",
+    "cli.merge_help": (
+        "After downloading, merge all downloaded PDFs (in URL order) into FILE"
+    ),
+    "cli.pages_help": (
+        "After downloading, export only these pages (e.g. 1-3,5,8-) for "
+        "each document as a new “<name> (pages).pdf” file"
+    ),
     "cli.quiet_help": "Only show errors and the final result",
     "cli.lang_help": (
         "Interface language: en (English), ro (Romanian), fr (French) "
@@ -176,6 +194,8 @@ TRANSLATIONS = {
     "cli.result_failed": "  [{index}] FAILED  {url}\n       {error}",
     "cli.total_time": "Total time: {elapsed:.1f}s",
     "cli.unknown_error": "Unknown error",
+    "cli.merged": "Merged {count} PDF(s) into: {path}",
+    "cli.pages_saved": "Saved pages {spec} to: {path}",
     # ---- GUI ----
     "gui.language": "Language:",
     "gui.subtitle": (
@@ -221,6 +241,20 @@ TRANSLATIONS = {
     "gui.cancel": "Cancel",
     "gui.open_pdf": "Open PDF",
     "gui.open_folder": "Open Folder",
+    "gui.merge_selected": "Merge selected PDFs…",
+    "gui.merge_need_two": "Select at least two finished PDFs to merge.",
+    "gui.merge_default_name": "merged.pdf",
+    "gui.merged_log": "Merged {count} PDF(s) into: {path}",
+    "gui.merged_title": "PDFs merged",
+    "gui.merged_body": "Saved the merged PDF:\n\n{path}",
+    "gui.merge_error": "Could not merge the PDFs:\n{error}",
+    "gui.export_pages": "Export pages…",
+    "gui.pages_dialog_title": "Export page range",
+    "gui.pages_prompt": "Pages to export (e.g. 1-3,5,8-):",
+    "gui.pages_exported_log": "Exported pages {spec} to: {path}",
+    "gui.pages_exported_title": "Pages exported",
+    "gui.pages_exported_body": "Saved the selected pages:\n\n{path}",
+    "gui.pages_error": "Could not export the pages:\n{error}",
     "gui.footer_hint": (
         "Double-click a finished item to open it. Right-click a row for more "
         "actions."
@@ -245,6 +279,7 @@ TRANSLATIONS = {
     ),
     "gui.save_log_title": "Save activity log",
     "gui.filetype_text": "Text files",
+    "gui.filetype_pdf": "PDF files",
     "gui.filetype_all": "All files",
     "gui.activity": "Activity",
     "gui.ready_status": (

@@ -1867,6 +1867,202 @@ def download_document(
 
 
 # ---------------------------------------------------------------------------
+# PDF merge and page-range export
+# ---------------------------------------------------------------------------
+
+
+def parse_page_ranges(spec: str, page_count: int) -> list[int]:
+    """Parse a page specification like ``1-3,5,8-`` into 0-based indices."""
+    raw = (spec or "").strip()
+    if not raw:
+        raise DownloadError(t("pages.empty"))
+    count = int(page_count)
+    selected: list[int] = []
+    for part in raw.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        if "-" in token:
+            left, _sep, right = token.partition("-")
+            if "-" in right:
+                raise DownloadError(t("pages.bad_range", range=token, spec=raw))
+            left = left.strip()
+            right = right.strip()
+            if not left and not right:
+                raise DownloadError(t("pages.bad_range", range=token, spec=raw))
+            try:
+                start = int(left) if left else 1
+                end = int(right) if right else count
+            except ValueError:
+                raise DownloadError(
+                    t("pages.bad_range", range=token, spec=raw)
+                ) from None
+            if start < 1 or end < 1 or start > count or end > count:
+                bad_page = max(start, end)
+                if bad_page > count:
+                    raise DownloadError(
+                        t("pages.out_of_range", page=bad_page, count=count)
+                    )
+                raise DownloadError(
+                    t("pages.bad_range", range=token, spec=raw)
+                )
+            if start > end:
+                raise DownloadError(
+                    t("pages.bad_range", range=token, spec=raw)
+                )
+            selected.extend(range(start, end + 1))
+        else:
+            try:
+                page = int(token)
+            except ValueError:
+                raise DownloadError(
+                    t("pages.bad_range", range=token, spec=raw)
+                ) from None
+            if page < 1 or page > count:
+                raise DownloadError(
+                    t("pages.out_of_range", page=page, count=count)
+                )
+            selected.append(page)
+    if not selected:
+        raise DownloadError(t("pages.empty"))
+    return [page - 1 for page in selected]
+
+
+def extract_pdf_pages(
+    source: str | os.PathLike,
+    output_path: str | os.PathLike,
+    page_spec: str,
+    title: Optional[str] = None,
+) -> Path:
+    """Write a new PDF with only the pages selected by ``page_spec``."""
+    source_path = Path(source)
+    out_path = Path(output_path)
+    part_path = out_path.with_name(out_path.name + ".part")
+
+    def cleanup() -> None:
+        try:
+            if part_path.exists():
+                part_path.unlink()
+        except OSError:
+            pass
+
+    try:
+        if not source_path.is_file():
+            raise DownloadError(t("pages.missing", path=source_path))
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        cleanup()
+        with pymupdf.open(str(source_path)) as source_doc:
+            indices = parse_page_ranges(page_spec, source_doc.page_count)
+            output_doc = pymupdf.open()
+            try:
+                for index in indices:
+                    output_doc.insert_pdf(
+                        source_doc, from_page=index, to_page=index
+                    )
+                metadata = dict(source_doc.metadata or {})
+                metadata["title"] = (
+                    title
+                    or metadata.get("title")
+                    or source_path.stem
+                )
+                output_doc.set_metadata(metadata)
+                output_doc.save(str(part_path), garbage=3, deflate=True)
+            finally:
+                output_doc.close()
+        os.replace(part_path, out_path)
+    except DownloadError:
+        cleanup()
+        raise
+    except Exception as exc:
+        cleanup()
+        raise DownloadError(t("pages.failed", error=exc)) from exc
+    return out_path
+
+
+def merge_pdfs(
+    paths: Sequence[str | os.PathLike],
+    output_path: str | os.PathLike,
+    title: Optional[str] = None,
+) -> Path:
+    """Merge PDF files in order, adding a bookmark for each document."""
+    sources = [Path(path) for path in paths]
+    if len(sources) < 2:
+        raise DownloadError(t("merge.need_two"))
+    for source_path in sources:
+        if not source_path.is_file():
+            raise DownloadError(t("merge.missing", path=source_path))
+
+    out_path = Path(output_path)
+    part_path = out_path.with_name(out_path.name + ".part")
+
+    def cleanup() -> None:
+        try:
+            if part_path.exists():
+                part_path.unlink()
+        except OSError:
+            pass
+
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        cleanup()
+        merged = pymupdf.open()
+        try:
+            toc: list[list[object]] = []
+            offset = 0
+            for source_path in sources:
+                with pymupdf.open(str(source_path)) as source_doc:
+                    start_page = offset + 1
+                    merged.insert_pdf(source_doc)
+                    offset += source_doc.page_count
+                    source_meta = dict(source_doc.metadata or {})
+                    raw_title = source_meta.get("title")
+                    doc_title = (
+                        raw_title.strip()
+                        if isinstance(raw_title, str) and raw_title.strip()
+                        else source_path.stem
+                    )
+                    toc.append([1, doc_title, start_page])
+                    try:
+                        source_toc = source_doc.get_toc(simple=True)
+                    except Exception:
+                        source_toc = []
+                    for level, entry_title, page in source_toc:
+                        if not isinstance(entry_title, str) or not entry_title.strip():
+                            continue
+                        try:
+                            level_int = int(level)
+                            page_int = int(page)
+                        except (TypeError, ValueError):
+                            continue
+                        if page_int < 1:
+                            page_int = 1
+                        if source_doc.page_count and page_int > source_doc.page_count:
+                            page_int = source_doc.page_count
+                        target_page = start_page + page_int - 1
+                        toc.append(
+                            [
+                                min(9, max(2, level_int + 1)),
+                                entry_title.strip(),
+                                target_page,
+                            ]
+                        )
+            merged.set_metadata({"title": title or out_path.stem})
+            if toc:
+                merged.set_toc(toc)
+            merged.save(str(part_path), garbage=3, deflate=True)
+        finally:
+            merged.close()
+        os.replace(part_path, out_path)
+    except DownloadError:
+        cleanup()
+        raise
+    except Exception as exc:
+        cleanup()
+        raise DownloadError(t("merge.failed", error=exc)) from exc
+    return out_path
+
+
+# ---------------------------------------------------------------------------
 # Multiple documents
 # ---------------------------------------------------------------------------
 
