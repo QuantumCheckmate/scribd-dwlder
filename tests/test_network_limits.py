@@ -27,6 +27,23 @@ class StreamResponse:
         self.closed = True
 
 
+class BlockingResponse(StreamResponse):
+    def __init__(self):
+        super().__init__([])
+        self.close_event = threading.Event()
+        self.started = threading.Event()
+
+    def iter_content(self, chunk_size):
+        self.started.set()
+        if not self.close_event.wait(timeout=5):
+            raise AssertionError("watchdog did not close the blocked response")
+        raise requests.ConnectionError("response closed")
+
+    def close(self):
+        self.closed = True
+        self.close_event.set()
+
+
 class ResponseLimitTests(unittest.TestCase):
     def test_streamed_response_is_read_and_closed(self) -> None:
         response = StreamResponse([b"abc", b"def"])
@@ -55,6 +72,25 @@ class ResponseLimitTests(unittest.TestCase):
         response = StreamResponse(chunks())
         with self.assertRaises(core.CancelledError):
             core._read_response_bytes(response, cancel, 100)
+        self.assertTrue(response.closed)
+
+    def test_cancellation_interrupts_a_blocked_read(self) -> None:
+        response = BlockingResponse()
+        cancel = threading.Event()
+        cancel.set()
+        started = time.monotonic()
+        with self.assertRaises(core.CancelledError):
+            core._read_response_bytes(response, cancel, 100)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertTrue(response.closed)
+
+    def test_deadline_interrupts_a_blocked_read(self) -> None:
+        response = BlockingResponse()
+        response._scribd_deadline = time.monotonic() + 0.05
+        started = time.monotonic()
+        with self.assertRaises(requests.Timeout):
+            core._read_response_bytes(response, threading.Event(), 100)
+        self.assertLess(time.monotonic() - started, 2)
         self.assertTrue(response.closed)
 
     def test_total_response_deadline_is_enforced(self) -> None:

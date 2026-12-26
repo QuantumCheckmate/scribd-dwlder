@@ -380,9 +380,22 @@ def _read_response_bytes(
     response, cancel: threading.Event, max_bytes: int
 ) -> bytes:
     """Read and close a streamed response with bounded memory and deadlines."""
-    deadline = getattr(response, "_scribd_deadline", None)
+    raw_deadline = getattr(response, "_scribd_deadline", None)
+    deadline = raw_deadline if isinstance(raw_deadline, (int, float)) else None
     chunks: list[bytes] = []
     total = 0
+    stop_watcher = threading.Event()
+
+    def interrupt_blocked_read() -> None:
+        while not stop_watcher.is_set():
+            remaining = 0.1 if deadline is None else deadline - time.monotonic()
+            if cancel.is_set() or remaining <= 0:
+                response.close()
+                return
+            stop_watcher.wait(min(0.1, remaining))
+
+    watcher = threading.Thread(target=interrupt_blocked_read, daemon=True)
+    watcher.start()
     try:
         limit = int(max_bytes)
         if limit < 1:
@@ -399,8 +412,19 @@ def _read_response_bytes(
                     t("fetch.too_large", limit=max(1, limit // (1024 * 1024)))
                 )
             chunks.append(chunk)
+        _check_cancel(cancel)
+        if deadline is not None and time.monotonic() > deadline:
+            raise requests.Timeout("Response exceeded its total time limit")
         return b"".join(chunks)
+    except BaseException:
+        if cancel.is_set():
+            raise CancelledError() from None
+        if deadline is not None and time.monotonic() > deadline:
+            raise requests.Timeout("Response exceeded its total time limit") from None
+        raise
     finally:
+        stop_watcher.set()
+        watcher.join(timeout=1)
         response.close()
 
 
