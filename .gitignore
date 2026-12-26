@@ -7,4 +7,5 @@ venv/
 build/
 dist/
 *.spec
+*.egg-info/
 .test-profiles/
