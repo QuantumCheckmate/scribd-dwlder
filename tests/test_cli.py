@@ -197,6 +197,51 @@ class CliTests(unittest.TestCase):
                     cli.main(argv)
                 self.assertIs(argparse._, previous)
 
+    def test_progress_finish_writes_exactly_one_tty_newline(self) -> None:
+        stdout = _LockCheckingStream(_OwnedLock(), tty=True)
+        with redirect_stdout(stdout):
+            printer = cli._ProgressPrinter()
+            printer(25.0, "working")
+            printer.finish()
+            printer.finish()
+
+        self.assertEqual(stdout.getvalue().count("\n"), 1)
+        self.assertTrue(stdout.getvalue().endswith("\n"))
+
+    def test_quiet_progress_printer_never_writes(self) -> None:
+        stdout = _LockCheckingStream(_OwnedLock(), tty=True)
+        with redirect_stdout(stdout):
+            printer = cli._ProgressPrinter(enabled=False)
+            printer(100.0, "hidden")
+            printer.finish()
+            printer.finish()
+
+        self.assertEqual(stdout.getvalue(), "")
+
+    def test_interrupt_and_quiet_paths_finalize_progress_correctly(self) -> None:
+        cases = (
+            ("download_document", ["url"], False, "\n"),
+            ("download_document", ["url", "--quiet"], True, ""),
+            ("download_documents", ["url-0", "url-1", "--quiet"], True, ""),
+        )
+        for download_name, argv, quiet, expected_stdout in cases:
+            with self.subTest(download_name=download_name, quiet=quiet):
+                stdout = _LockCheckingStream(_OwnedLock(), tty=True)
+                stderr = io.StringIO()
+                with (
+                    patch.object(cli, "default_download_dir", return_value="."),
+                    patch.object(
+                        cli, download_name, side_effect=KeyboardInterrupt
+                    ),
+                    redirect_stdout(stdout),
+                    redirect_stderr(stderr),
+                ):
+                    return_code = cli.main(argv)
+
+                self.assertEqual(return_code, 130)
+                self.assertEqual(stdout.getvalue(), expected_stdout)
+                self.assertIn(cli.t("cli.cancelled"), stderr.getvalue())
+
     def test_batch_progress_and_logs_share_one_terminal_lock(self) -> None:
         for tty in (False, True):
             with self.subTest(tty=tty):

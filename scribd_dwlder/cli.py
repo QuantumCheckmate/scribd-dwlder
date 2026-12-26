@@ -82,15 +82,19 @@ def _cancel_on_sigint(cancel: threading.Event) -> Iterator[None]:
 
 
 class _ProgressPrinter:
-    def __init__(self) -> None:
+    def __init__(self, *, enabled: bool = True) -> None:
         self.last_percent = -1
         self.last_message = ""
         self.tty = bool(getattr(sys.stdout, "isatty", lambda: False)())
         self.last_time = 0.0
         self.lock = threading.Lock()
+        self.enabled = enabled
+        self.finished = False
 
     def __call__(self, percent: float, message: str) -> None:
         with self.lock:
+            if not self.enabled:
+                return
             now = time.time()
             rounded = int(percent)
             if self.tty:
@@ -107,7 +111,10 @@ class _ProgressPrinter:
 
     def finish(self) -> None:
         with self.lock:
-            if self.tty:
+            if self.finished:
+                return
+            self.finished = True
+            if self.enabled and self.tty:
                 sys.stdout.write("\n")
                 sys.stdout.flush()
 
@@ -375,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         max_parallel=args.parallel,
     )
 
-    printer = _ProgressPrinter()
+    printer = _ProgressPrinter(enabled=not args.quiet)
     log_line = (lambda _msg: None) if args.quiet else (lambda msg: print(msg, flush=True))
 
     try:
