@@ -101,6 +101,55 @@ class ImageClassificationTests(unittest.TestCase):
                 self.assertTrue(page.is_html)
 
 
+class FontFallbackTests(unittest.TestCase):
+    def test_secondary_font_host_is_tried_after_primary_failure(self) -> None:
+        fonts = {
+            "1": core.FontDef(
+                id="1", short="f", family="ff1", fallback="Arial",
+                weight="normal", style="normal",
+            )
+        }
+        with mock.patch.object(
+            core,
+            "_fetch_font_group",
+            side_effect=["", "@font-face{font-family:ff1;}"],
+        ) as fetch_group:
+            result = core.fetch_font_css(
+                {"1"},
+                fonts,
+                "assets",
+                ["https://html.scribdassets.com", "https://html.scribd.com"],
+                threading.Event(),
+                lambda _message: None,
+                retries=1,
+                timeout=1,
+            )
+
+        self.assertEqual(result, "@font-face{font-family:ff1;}")
+        self.assertEqual(fetch_group.call_count, 2)
+        self.assertEqual(
+            [call.args[2] for call in fetch_group.call_args_list],
+            ["https://html.scribdassets.com", "https://html.scribd.com"],
+        )
+
+    def test_first_working_font_host_stops_fallback(self) -> None:
+        fonts = {
+            "1": core.FontDef(
+                id="1", short="f", family="ff1", fallback="Arial",
+                weight="normal", style="normal",
+            )
+        }
+        with mock.patch.object(
+            core, "_fetch_font_group", return_value="@font-face{font-family:ff1;}"
+        ) as fetch_group:
+            core.fetch_font_css(
+                {"1"}, fonts, "assets",
+                ["https://html.scribdassets.com", "https://html.scribd.com"],
+                threading.Event(), lambda _message: None,
+            )
+        fetch_group.assert_called_once()
+
+
 class PdfFidelityTests(unittest.TestCase):
     def test_transparent_fallback_image_is_composited_over_white(self) -> None:
         with TemporaryDirectory() as temp_dir:

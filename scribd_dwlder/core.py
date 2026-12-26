@@ -948,15 +948,18 @@ def fetch_font_css(
     if not keys:
         return ""
 
-    host = hosts[0]
     chunk_size = 60
     parts: list[str] = []
     for start in range(0, len(keys), chunk_size):
         chunk = keys[start:start + chunk_size]
-        parts.append(
-            _fetch_font_group(chunk, prefix, host, cancel, log, retries, timeout)
-        )
-    return "\n".join(part for part in parts if part)
+        for host in hosts:
+            css = _fetch_font_group(
+                chunk, prefix, host, cancel, log, retries, timeout
+            )
+            if css:
+                parts.append(css)
+                break
+    return "\n".join(parts)
 
 
 def _safe_font_family(value: str, fallback: str) -> str:
