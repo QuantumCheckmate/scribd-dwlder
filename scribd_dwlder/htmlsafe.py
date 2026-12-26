@@ -114,6 +114,10 @@ def is_safe_scribd_url(url: str, *, allow_relative: bool = False) -> bool:
         return allow_relative and not value.startswith(("\\", "../", "/../"))
     if scheme not in {"http", "https"}:
         return False
+    # Scribd hosts are DNS names, never IP literals. Older Python releases can
+    # accept a bracketed non-IP host and expose its text as a normal hostname.
+    if "[" in parsed.netloc or "]" in parsed.netloc:
+        return False
     if port not in {None, 80, 443}:
         return False
     return _allowed_host(hostname)
