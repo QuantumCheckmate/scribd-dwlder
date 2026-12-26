@@ -52,6 +52,9 @@ FIELD_ORDER = {
         "max_parallel",
         "render_timeout",
         "max_response_bytes",
+        "max_document_bytes",
+        "max_temp_bytes",
+        "max_pages",
     ),
     models.DownloadResult: ("path", "title", "page_count", "elapsed", "text_pages", "image_pages"),
     models.DownloadJob: ("url", "output_dir", "output_name"),
@@ -189,6 +192,9 @@ def test_download_options_defaults():
         max_parallel=2,
         render_timeout=300,
         max_response_bytes=128 * 1024 * 1024,
+        max_document_bytes=512 * 1024 * 1024,
+        max_temp_bytes=1024 * 1024 * 1024,
+        max_pages=5000,
     )
 
 
@@ -202,6 +208,9 @@ def test_download_options_defaults():
         "max_parallel",
         "render_timeout",
         "max_response_bytes",
+        "max_document_bytes",
+        "max_temp_bytes",
+        "max_pages",
     ),
 )
 @pytest.mark.parametrize("value", (0, -1, 1.5, "2", True))

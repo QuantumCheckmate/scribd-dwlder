@@ -74,6 +74,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Se contactează Scribd: {url}",
     "doc.contacting_progress": "Se contactează Scribd…",
     "doc.loaded": "Încărcat: {url}",
+    "doc.too_many_pages": "Documentul are {total} pagini; limita este {limit}.",
+    "doc.response_budget": "Documentul a depășit limita de {limit} MiB de date descărcate.",
+    "doc.temp_budget": "Documentul a depășit limita de {limit} MiB de stocare temporară.",
     "doc.no_pages": (
         "Nu s-au găsit pagini descărcabile pe acea pagină Scribd. "
         "Documentul poate fi privat, eliminat sau indisponibil."

@@ -35,7 +35,6 @@ import traceback
 from concurrent.futures import (
     FIRST_COMPLETED,
     ThreadPoolExecutor,
-    as_completed,
     wait,
 )
 from pathlib import Path
@@ -1839,6 +1838,60 @@ def _shutdown_executor(executor: ThreadPoolExecutor) -> None:
     executor.shutdown(wait=True, cancel_futures=True)
 
 
+def _bounded_results(executor, items, function, max_pending: int):
+    """Yield completed item results while keeping only bounded queued work."""
+    iterator = iter(items)
+    futures = {}
+    exhausted = False
+
+    def submit_one() -> bool:
+        nonlocal exhausted
+        try:
+            item = next(iterator)
+        except StopIteration:
+            exhausted = True
+            return False
+        futures[executor.submit(function, item)] = item
+        return True
+
+    while not exhausted and len(futures) < max_pending:
+        submit_one()
+    while futures:
+        completed, _pending = wait(futures, return_when=FIRST_COMPLETED)
+        for future in completed:
+            item = futures.pop(future)
+            yield item, future.result()
+            if not exhausted and len(futures) < max_pending:
+                submit_one()
+
+
+class _ByteBudget:
+    """Thread-safe aggregate byte accounting for one document operation."""
+
+    def __init__(self, limit: int, message_key: str) -> None:
+        self.limit = limit
+        self.message_key = message_key
+        self.used = 0
+        self._lock = threading.Lock()
+
+    def charge(self, amount: int) -> None:
+        if amount <= 0:
+            return
+        with self._lock:
+            if self.used + amount > self.limit:
+                limit_mb = max(1, (self.limit + 1024 * 1024 - 1) // (1024 * 1024))
+                raise DownloadError(t(self.message_key, limit=limit_mb))
+            self.used += amount
+
+    def enforce_total(self, actual: int) -> None:
+        """Reconcile accounting with real files after conversion/assembly."""
+        with self._lock:
+            if actual > self.limit:
+                limit_mb = max(1, (self.limit + 1024 * 1024 - 1) // (1024 * 1024))
+                raise DownloadError(t(self.message_key, limit=limit_mb))
+            self.used = max(self.used, actual)
+
+
 def download_document(
     url_text: str,
     output_dir: str | os.PathLike,
@@ -1862,6 +1915,8 @@ def download_document(
     log = log or _noop
     cancel = cancel_event or threading.Event()
     started = time.monotonic()
+    response_budget = _ByteBudget(options.max_document_bytes, "doc.response_budget")
+    temp_budget = _ByteBudget(options.max_temp_bytes, "doc.temp_budget")
 
     url, doc_id = normalize_scribd_url(url_text)
     log(t("doc.contacting_log", url=url))
@@ -1876,12 +1931,15 @@ def download_document(
         timeout=options.timeout,
         max_bytes=options.max_response_bytes,
     )
+    response_budget.charge(len(html.encode("utf-8")))
     if final_url and final_url != url:
         log(t("doc.loaded", url=final_url))
 
     pages, fonts, asset_prefix, font_hosts, title = parse_document_html(html)
     if not pages:
         raise DownloadError(t("doc.no_pages"))
+    if len(pages) > options.max_pages:
+        raise DownloadError(t("doc.too_many_pages", total=len(pages), limit=options.max_pages))
     if any(p.width <= 0 or p.height <= 0 for p in pages):
         # Fall back to the most common page size for malformed entries.
         sizes = [p for p in pages if p.width > 0 and p.height > 0]
@@ -1931,23 +1989,25 @@ def download_document(
         # ---- 1. Page bodies (JSONP) -------------------------------------
         progress(4.0, t("doc.page_data_progress", done=0, total=total))
         executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
-        futures = {
-            executor.submit(
-                _fetch_page_body,
+        done = 0
+
+        def fetch_page(page: Page) -> str:
+            return _fetch_page_body(
                 page,
                 cancel,
                 options.retries,
                 options.timeout,
                 options.max_response_bytes,
-            ): page
-            for page in pages
-        }
-        done = 0
+            )
+
         try:
-            for future in as_completed(futures):
+            results = _bounded_results(
+                executor, pages, fetch_page, max_pending=options.workers * 2
+            )
+            for page, body in results:
                 _check_cancel(cancel)
-                page = futures[future]
-                page.body_html = future.result()
+                page.body_html = body
+                response_budget.charge(len(body.encode("utf-8")))
                 done += 1
                 progress(
                     4.0 + 18.0 * done / total,
@@ -1996,10 +2056,11 @@ def download_document(
                 timeout=options.timeout,
                 max_bytes=options.max_response_bytes,
             )
+        response_budget.charge(len(font_css.encode("utf-8")))
         font_rules = _build_font_rules(used_font_ids, fonts)
-        (temp_dir / "fonts.css").write_text(
-            (font_css + "\n" + font_rules).strip() + "\n", encoding="utf-8"
-        )
+        font_file_contents = (font_css + "\n" + font_rules).strip() + "\n"
+        temp_budget.charge(len(font_file_contents.encode("utf-8")))
+        (temp_dir / "fonts.css").write_text(font_file_contents, encoding="utf-8")
 
         # ---- 3. Images ---------------------------------------------------
         all_image_urls: list[str] = []
@@ -2018,24 +2079,32 @@ def download_document(
                 t("doc.images_progress", done=0, total=len(all_image_urls)),
             )
             executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
-            img_futures = {
-                executor.submit(
-                    download_image,
+            img_done = 0
+
+            def fetch_image(image_url: str) -> str:
+                return download_image(
                     image_url,
                     temp_dir,
                     cancel,
                     options.retries,
                     options.timeout,
                     options.max_response_bytes,
-                ): image_url
-                for image_url in all_image_urls
-            }
-            img_done = 0
+                )
+
             try:
-                for future in as_completed(img_futures):
+                results = _bounded_results(
+                    executor,
+                    all_image_urls,
+                    fetch_image,
+                    max_pending=options.workers * 2,
+                )
+                for image_url, local_name in results:
                     _check_cancel(cancel)
-                    image_url = img_futures[future]
-                    downloaded[image_url] = future.result()
+                    downloaded[image_url] = local_name
+                    image_path = temp_dir / local_name
+                    image_size = image_path.stat().st_size if image_path.is_file() else 0
+                    response_budget.charge(image_size)
+                    temp_budget.charge(image_size)
                     img_done += 1
                     progress(
                         27.0 + 29.0 * img_done / len(all_image_urls),
@@ -2100,6 +2169,7 @@ def download_document(
                 profile_lock = None
 
             rendered_pages = 0
+            charged_render_paths: set[Path] = set()
             for batch_index, batch in enumerate(batches, 1):
                 _check_cancel(cancel)
                 progress(
@@ -2120,6 +2190,14 @@ def download_document(
                     options,
                 )
                 _check_cancel(cancel)
+                for rendered_path in {item[0] for item in rendered_map.values()}:
+                    if rendered_path in charged_render_paths:
+                        continue
+                    charged_render_paths.add(rendered_path)
+                    temp_budget.charge(rendered_path.stat().st_size)
+                    html_path = rendered_path.with_suffix(".html")
+                    if html_path.is_file():
+                        temp_budget.charge(html_path.stat().st_size)
                 rendered.update(rendered_map)
                 rendered_pages += len(batch)
                 progress(
@@ -2148,6 +2226,9 @@ def download_document(
                 title,
                 cancel,
                 progress,
+            )
+            temp_budget.enforce_total(
+                sum(path.stat().st_size for path in temp_dir.rglob("*") if path.is_file())
             )
             _check_cancel(cancel)
             while not _publish_download_no_replace(part_path, final_path):

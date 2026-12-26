@@ -69,6 +69,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Contacting Scribd: {url}",
     "doc.contacting_progress": "Contacting Scribd…",
     "doc.loaded": "Loaded: {url}",
+    "doc.too_many_pages": "The document has {total} pages; the limit is {limit}.",
+    "doc.response_budget": "The document exceeded its {limit} MiB downloaded-data limit.",
+    "doc.temp_budget": "The document exceeded its {limit} MiB temporary-storage limit.",
     "doc.no_pages": (
         "No downloadable pages were found on that Scribd page. "
         "The document may be private, removed or unavailable."

@@ -67,6 +67,10 @@ class DownloadOptions:
     render_timeout: int = 300
     # Maximum decompressed size allowed for one document/page/image/font asset.
     max_response_bytes: int = 128 * 1024 * 1024
+    # Aggregate retained response bytes and temporary assets for one document.
+    max_document_bytes: int = 512 * 1024 * 1024
+    max_temp_bytes: int = 1024 * 1024 * 1024
+    max_pages: int = 5000
 
     def __post_init__(self) -> None:
         for name in (
@@ -77,6 +81,9 @@ class DownloadOptions:
             "max_parallel",
             "render_timeout",
             "max_response_bytes",
+            "max_document_bytes",
+            "max_temp_bytes",
+            "max_pages",
         ):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:

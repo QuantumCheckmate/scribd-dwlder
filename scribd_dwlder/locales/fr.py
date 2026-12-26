@@ -74,6 +74,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Connexion à Scribd : {url}",
     "doc.contacting_progress": "Connexion à Scribd…",
     "doc.loaded": "Chargé : {url}",
+    "doc.too_many_pages": "Le document contient {total} pages ; la limite est {limit}.",
+    "doc.response_budget": "Le document a dépassé sa limite de {limit} Mio de données téléchargées.",
+    "doc.temp_budget": "Le document a dépassé sa limite de {limit} Mio de stockage temporaire.",
     "doc.no_pages": (
         "Aucune page téléchargeable n’a été trouvée sur cette page Scribd. "
         "Le document est peut-être privé, supprimé ou indisponible."
