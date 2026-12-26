@@ -100,6 +100,9 @@ The rendering boundary includes:
 - Full-input Scribd URL validation and lookalike-host rejection.
 - HTTP/HTTPS asset allowlists for Scribd and Scribd Assets hosts.
 - Manual redirect handling so every target is validated before a request is made.
+- Streamed response bodies with a default 128 MiB decompressed per-asset limit,
+  cancellation checks between chunks, total transfer deadlines, and deterministic
+  response closure. The limit is configurable through `DownloadOptions`.
 - Parser-based HTML element/attribute allowlists rather than regex-only script removal.
 - Removal of event handlers, active elements, navigation, forms, and unsafe CSS properties.
 - Font CSS restricted to `@font-face` rules with embedded data resources.
