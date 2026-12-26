@@ -137,7 +137,8 @@ options and the complete queue (including per-item folders, file names and
 failed items) are saved when you close the window (in
 `%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and restored the next
 time you launch the app. `SCRIBD_CONFIG_PATH` can override the settings file.
-Items that were still running when the window closed are restored as queued.
+Active downloads are cancelled before shutdown; cancelled or otherwise
+unfinished items remain runnable and are restored on the next launch.
 If settings cannot be written, the application reports the error instead of
 closing silently with unsaved queue changes.
 

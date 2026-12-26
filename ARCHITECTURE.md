@@ -80,7 +80,7 @@ flowchart TD
 - Core callbacks place events on a `queue.Queue`; the Tk thread polls it every 80 ms.
 - Every batch has a monotonically increasing run ID. Events from old runs are discarded.
 - Global cancellation, per-item cancellation, and pause use `threading.Event` objects.
-- Closing during a run requests cancellation and defers settings persistence/window destruction until the terminal event.
+- Closing during a run or asynchronous PDF operation keeps polling active and defers settings persistence/window destruction until the terminal event.
 - PDF merge and page export use separate operation IDs and background threads so large files do not block Tk painting and input.
 
 ### Core

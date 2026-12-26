@@ -257,6 +257,43 @@ class GuiReliabilityTests(unittest.TestCase):
                 all(not Path(worker.kwargs["args"][1]).exists() for worker in ThreadHarness.created)
             )
 
+    def test_close_waits_for_async_pdf_operation(self) -> None:
+        app = self.make_gui()
+        app._pdf_operation_busy = True
+        app._save_settings = mock.Mock(return_value=True)
+
+        app._on_close()
+
+        self.assertTrue(app._closing)
+        app._save_settings.assert_not_called()
+        app._finish_pending_close()
+        app._save_settings.assert_not_called()
+        app._pdf_operation_busy = False
+        app._finish_pending_close()
+        app._save_settings.assert_called_once_with()
+        self.root.destroy.assert_called_once_with()
+
+    def test_pdf_terminal_event_finishes_pending_close(self) -> None:
+        app = self.make_gui()
+        app._closing = True
+        app._pdf_operation_busy = True
+        app._pdf_operation_id = 3
+        app._handle_pdf_operation_done = mock.Mock()
+        app._finish_pending_close = mock.Mock()
+        app.queue.put(
+            gui.PdfOperationDoneEvent(
+                operation_id=3,
+                operation="merge",
+                result=Path("merged.pdf"),
+                context={"count": 2},
+            )
+        )
+
+        app._poll_queue()
+
+        app._handle_pdf_operation_done.assert_called_once()
+        app._finish_pending_close.assert_called_once_with()
+
     def test_batch_error_preserves_cancelled_tasks(self) -> None:
         app = self.make_gui()
         cancelled = gui.QueueTask(id=1, url="one", status="Cancelled", message="Cancelled")

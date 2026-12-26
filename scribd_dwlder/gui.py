@@ -2744,6 +2744,7 @@ class ScribdDownloaderGUI:
                 except queue.Empty:
                     break
                 terminal = False
+                pdf_terminal = False
                 try:
                     if isinstance(event, BatchEvent):
                         if event.run_id != self._run_id:
@@ -2766,6 +2767,7 @@ class ScribdDownloaderGUI:
                         elif isinstance(event, BatchErrorEvent):
                             self._handle_batch_error(event.message, event.details)
                     elif isinstance(event, PdfOperationEvent):
+                        pdf_terminal = True
                         if isinstance(event, PdfOperationDoneEvent):
                             self._handle_pdf_operation_done(
                                 event.operation_id,
@@ -2790,8 +2792,12 @@ class ScribdDownloaderGUI:
                         pass
                     if terminal:
                         self._recover_failed_terminal_event(exc)
+                    elif pdf_terminal and self._pdf_operation_busy:
+                        self._pdf_operation_busy = False
+                        self._update_queue_controls()
+                        self._update_footer_buttons()
                 finally:
-                    if terminal:
+                    if terminal or pdf_terminal:
                         self._finish_pending_close()
         finally:
             self._poll_after_id = None
@@ -3415,7 +3421,7 @@ class ScribdDownloaderGUI:
         return False
 
     def _finish_pending_close(self) -> None:
-        if not self._closing or self.busy:
+        if not self._closing or self.busy or self._pdf_operation_busy:
             return
         if not self._save_settings():
             self._closing = False
@@ -3431,6 +3437,11 @@ class ScribdDownloaderGUI:
 
     def _on_close(self) -> None:
         if self._closing:
+            return
+        if self._pdf_operation_busy:
+            # PDF operations are short and cannot be interrupted safely. Keep
+            # polling so their temporary file is cleaned before shutdown.
+            self._closing = True
             return
         if self.busy:
             if not messagebox.askyesno(
