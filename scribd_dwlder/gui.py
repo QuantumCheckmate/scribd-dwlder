@@ -56,84 +56,90 @@ from .gui_state import (
 
 THEMES = {
     "dark": {
-        "bg": "#0f172a",
+        "bg": "#0b1220",
+        "surface": "#121e31",
+        "surface_alt": "#18263c",
+        "border": "#263751",
         "title": "#f8fafc",
-        "text": "#e5e7eb",
-        "heading": "#cbd5e1",
-        "text_muted": "#94a3b8",
-        "accent": "#3b82f6",
-        "accent_hover": "#2563eb",
-        "accent_disabled": "#1e3a8a",
-        "accent_disabled_fg": "#bfdbfe",
-        "success": "#34d399",
-        "danger": "#f87171",
-        "entry_bg": "#111c31",
-        "entry_disabled_bg": "#0b1220",
-        "entry_fg": "#f8fafc",
-        "entry_disabled_fg": "#64748b",
-        "entry_border": "#334155",
-        "button_bg": "#1e293b",
-        "button_hover": "#334155",
-        "button_fg": "#e2e8f0",
-        "button_border": "#334155",
-        "button_disabled_bg": "#172033",
-        "button_disabled_fg": "#64748b",
-        "progress_trough": "#1e293b",
-        "log_bg": "#0b1220",
-        "log_border": "#243044",
-        "scrollbar_bg": "#334155",
-        "scrollbar_hover": "#475569",
-        "scrollbar_trough": "#0b1220",
-        "scrollbar_fg": "#cbd5e1",
-        "toggle_off": "#475569",
+        "text": "#dbe5f1",
+        "heading": "#edf2f7",
+        "text_muted": "#8fa3bd",
+        "accent": "#5b8def",
+        "accent_hover": "#76a3f7",
+        "accent_disabled": "#263c63",
+        "accent_disabled_fg": "#8fa9cf",
+        "success": "#43d7a0",
+        "danger": "#fb8491",
+        "entry_bg": "#0d1829",
+        "entry_disabled_bg": "#111b2b",
+        "entry_fg": "#edf4ff",
+        "entry_disabled_fg": "#647690",
+        "entry_border": "#2b3b53",
+        "button_bg": "#1b2a40",
+        "button_hover": "#263955",
+        "button_fg": "#e3ebf7",
+        "button_border": "#30435f",
+        "button_disabled_bg": "#152238",
+        "button_disabled_fg": "#63748d",
+        "progress_trough": "#26354a",
+        "log_bg": "#0d1829",
+        "log_border": "#2b3b53",
+        "scrollbar_bg": "#30435f",
+        "scrollbar_hover": "#435a78",
+        "scrollbar_trough": "#0d1829",
+        "scrollbar_fg": "#b7c6da",
+        "toggle_off": "#435a78",
         "toggle_knob": "#ffffff",
-        "tree_bg": "#0b1220",
-        "tree_fg": "#e5e7eb",
-        "tree_border": "#243044",
-        "tree_heading_bg": "#172033",
-        "tree_heading_fg": "#cbd5e1",
-        "tree_select_bg": "#1d4ed8",
+        "tree_bg": "#0d1829",
+        "tree_fg": "#dbe5f1",
+        "tree_border": "#2b3b53",
+        "tree_heading_bg": "#18263c",
+        "tree_heading_fg": "#b7c6da",
+        "tree_select_bg": "#234d85",
         "tree_select_fg": "#ffffff",
     },
     "light": {
-        "bg": "#f3f5f9",
-        "title": "#111827",
-        "text": "#111827",
-        "heading": "#374151",
-        "text_muted": "#6b7280",
-        "accent": "#2563eb",
-        "accent_hover": "#1d4ed8",
-        "accent_disabled": "#93c5fd",
-        "accent_disabled_fg": "#e0e7ff",
-        "success": "#047857",
-        "danger": "#b91c1c",
-        "entry_bg": "#ffffff",
-        "entry_disabled_bg": "#eef1f6",
-        "entry_fg": "#111827",
-        "entry_disabled_fg": "#9ca3af",
-        "entry_border": "#cbd5e1",
-        "button_bg": "#ffffff",
-        "button_hover": "#eef2f7",
-        "button_fg": "#1f2937",
-        "button_border": "#cbd5e1",
-        "button_disabled_bg": "#f1f5f9",
-        "button_disabled_fg": "#9ca3af",
-        "progress_trough": "#dbe2ec",
-        "log_bg": "#ffffff",
-        "log_border": "#dfe4ec",
-        "scrollbar_bg": "#cbd5e1",
-        "scrollbar_hover": "#94a3b8",
-        "scrollbar_trough": "#eef1f6",
-        "scrollbar_fg": "#475569",
-        "toggle_off": "#cbd5e1",
+        "bg": "#f3f6fb",
+        "surface": "#ffffff",
+        "surface_alt": "#f7f9fc",
+        "border": "#dfe6f0",
+        "title": "#142038",
+        "text": "#27364a",
+        "heading": "#17233a",
+        "text_muted": "#64748b",
+        "accent": "#356fe5",
+        "accent_hover": "#285ec9",
+        "accent_disabled": "#b9cef5",
+        "accent_disabled_fg": "#f0f5ff",
+        "success": "#087f5b",
+        "danger": "#c0364b",
+        "entry_bg": "#fbfcfe",
+        "entry_disabled_bg": "#eef2f7",
+        "entry_fg": "#17233a",
+        "entry_disabled_fg": "#94a3b8",
+        "entry_border": "#d3ddea",
+        "button_bg": "#f8fafc",
+        "button_hover": "#eaf0f8",
+        "button_fg": "#27364a",
+        "button_border": "#d3ddea",
+        "button_disabled_bg": "#f1f4f8",
+        "button_disabled_fg": "#9aa8ba",
+        "progress_trough": "#e2e8f1",
+        "log_bg": "#fbfcfe",
+        "log_border": "#d9e2ee",
+        "scrollbar_bg": "#cbd5e3",
+        "scrollbar_hover": "#a9b8cb",
+        "scrollbar_trough": "#f1f4f8",
+        "scrollbar_fg": "#52657e",
+        "toggle_off": "#b9c5d5",
         "toggle_knob": "#ffffff",
-        "tree_bg": "#ffffff",
-        "tree_fg": "#111827",
-        "tree_border": "#dfe4ec",
-        "tree_heading_bg": "#eef2f7",
-        "tree_heading_fg": "#374151",
-        "tree_select_bg": "#dbeafe",
-        "tree_select_fg": "#111827",
+        "tree_bg": "#fbfcfe",
+        "tree_fg": "#27364a",
+        "tree_border": "#d9e2ee",
+        "tree_heading_bg": "#f0f4f9",
+        "tree_heading_fg": "#52657e",
+        "tree_select_bg": "#dfeaff",
+        "tree_select_fg": "#17233a",
     },
 }
 DEFAULT_THEME = "dark"
@@ -142,6 +148,10 @@ MAX_PARALLEL_LIMIT = 8
 DEFAULT_WORKERS = 8
 DEFAULT_BATCH_SIZE = 20
 DEFAULT_NAME_LABEL = "Default (document title)"
+MIN_WINDOW_WIDTH = 840
+MIN_WINDOW_HEIGHT = 940
+DEFAULT_WINDOW_WIDTH = 1000
+DEFAULT_WINDOW_HEIGHT = 1000
 
 
 def _clamp_int(raw, default: int, low: int, high: int) -> int:
@@ -344,9 +354,35 @@ class ScribdDownloaderGUI:
             "heading": ("bg", "heading"),
             "status": ("bg", "heading"),
             "percent": ("bg", "accent"),
+            "card_text": ("surface", "text"),
+            "card_muted": ("surface", "text_muted"),
+            "card_heading": ("surface", "heading"),
+            "card_status": ("surface", "heading"),
+            "card_percent": ("surface", "accent"),
         }
         bg_key, fg_key = mapping.get(role, ("bg", "text"))
         return palette[bg_key], palette[fg_key]
+
+    def _make_card(
+        self, parent: tk.Misc, padding=(18, 16)
+    ) -> tuple[tk.Frame, ttk.Frame]:
+        """Create a bordered section with a consistently themed interior."""
+        palette = self._palette()
+        card = tk.Frame(
+            parent,
+            bg=palette["surface"],
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=palette["border"],
+            highlightcolor=palette["border"],
+        )
+        self._themed.append((card, "card", ""))
+        body = ttk.Frame(card, style="Card.TFrame", padding=padding)
+        body.pack(fill="both", expand=True)
+        return card, body
+
+    def _card_frame(self, parent: tk.Misc, **kwargs) -> ttk.Frame:
+        return ttk.Frame(parent, style="Card.TFrame", **kwargs)
 
     def _make_label(
         self, parent: tk.Misc, text: str, role: str = "text", **kwargs
@@ -511,11 +547,12 @@ class ScribdDownloaderGUI:
 
         style = self.style
         style.configure("TFrame", background=palette["bg"])
+        style.configure("Card.TFrame", background=palette["surface"])
 
         style.configure(
             "TButton",
-            font=(FONT_FAMILY, 10),
-            padding=(10, 4),
+            font=(FONT_FAMILY, 9),
+            padding=(11, 6),
             background=palette["button_bg"],
             foreground=palette["button_fg"],
             bordercolor=palette["button_border"],
@@ -549,8 +586,30 @@ class ScribdDownloaderGUI:
         )
 
         style.configure(
+            "Danger.TButton",
+            foreground=palette["danger"],
+        )
+        style.map(
+            "Danger.TButton",
+            background=[
+                ("disabled", palette["button_disabled_bg"]),
+                ("pressed", palette["button_hover"]),
+                ("active", palette["button_hover"]),
+            ],
+            foreground=[
+                ("disabled", palette["button_disabled_fg"]),
+                ("active", palette["danger"]),
+            ],
+            bordercolor=[
+                ("disabled", palette["button_border"]),
+                ("focus", palette["danger"]),
+                ("active", palette["danger"]),
+            ],
+        )
+
+        style.configure(
             "TEntry",
-            padding=(6, 4),
+            padding=(8, 6),
             fieldbackground=palette["entry_bg"],
             foreground=palette["entry_fg"],
             insertcolor=palette["entry_fg"],
@@ -578,7 +637,7 @@ class ScribdDownloaderGUI:
         style.configure(
             "TCombobox",
             font=(FONT_FAMILY, 10),
-            padding=(6, 3),
+            padding=(7, 5),
             arrowsize=12,
             fieldbackground=palette["entry_bg"],
             background=palette["button_bg"],
@@ -628,7 +687,7 @@ class ScribdDownloaderGUI:
             bordercolor=palette["progress_trough"],
             lightcolor=palette["accent"],
             darkcolor=palette["accent"],
-            thickness=10,
+            thickness=6,
             borderwidth=0,
         )
 
@@ -671,7 +730,7 @@ class ScribdDownloaderGUI:
             darkcolor=palette["tree_border"],
             borderwidth=0,
             relief="flat",
-            rowheight=26,
+            rowheight=30,
             font=(FONT_FAMILY, 9),
         )
         style.map(
@@ -688,7 +747,7 @@ class ScribdDownloaderGUI:
             darkcolor=palette["tree_border"],
             relief="flat",
             borderwidth=0,
-            padding=(6, 5),
+            padding=(8, 7),
             font=(FONT_FAMILY, 9, "bold"),
         )
         style.map(
@@ -705,14 +764,25 @@ class ScribdDownloaderGUI:
                     bg, fg = self._label_colors(role)
                     widget.configure(bg=bg, fg=fg)
                 elif kind == "checkbutton":
+                    background = (
+                        palette["surface"] if role == "card" else palette["bg"]
+                    )
                     widget.configure(
-                        bg=palette["bg"],
+                        bg=background,
                         fg=palette["text"],
-                        activebackground=palette["bg"],
-                        activeforeground=palette["text"],
+                        activebackground=background,
+                        activeforeground=palette["heading"],
                         selectcolor=palette["entry_bg"],
                         disabledforeground=palette["text_muted"],
                     )
+                elif kind == "card":
+                    widget.configure(
+                        bg=palette["surface"],
+                        highlightbackground=palette["border"],
+                        highlightcolor=palette["border"],
+                    )
+                elif kind == "brand_icon":
+                    widget.configure(bg=palette["accent"], fg="#ffffff")
                 elif kind == "log_frame":
                     widget.configure(
                         bg=palette["log_bg"],
@@ -793,7 +863,13 @@ class ScribdDownloaderGUI:
     def _configure_window(self) -> None:
         self.root.title(APP_NAME)
         self.root.configure(bg=self._palette()["bg"])
-        self.root.minsize(760, 650)
+        screen_w = self.root.winfo_screenwidth()
+        screen_h = self.root.winfo_screenheight()
+        available_w = max(640, screen_w - 80)
+        available_h = max(600, screen_h - 80)
+        min_width = min(MIN_WINDOW_WIDTH, available_w)
+        min_height = min(MIN_WINDOW_HEIGHT, available_h)
+        self.root.minsize(min_width, min_height)
         try:
             dpi = float(self.root.winfo_fpixels("1i"))
             if dpi > 0:
@@ -805,9 +881,7 @@ class ScribdDownloaderGUI:
         # "clam" exposes the styling options used by both palettes.
         self.style.theme_use("clam")
 
-        width, height = 920, 770
-        screen_w = self.root.winfo_screenwidth()
-        screen_h = self.root.winfo_screenheight()
+        width, height = DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT
         window = self._saved_settings.get("window")
         if isinstance(window, dict):
             try:
@@ -815,35 +889,50 @@ class ScribdDownloaderGUI:
                 saved_h = int(window.get("height", height))
             except (TypeError, ValueError):
                 saved_w = saved_h = 0
-            if saved_w >= 760 and saved_h >= 650:
+            if saved_w >= MIN_WINDOW_WIDTH and saved_h >= MIN_WINDOW_HEIGHT:
                 width, height = saved_w, saved_h
-        width = min(width, max(760, screen_w - 80))
-        height = min(height, max(650, screen_h - 80))
+        width = min(max(width, min_width), available_w)
+        height = min(max(height, min_height), available_h)
         x = max(0, (screen_w - width) // 2)
         y = max(0, (screen_h - height) // 3)
         self.root.geometry(f"{width}x{height}+{x}+{y}")
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _build_ui(self) -> None:
-        outer = ttk.Frame(self.root, padding=(24, 18, 24, 16))
+        outer = ttk.Frame(self.root, padding=(24, 20, 24, 18))
         outer.grid(row=0, column=0, sticky="nsew")
         self.root.grid_rowconfigure(0, weight=1)
         self.root.grid_columnconfigure(0, weight=1)
         outer.grid_columnconfigure(0, weight=1)
-        outer.grid_rowconfigure(9, weight=3)   # download queue
-        outer.grid_rowconfigure(14, weight=2)  # activity log
+        outer.grid_rowconfigure(2, weight=3)  # download queue
+        outer.grid_rowconfigure(4, weight=2)  # activity log
 
-        # Header with language selector and theme toggle
+        # Brand header, language selector, and theme toggle.
         header = ttk.Frame(outer)
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         header.grid_columnconfigure(0, weight=1)
-        title_col = ttk.Frame(header)
-        title_col.grid(row=0, column=0, sticky="w")
+        brand = ttk.Frame(header)
+        brand.grid(row=0, column=0, sticky="w")
+        palette = self._palette()
+        self.brand_icon = tk.Label(
+            brand,
+            text="S",
+            width=2,
+            bg=palette["accent"],
+            fg="#ffffff",
+            font=(FONT_FAMILY, 18, "bold"),
+            padx=3,
+            pady=3,
+        )
+        self._themed.append((self.brand_icon, "brand_icon", ""))
+        self.brand_icon.pack(side="left")
+        title_col = ttk.Frame(brand)
+        title_col.pack(side="left", padx=(14, 0))
         self._make_label(
             title_col,
             APP_NAME,
             "title",
-            font=(FONT_FAMILY, 20, "bold"),
+            font=(FONT_FAMILY, 21, "bold"),
         ).pack(anchor="w")
         self.title_label = self._make_label(
             title_col,
@@ -851,31 +940,31 @@ class ScribdDownloaderGUI:
             "muted",
             font=(FONT_FAMILY, 10),
         )
-        self.title_label.pack(anchor="w", pady=(2, 0))
+        self.title_label.pack(anchor="w", pady=(3, 0))
 
         controls = ttk.Frame(header)
-        controls.grid(row=0, column=1, sticky="ne")
+        controls.grid(row=0, column=1, sticky="ne", padx=(20, 0))
         lang_row = ttk.Frame(controls)
         lang_row.pack(anchor="e")
         self.language_label = self._make_label(
             lang_row,
             t("gui.language"),
-            "text",
-            font=(FONT_FAMILY, 10),
+            "muted",
+            font=(FONT_FAMILY, 9),
         )
-        self.language_label.pack(side="left", padx=(0, 6))
+        self.language_label.pack(side="left", padx=(0, 8))
         self.language_combo = ttk.Combobox(
             lang_row,
             textvariable=self.language_var,
             values=list(LANGUAGES.values()),
             state="readonly",
             width=10,
-            font=(FONT_FAMILY, 10),
+            font=(FONT_FAMILY, 9),
         )
         self.language_combo.pack(side="left")
         self.language_combo.bind("<<ComboboxSelected>>", self._on_language_selected)
         toggle = ttk.Frame(controls)
-        toggle.pack(anchor="e", pady=(6, 0))
+        toggle.pack(anchor="e", pady=(8, 0))
         self.theme_canvas = tk.Canvas(
             toggle,
             width=46,
@@ -888,13 +977,9 @@ class ScribdDownloaderGUI:
         self.theme_canvas.pack(side="left")
         self.theme_label = self._make_label(
             toggle,
-            t(
-                "gui.theme_dark"
-                if self.theme_name == "dark"
-                else "gui.theme_light"
-            ),
+            t("gui.theme_dark" if self.theme_name == "dark" else "gui.theme_light"),
             "text",
-            font=(FONT_FAMILY, 10, "bold"),
+            font=(FONT_FAMILY, 9, "bold"),
             cursor="hand2",
         )
         self.theme_label.pack(side="left", padx=(8, 0))
@@ -903,15 +988,18 @@ class ScribdDownloaderGUI:
         self.theme_canvas.bind("<Return>", self._toggle_theme)
         self.theme_label.bind("<Button-1>", self._toggle_theme)
 
-        # Document links input
-        links_header = ttk.Frame(outer)
-        links_header.grid(row=1, column=0, sticky="ew")
+        # Source links, shared destination, and completion preferences.
+        source_card, source = self._make_card(outer)
+        source_card.grid(row=1, column=0, sticky="ew")
+        source.grid_columnconfigure(0, weight=1)
+        links_header = self._card_frame(source)
+        links_header.grid(row=0, column=0, sticky="ew")
         links_header.grid_columnconfigure(0, weight=1)
         self.links_heading_label = self._make_label(
             links_header,
             t("gui.links_heading"),
-            "heading",
-            font=(FONT_FAMILY, 10, "bold"),
+            "card_heading",
+            font=(FONT_FAMILY, 11, "bold"),
         )
         self.links_heading_label.grid(row=0, column=0, sticky="w")
         self.load_links_btn = ttk.Button(
@@ -920,158 +1008,82 @@ class ScribdDownloaderGUI:
             command=self._load_links,
         )
         self.load_links_btn.grid(row=0, column=1, sticky="e")
-        links_row = ttk.Frame(outer)
-        links_row.grid(row=2, column=0, sticky="ew", pady=(5, 3))
+
+        links_row = self._card_frame(source)
+        links_row.grid(row=1, column=0, sticky="ew", pady=(8, 5))
         links_row.grid_columnconfigure(0, weight=1)
-        p = self._palette()
         self.links_text = tk.Text(
             links_row,
-            height=3,
+            height=2,
             wrap="none",
             font=(FONT_FAMILY, 10),
-            bg=p["entry_bg"],
-            fg=p["entry_fg"],
-            insertbackground=p["entry_fg"],
-            selectbackground=p["accent"],
+            bg=palette["entry_bg"],
+            fg=palette["entry_fg"],
+            insertbackground=palette["entry_fg"],
+            selectbackground=palette["accent"],
             selectforeground="#ffffff",
             relief="flat",
             bd=0,
             highlightthickness=1,
-            highlightbackground=p["entry_border"],
-            highlightcolor=p["accent"],
-            padx=7,
-            pady=5,
+            highlightbackground=palette["entry_border"],
+            highlightcolor=palette["accent"],
+            padx=10,
+            pady=8,
             undo=True,
         )
         self._themed.append((self.links_text, "links_text", ""))
         self.links_text.grid(row=0, column=0, sticky="ew")
         self.links_text.bind("<Control-Return>", self._on_links_ctrl_enter)
-        links_btns = ttk.Frame(links_row)
-        links_btns.grid(row=0, column=1, sticky="n", padx=(8, 0))
+        links_btns = self._card_frame(links_row)
+        links_btns.grid(row=0, column=1, sticky="n", padx=(10, 0))
         self.paste_btn = ttk.Button(
-            links_btns, text=t("gui.paste"), width=16, command=self._paste_links
+            links_btns, text=t("gui.paste"), width=15, command=self._paste_links
         )
         self.paste_btn.pack(fill="x")
         self.add_btn = ttk.Button(
             links_btns,
             text=t("gui.add_queue"),
-            width=16,
+            width=15,
             command=self._add_links_clicked,
         )
-        self.add_btn.pack(fill="x", pady=(6, 0))
+        self.add_btn.pack(fill="x", pady=(7, 0))
         self.links_hint_label = self._make_label(
-            outer,
+            source,
             t("gui.links_hint"),
-            "muted",
+            "card_muted",
             font=(FONT_FAMILY, 9),
+            justify="left",
+            wraplength=700,
         )
-        self.links_hint_label.grid(row=3, column=0, sticky="w")
+        self.links_hint_label.grid(row=2, column=0, sticky="ew")
+        source.bind(
+            "<Configure>",
+            lambda event: self.links_hint_label.configure(
+                wraplength=max(200, event.width)
+            ),
+        )
 
-        # Shared output folder
         self.shared_folder_label = self._make_label(
-            outer,
+            source,
             t("gui.shared_folder"),
-            "heading",
-            font=(FONT_FAMILY, 10, "bold"),
+            "card_heading",
+            font=(FONT_FAMILY, 9, "bold"),
         )
-        self.shared_folder_label.grid(
-            row=4, column=0, sticky="w", pady=(10, 0)
-        )
-        out_row = ttk.Frame(outer)
-        out_row.grid(row=5, column=0, sticky="ew", pady=(4, 0))
+        self.shared_folder_label.grid(row=3, column=0, sticky="w", pady=(12, 0))
+        out_row = self._card_frame(source)
+        out_row.grid(row=4, column=0, sticky="ew", pady=(5, 0))
         out_row.grid_columnconfigure(0, weight=1)
         self.shared_entry = ttk.Entry(
             out_row, textvariable=self.shared_folder_var, font=(FONT_FAMILY, 10)
         )
-        self.shared_entry.grid(row=0, column=0, sticky="ew", ipady=2)
+        self.shared_entry.grid(row=0, column=0, sticky="ew")
         self.browse_btn = ttk.Button(
             out_row, text=t("gui.browse"), width=10, command=self._browse_shared_folder
         )
         self.browse_btn.grid(row=0, column=1, padx=(8, 0))
 
-        # Queue header + queue buttons
-        queue_header = ttk.Frame(outer)
-        queue_header.grid(row=6, column=0, sticky="ew", pady=(12, 5))
-        queue_header.grid_columnconfigure(0, weight=1)
-        self.queue_label = self._make_label(
-            queue_header,
-            t("gui.queue_title", total=0),
-            "heading",
-            font=(FONT_FAMILY, 10, "bold"),
-        )
-        self.queue_label.grid(row=0, column=0, sticky="w")
-        queue_btns = ttk.Frame(queue_header)
-        queue_btns.grid(row=0, column=1, sticky="e")
-        self.set_folder_btn = ttk.Button(
-            queue_btns,
-            text=t("gui.set_folder"),
-            width=11,
-            command=self._set_selected_folder,
-        )
-        self.set_folder_btn.pack(side="left")
-        self.use_shared_btn = ttk.Button(
-            queue_btns,
-            text=t("gui.use_shared"),
-            width=10,
-            command=self._use_shared_folder,
-        )
-        self.use_shared_btn.pack(side="left", padx=(5, 0))
-        self.set_name_btn = ttk.Button(
-            queue_btns,
-            text=t("gui.set_name"),
-            width=11,
-            command=self._set_selected_name,
-        )
-        self.set_name_btn.pack(side="left", padx=(5, 0))
-        self.default_name_btn = ttk.Button(
-            queue_btns,
-            text=t("gui.default_name"),
-            width=12,
-            command=self._default_selected_name,
-        )
-        self.default_name_btn.pack(side="left", padx=(5, 0))
-        self.remove_btn = ttk.Button(
-            queue_btns,
-            text=t("gui.remove"),
-            width=7,
-            command=self._remove_selected,
-        )
-        self.remove_btn.pack(side="left", padx=(5, 0))
-        self.clear_btn = ttk.Button(
-            queue_btns,
-            text=t("gui.clear"),
-            width=6,
-            command=self._clear_tasks,
-        )
-        self.clear_btn.pack(side="left", padx=(5, 0))
-
-        # Queue housekeeping + completion options
-        tools_row = ttk.Frame(outer)
-        tools_row.grid(row=7, column=0, sticky="ew", pady=(0, 8))
-        tools_row.grid_columnconfigure(3, weight=1)
-        self.retry_failed_btn = ttk.Button(
-            tools_row,
-            text=t("gui.retry_failed"),
-            command=self._retry_failed,
-        )
-        self.retry_failed_btn.grid(row=0, column=0, sticky="w")
-        self.remove_finished_btn = ttk.Button(
-            tools_row,
-            text=t("gui.remove_finished"),
-            command=self._remove_finished,
-        )
-        self.remove_finished_btn.grid(row=0, column=1, padx=(6, 0), sticky="w")
-        self.advanced_toggle_btn = ttk.Button(
-            tools_row,
-            text=self._advanced_toggle_text(),
-            command=self._toggle_advanced,
-        )
-        self.advanced_toggle_btn.grid(
-            row=0, column=2, padx=(12, 0), sticky="w"
-        )
-        tools_row.grid_columnconfigure(3, weight=1)
-        completion_opts = ttk.Frame(tools_row)
-        completion_opts.grid(row=0, column=4, sticky="e")
+        completion_opts = self._card_frame(source)
+        completion_opts.grid(row=5, column=0, sticky="w", pady=(10, 0))
         check_style = {
             "variable": self.notify_finished_var,
             "font": (FONT_FAMILY, 9),
@@ -1082,77 +1094,154 @@ class ScribdDownloaderGUI:
         self.notify_finished_check = tk.Checkbutton(
             completion_opts, text=t("gui.notify_finished"), **check_style
         )
-        self._themed.append((self.notify_finished_check, "checkbutton", ""))
+        self._themed.append((self.notify_finished_check, "checkbutton", "card"))
         self.notify_finished_check.pack(side="left")
         open_style = dict(check_style)
         open_style["variable"] = self.open_when_finished_var
         self.open_when_finished_check = tk.Checkbutton(
             completion_opts, text=t("gui.open_when_finished"), **open_style
         )
-        self._themed.append((self.open_when_finished_check, "checkbutton", ""))
-        self.open_when_finished_check.pack(side="left", padx=(10, 0))
+        self._themed.append((self.open_when_finished_check, "checkbutton", "card"))
+        self.open_when_finished_check.pack(side="left", padx=(18, 0))
 
-        # Collapsible advanced download settings
-        self.advanced_frame = ttk.Frame(outer)
-        self.advanced_frame.grid(row=8, column=0, sticky="ew", pady=(0, 8))
-        adv_top = ttk.Frame(self.advanced_frame)
+        # Queue editing tools and the document table.
+        queue_card, queue_body = self._make_card(outer, padding=(16, 14))
+        queue_card.grid(row=2, column=0, sticky="nsew", pady=(12, 0))
+        queue_body.grid_columnconfigure(0, weight=1)
+        queue_body.grid_rowconfigure(3, weight=1)
+        queue_header = self._card_frame(queue_body)
+        queue_header.grid(row=0, column=0, sticky="ew")
+        queue_header.grid_columnconfigure(0, weight=1)
+        self.queue_label = self._make_label(
+            queue_header,
+            t("gui.queue_title", total=0),
+            "card_heading",
+            font=(FONT_FAMILY, 11, "bold"),
+        )
+        self.queue_label.grid(row=0, column=0, sticky="w")
+        queue_cleanup = self._card_frame(queue_header)
+        queue_cleanup.grid(row=0, column=1, sticky="e")
+        self.remove_btn = ttk.Button(
+            queue_cleanup,
+            text=t("gui.remove"),
+            width=7,
+            style="Danger.TButton",
+            command=self._remove_selected,
+        )
+        self.remove_btn.pack(side="left")
+        self.clear_btn = ttk.Button(
+            queue_cleanup,
+            text=t("gui.clear"),
+            width=6,
+            style="Danger.TButton",
+            command=self._clear_tasks,
+        )
+        self.clear_btn.pack(side="left", padx=(6, 0))
+
+        tools_row = self._card_frame(queue_body)
+        tools_row.grid(row=1, column=0, sticky="ew", pady=(10, 10))
+        tools_row.grid_columnconfigure(0, weight=1)
+        selection_tools = self._card_frame(tools_row)
+        selection_tools.grid(row=0, column=0, sticky="w")
+        self.set_folder_btn = ttk.Button(
+            selection_tools,
+            text=t("gui.set_folder"),
+            width=11,
+            command=self._set_selected_folder,
+        )
+        self.set_folder_btn.pack(side="left")
+        self.use_shared_btn = ttk.Button(
+            selection_tools,
+            text=t("gui.use_shared"),
+            width=10,
+            command=self._use_shared_folder,
+        )
+        self.use_shared_btn.pack(side="left", padx=(6, 0))
+        self.set_name_btn = ttk.Button(
+            selection_tools,
+            text=t("gui.set_name"),
+            width=11,
+            command=self._set_selected_name,
+        )
+        self.set_name_btn.pack(side="left", padx=(6, 0))
+        self.default_name_btn = ttk.Button(
+            selection_tools,
+            text=t("gui.default_name"),
+            width=12,
+            command=self._default_selected_name,
+        )
+        self.default_name_btn.pack(side="left", padx=(6, 0))
+
+        maintenance_tools = self._card_frame(tools_row)
+        maintenance_tools.grid(row=0, column=1, sticky="e", padx=(12, 0))
+        self.retry_failed_btn = ttk.Button(
+            maintenance_tools,
+            text=t("gui.retry_failed"),
+            command=self._retry_failed,
+        )
+        self.retry_failed_btn.pack(side="left")
+        self.remove_finished_btn = ttk.Button(
+            maintenance_tools,
+            text=t("gui.remove_finished"),
+            command=self._remove_finished,
+        )
+        self.remove_finished_btn.pack(side="left", padx=(6, 0))
+        self.advanced_toggle_btn = ttk.Button(
+            maintenance_tools,
+            text=self._advanced_toggle_text(),
+            command=self._toggle_advanced,
+        )
+        self.advanced_toggle_btn.pack(side="left", padx=(6, 0))
+
+        self.advanced_frame = self._card_frame(queue_body)
+        self.advanced_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
+        adv_top = self._card_frame(self.advanced_frame)
         adv_top.pack(fill="x")
         small_label_font = (FONT_FAMILY, 9)
         self.advanced_parallel_label = self._make_label(
             adv_top,
             t("gui.advanced_parallel"),
-            "muted",
+            "card_muted",
             font=small_label_font,
         )
         self.advanced_parallel_label.pack(side="left")
         self.advanced_parallel_entry = ttk.Entry(
-            adv_top,
-            textvariable=self.parallel_var,
-            width=5,
-            font=small_label_font,
+            adv_top, textvariable=self.parallel_var, width=5, font=small_label_font
         )
         self.advanced_parallel_entry.pack(side="left", padx=(5, 14))
         self.advanced_workers_label = self._make_label(
             adv_top,
             t("gui.advanced_workers"),
-            "muted",
+            "card_muted",
             font=small_label_font,
         )
         self.advanced_workers_label.pack(side="left")
         self.advanced_workers_entry = ttk.Entry(
-            adv_top,
-            textvariable=self.workers_var,
-            width=5,
-            font=small_label_font,
+            adv_top, textvariable=self.workers_var, width=5, font=small_label_font
         )
         self.advanced_workers_entry.pack(side="left", padx=(5, 14))
         self.advanced_batch_label = self._make_label(
             adv_top,
             t("gui.advanced_batch"),
-            "muted",
+            "card_muted",
             font=small_label_font,
         )
         self.advanced_batch_label.pack(side="left")
         self.advanced_batch_entry = ttk.Entry(
-            adv_top,
-            textvariable=self.batch_size_var,
-            width=5,
-            font=small_label_font,
+            adv_top, textvariable=self.batch_size_var, width=5, font=small_label_font
         )
         self.advanced_batch_entry.pack(side="left", padx=(5, 0))
-        adv_bottom = ttk.Frame(self.advanced_frame)
-        adv_bottom.pack(fill="x", pady=(6, 0))
+        adv_bottom = self._card_frame(self.advanced_frame)
+        adv_bottom.pack(fill="x", pady=(7, 0))
         self.advanced_browser_label = self._make_label(
             adv_bottom,
             t("gui.advanced_browser"),
-            "muted",
+            "card_muted",
             font=small_label_font,
         )
         self.advanced_browser_label.pack(side="left")
         self.advanced_browser_entry = ttk.Entry(
-            adv_bottom,
-            textvariable=self.browser_var,
-            font=small_label_font,
+            adv_bottom, textvariable=self.browser_var, font=small_label_font
         )
         self.advanced_browser_entry.pack(
             side="left", fill="x", expand=True, padx=(5, 6)
@@ -1167,22 +1256,20 @@ class ScribdDownloaderGUI:
             adv_bottom, text=t("gui.advanced_keep_temp"), **check_style
         )
         self._themed.append(
-            (self.advanced_keep_temp_check, "checkbutton", "")
+            (self.advanced_keep_temp_check, "checkbutton", "card")
         )
         self.advanced_keep_temp_check.configure(variable=self.keep_temp_var)
         self.advanced_keep_temp_check.pack(side="left", padx=(12, 0))
         self.advanced_frame.grid_remove()
 
-        # Queue tree
-        p = self._palette()
         queue_frame = tk.Frame(
-            outer,
-            bg=p["tree_bg"],
-            highlightbackground=p["tree_border"],
+            queue_body,
+            bg=palette["tree_bg"],
+            highlightbackground=palette["tree_border"],
             highlightthickness=1,
         )
         self._themed.append((queue_frame, "queue_frame", ""))
-        queue_frame.grid(row=9, column=0, sticky="nsew")
+        queue_frame.grid(row=3, column=0, sticky="nsew")
         queue_frame.grid_rowconfigure(0, weight=1)
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -1199,18 +1286,18 @@ class ScribdDownloaderGUI:
         self.tree.heading("filename", text=t("gui.col_filename"))
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
-        self.tree.column("num", width=34, minwidth=30, stretch=False, anchor="center")
-        self.tree.column("link", width=240, minwidth=130, stretch=True, anchor="w")
-        self.tree.column("folder", width=190, minwidth=100, stretch=True, anchor="w")
-        self.tree.column("filename", width=150, minwidth=110, stretch=True, anchor="w")
-        self.tree.column("status", width=140, minwidth=110, stretch=False, anchor="w")
-        self.tree.column("progress", width=62, minwidth=54, stretch=False, anchor="center")
+        self.tree.column("num", width=38, minwidth=32, stretch=False, anchor="center")
+        self.tree.column("link", width=250, minwidth=130, stretch=True, anchor="w")
+        self.tree.column("folder", width=195, minwidth=100, stretch=True, anchor="w")
+        self.tree.column("filename", width=155, minwidth=110, stretch=True, anchor="w")
+        self.tree.column("status", width=130, minwidth=105, stretch=False, anchor="w")
+        self.tree.column("progress", width=70, minwidth=58, stretch=False, anchor="center")
         self.tree_scroll = ttk.Scrollbar(
             queue_frame, orient="vertical", command=self.tree.yview
         )
         self.tree.configure(yscrollcommand=self.tree_scroll.set)
-        self.tree.grid(row=0, column=0, sticky="nsew")
-        self.tree_scroll.grid(row=0, column=1, sticky="ns")
+        self.tree.grid(row=0, column=0, sticky="nsew", padx=(1, 0), pady=1)
+        self.tree_scroll.grid(row=0, column=1, sticky="ns", pady=1)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self._remove_selected())
@@ -1219,24 +1306,26 @@ class ScribdDownloaderGUI:
         if sys.platform == "darwin":
             self.tree.bind("<Button-2>", self._on_tree_right_click)
 
-        # Action row
-        action_row = ttk.Frame(outer)
-        action_row.grid(row=10, column=0, sticky="ew", pady=(0, 8))
+        # Download controls, overall progress, and current status.
+        transfer_card, transfer = self._make_card(outer, padding=(16, 14))
+        transfer_card.grid(row=3, column=0, sticky="ew", pady=(12, 0))
+        transfer.grid_columnconfigure(0, weight=1)
+        action_row = self._card_frame(transfer)
+        action_row.grid(row=0, column=0, sticky="ew")
         action_row.grid_columnconfigure(4, weight=1)
-        palette = self._palette()
         self.download_btn = tk.Button(
             action_row,
             text=t("gui.download_all"),
             command=self.start_download,
             bg=palette["accent"],
-            fg="white",
+            fg="#ffffff",
             activebackground=palette["accent_hover"],
-            activeforeground="white",
+            activeforeground="#ffffff",
             disabledforeground=palette["accent_disabled_fg"],
             relief="flat",
             bd=0,
-            padx=22,
-            pady=8,
+            padx=24,
+            pady=9,
             font=(FONT_FAMILY, 10, "bold"),
             cursor="hand2",
         )
@@ -1257,7 +1346,7 @@ class ScribdDownloaderGUI:
             width=10,
             command=self.cancel_download,
         )
-        self.cancel_btn.grid(row=0, column=2, padx=(10, 0))
+        self.cancel_btn.grid(row=0, column=2, padx=(16, 0))
         self.cancel_btn.state(["disabled"])
         self.pause_btn = ttk.Button(
             action_row,
@@ -1270,37 +1359,40 @@ class ScribdDownloaderGUI:
         self.percent_label = self._make_label(
             action_row,
             "0%",
-            "percent",
-            font=(FONT_FAMILY, 11, "bold"),
+            "card_percent",
+            font=(FONT_FAMILY, 12, "bold"),
         )
         self.percent_label.grid(row=0, column=5, sticky="e")
 
-        # Overall progress + status
         self.progress = ttk.Progressbar(
-            outer, mode="determinate", maximum=100.0, value=0.0
+            transfer, mode="determinate", maximum=100.0, value=0.0
         )
-        self.progress.grid(row=11, column=0, sticky="ew")
+        self.progress.grid(row=1, column=0, sticky="ew", pady=(12, 0))
         self.status_label = self._make_label(
-            outer,
+            transfer,
             self._status_spec(),
-            "status",
-            font=(FONT_FAMILY, 10),
+            "card_status",
+            font=(FONT_FAMILY, 9),
             anchor="w",
         )
-        self.status_label.grid(row=12, column=0, sticky="ew", pady=(6, 10))
+        self.status_label.grid(row=2, column=0, sticky="ew", pady=(8, 0))
 
-        # Activity log
-        activity_header = ttk.Frame(outer)
-        activity_header.grid(row=13, column=0, sticky="ew", pady=(0, 5))
+        # Activity log.
+        activity_card, activity = self._make_card(outer, padding=(14, 12))
+        activity_card.grid(row=4, column=0, sticky="nsew", pady=(12, 0))
+        activity.grid_columnconfigure(0, weight=1)
+        activity.grid_rowconfigure(1, weight=1, minsize=90)
+        activity_header = self._card_frame(activity)
+        activity_header.grid(row=0, column=0, sticky="ew", pady=(0, 9))
         activity_header.grid_columnconfigure(0, weight=1)
         self.activity_label = self._make_label(
             activity_header,
             t("gui.activity"),
-            "heading",
-            font=(FONT_FAMILY, 10, "bold"),
+            "card_heading",
+            font=(FONT_FAMILY, 11, "bold"),
         )
         self.activity_label.grid(row=0, column=0, sticky="w")
-        log_btns = ttk.Frame(activity_header)
+        log_btns = self._card_frame(activity_header)
         log_btns.grid(row=0, column=1, sticky="e")
         self.copy_log_btn = ttk.Button(
             log_btns, text=t("gui.copy_log"), command=self._copy_log
@@ -1310,34 +1402,35 @@ class ScribdDownloaderGUI:
             log_btns, text=t("gui.save_log"), command=self._save_log
         )
         self.save_log_btn.pack(side="left", padx=(6, 0))
-        p = self._palette()
         log_frame = tk.Frame(
-            outer,
-            bg=p["log_bg"],
-            highlightbackground=p["log_border"],
+            activity,
+            bg=palette["log_bg"],
+            highlightbackground=palette["log_border"],
             highlightthickness=1,
         )
         self._themed.append((log_frame, "log_frame", ""))
-        log_frame.grid(row=14, column=0, sticky="nsew")
+        log_frame.grid(row=1, column=0, sticky="nsew")
         log_frame.grid_rowconfigure(0, weight=1)
         log_frame.grid_columnconfigure(0, weight=1)
         self.log_text = tk.Text(
             log_frame,
-            height=5,
+            height=4,
             state="disabled",
             wrap="word",
             font=(MONO_FONT, 9),
-            bg=p["log_bg"],
-            fg=p["text"],
-            insertbackground=p["text"],
-            selectbackground=p["accent"],
+            bg=palette["log_bg"],
+            fg=palette["text"],
+            insertbackground=palette["text"],
+            selectbackground=palette["accent"],
             selectforeground="#ffffff",
             relief="flat",
             bd=0,
             highlightthickness=0,
-            padx=8,
-            pady=6,
+            padx=10,
+            pady=8,
             cursor="arrow",
+            spacing1=2,
+            spacing3=2,
         )
         self._themed.append((self.log_text, "log_text", ""))
         self.log_scroll = ttk.Scrollbar(
@@ -1347,9 +1440,9 @@ class ScribdDownloaderGUI:
         self.log_text.grid(row=0, column=0, sticky="nsew")
         self.log_scroll.grid(row=0, column=1, sticky="ns")
 
-        # Footer
+        # Finished-PDF actions and usage hint.
         footer = ttk.Frame(outer)
-        footer.grid(row=15, column=0, sticky="ew", pady=(10, 0))
+        footer.grid(row=5, column=0, sticky="ew", pady=(12, 0))
         footer.grid_columnconfigure(2, weight=1)
         self.open_pdf_btn = ttk.Button(
             footer, text=t("gui.open_pdf"), width=12, command=self._open_pdf
@@ -1528,7 +1621,7 @@ class ScribdDownloaderGUI:
                 if 0 < current < required:
                     height = min(
                         required,
-                        max(650, self.root.winfo_screenheight() - 80),
+                        max(MIN_WINDOW_HEIGHT, self.root.winfo_screenheight() - 80),
                     )
                     if height > current:
                         self.root.geometry(
@@ -3371,9 +3464,9 @@ class ScribdDownloaderGUI:
             width = int(self.root.winfo_width())
             height = int(self.root.winfo_height())
         except tk.TclError:
-            width, height = 920, 770
+            width, height = DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT
         if width < 200 or height < 200:
-            width, height = 920, 770
+            width, height = DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT
         queue_items = self.queue_state.to_records()
         return {
             "version": 1,

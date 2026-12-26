@@ -35,6 +35,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and deterministic response closure.
 - GUI close persists only after active work stops; PDF merge/export no longer
   blocks the Tk event loop.
+- The GUI uses clearer section cards, refined light/dark palettes, grouped queue
+  actions, responsive translated hints, and more readable progress and log areas.
 - Full queues are restored, custom-only selections do not require a shared
   folder, and missing PDFs/settings failures are reported explicitly.
 - CLI merge and numeric-option validation happens before expensive work;
