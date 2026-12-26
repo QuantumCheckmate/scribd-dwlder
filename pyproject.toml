@@ -9,16 +9,16 @@ readme = "README.md"
 requires-python = ">=3.10"
 dynamic = ["version"]
 dependencies = [
-    "curl_cffi>=0.7.0",
-    "pymupdf>=1.24.0",
-    "requests>=2.31.0",
-    "pillow>=10.0.0",
+    "curl_cffi>=0.7.0,<1",
+    "pymupdf>=1.24.0,<3",
+    "requests>=2.31.0,<3",
+    "pillow>=10.0.0,<13",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8",
-    "coverage>=7",
+    "pytest>=8,<10",
+    "coverage>=7,<8",
     "ruff>=0.17,<1",
 ]
 
