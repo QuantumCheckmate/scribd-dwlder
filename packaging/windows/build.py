@@ -75,6 +75,7 @@ def validate_bundle(bundle_dir: Path) -> None:
         CLI_EXECUTABLE,
         "_internal",
         "README-Windows.txt",
+        "ARCHITECTURE.md",
         "THIRD_PARTY_NOTICES.md",
         "LICENSE",
         "BUILD-INFO.json",
@@ -194,7 +195,7 @@ def _source_revision() -> str:
 
 
 def _copy_distribution_documents(bundle_dir: Path) -> None:
-    for name in ("README.md", "LICENSE", "CONTRIBUTING.md"):
+    for name in ("README.md", "LICENSE", "CONTRIBUTING.md", "ARCHITECTURE.md"):
         shutil.copy2(ROOT / name, bundle_dir / name)
     for name in ("README-Windows.txt", "THIRD_PARTY_NOTICES.md"):
         shutil.copy2(WINDOWS_DIR / name, bundle_dir / name)

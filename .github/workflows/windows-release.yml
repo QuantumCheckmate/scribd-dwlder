@@ -69,6 +69,16 @@ jobs:
           }
           "version=$($metadata.version)" >> $env:GITHUB_OUTPUT
 
+      - name: Smoke-test extracted release archive
+        shell: pwsh
+        run: |
+          $metadata = Get-Content -Raw dist/windows/release-metadata.json | ConvertFrom-Json
+          $archive = Resolve-Path (Join-Path dist/windows $metadata.archive)
+          $extract = Join-Path $env:RUNNER_TEMP 'extracted-release'
+          if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract
+          python packaging/windows/smoke_test.py --bundle (Join-Path $extract 'ScribdPDFDownloader')
+
       - name: Upload tested Windows package
         uses: actions/upload-artifact@v7
         with:

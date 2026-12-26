@@ -14,6 +14,12 @@ SPEC = importlib.util.spec_from_file_location("windows_release_build", BUILD_PAT
 assert SPEC is not None and SPEC.loader is not None
 BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
+SMOKE_SPEC = importlib.util.spec_from_file_location(
+    "windows_release_smoke", ROOT / "packaging" / "windows" / "smoke_test.py"
+)
+assert SMOKE_SPEC is not None and SMOKE_SPEC.loader is not None
+SMOKE = importlib.util.module_from_spec(SMOKE_SPEC)
+SMOKE_SPEC.loader.exec_module(SMOKE)
 
 
 class WindowsArchiveTests(unittest.TestCase):
@@ -27,6 +33,7 @@ class WindowsArchiveTests(unittest.TestCase):
             BUILD.GUI_EXECUTABLE,
             BUILD.CLI_EXECUTABLE,
             "README-Windows.txt",
+            "ARCHITECTURE.md",
             "THIRD_PARTY_NOTICES.md",
             "LICENSE",
             "BUILD-INFO.json",
@@ -54,6 +61,7 @@ class WindowsArchiveTests(unittest.TestCase):
                     f"{BUILD.BUNDLE_NAME}/{BUILD.GUI_EXECUTABLE}",
                     f"{BUILD.BUNDLE_NAME}/{BUILD.CLI_EXECUTABLE}",
                     f"{BUILD.BUNDLE_NAME}/README-Windows.txt",
+                    f"{BUILD.BUNDLE_NAME}/ARCHITECTURE.md",
                     f"{BUILD.BUNDLE_NAME}/THIRD_PARTY_NOTICES.md",
                     f"{BUILD.BUNDLE_NAME}/LICENSE",
                     f"{BUILD.BUNDLE_NAME}/BUILD-INFO.json",
@@ -85,6 +93,25 @@ class WindowsLicenseCollectionTests(unittest.TestCase):
             self.assertRaises(BUILD.metadata.PackageNotFoundError),
         ):
             BUILD._copy_distribution_licenses(Path("unused-licenses"))
+
+
+class WindowsSmokeConfigurationTests(unittest.TestCase):
+    def test_smoke_version_comes_from_bundle_not_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "BUILD-INFO.json").write_text(
+                '{"version": "9.8.7"}', encoding="utf-8"
+            )
+            self.assertEqual(SMOKE._bundle_version(bundle), "9.8.7")
+
+    def test_missing_or_invalid_bundle_version_fails_clearly(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            with self.assertRaisesRegex(RuntimeError, "BUILD-INFO"):
+                SMOKE._bundle_version(bundle)
+            (bundle / "BUILD-INFO.json").write_text('{"version": 7}', encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "BUILD-INFO"):
+                SMOKE._bundle_version(bundle)
 
 
 class WindowsPackagingConfigurationTests(unittest.TestCase):
