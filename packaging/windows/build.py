@@ -302,6 +302,12 @@ def _copy_distribution_documents(bundle_dir: Path) -> None:
         "source_revision": _source_revision(),
         "python": platform.python_version(),
         "architecture": "x64",
+        "dependency_lock_sha256": sha256_file(
+            WINDOWS_DIR / "requirements-release.lock"
+        ),
+        "native_notice_sources_sha256": sha256_file(
+            WINDOWS_DIR / "notices" / "sources.json"
+        ),
     }
     (bundle_dir / "BUILD-INFO.json").write_text(
         json.dumps(build_info, indent=2) + "\n", encoding="utf-8"

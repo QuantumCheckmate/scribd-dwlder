@@ -204,6 +204,24 @@ class WindowsPackagingConfigurationTests(unittest.TestCase):
         self.assertIn("console=True", cli)
         self.assertNotIn("COLLECT", cli)
 
+    def test_release_inputs_are_pinned_and_hash_locked(self) -> None:
+        for workflow in (ROOT / ".github" / "workflows").glob("*.yml"):
+            text = workflow.read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if "uses: actions/" in line:
+                    reference = line.split("uses:", 1)[1].split("#", 1)[0].strip()
+                    self.assertRegex(reference.split("@", 1)[1], r"^[0-9a-f]{40}$")
+        lock = (ROOT / "packaging" / "windows" / "requirements-release.lock").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("pymupdf==", lock)
+        self.assertIn("pyinstaller==", lock)
+        self.assertGreaterEqual(lock.count("--hash=sha256:"), 40)
+        workflow = (ROOT / ".github" / "workflows" / "windows-release.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("--require-hashes", workflow)
+
     def test_script_workflow_remains_available(self) -> None:
         self.assertTrue((ROOT / "run.py").is_file())
         self.assertTrue((ROOT / "Scribd Downloader.vbs").is_file())
