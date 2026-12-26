@@ -53,6 +53,34 @@ class HtmlSafetyTests(unittest.TestCase):
         self.assertNotIn("@import", cleaned)
         self.assertNotIn("evil.test", cleaned)
 
+    def test_css_image_functions_cannot_load_local_or_remote_resources(self) -> None:
+        resources = (
+            "file:///C:/path/secret.png",
+            "https://evil.test/secret.png",
+            "//server/share/secret.png",
+        )
+        functions = ("image-set", "-webkit-image-set", "cross-fade", "image")
+        for resource in resources:
+            for function in functions:
+                with self.subTest(resource=resource, function=function):
+                    if function == "cross-fade":
+                        value = f"{function}(#fff, '{resource}', 50%)"
+                    else:
+                        value = f"{function}('{resource}' 1x)"
+                    cleaned = sanitize_page_html(
+                        f'<li style="list-style:{value};color:red">Marker</li>'
+                    )
+                    self.assertIn("color:red", cleaned)
+                    self.assertNotIn("list-style", cleaned)
+                    self.assertNotIn(resource, cleaned)
+
+        self.assertEqual(
+            sanitize_page_html(
+                '<ul style="list-style:none inside"><li>Safe</li></ul>'
+            ),
+            '<ul style="list-style:none inside"><li>Safe</li></ul>',
+        )
+
     def test_navigation_and_embedded_active_content_are_not_retained(self) -> None:
         source = (
             '<a href="javascript:alert(1)">link text</a>'

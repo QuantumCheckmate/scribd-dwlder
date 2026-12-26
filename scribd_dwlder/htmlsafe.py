@@ -76,7 +76,10 @@ _ALLOWED_CSS_PROPERTIES = {
     "word-wrap", "writing-mode", "z-index",
 }
 _UNSAFE_CSS_VALUE = re.compile(
-    r"(?:url\s*\(|expression\s*\(|javascript\s*:|@import|\\|[<>])", re.I
+    r"(?:url\s*\(|expression\s*\(|javascript\s*:|@import|"
+    r"(?<![\w-])(?:-webkit-)?image-set\s*\(|"
+    r"(?<![\w-])cross-fade\s*\(|(?<![\w-])image\s*\(|\\|[<>])",
+    re.I,
 )
 _DATA_IMAGE = re.compile(
     r"^data:image/(?:png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$", re.I
