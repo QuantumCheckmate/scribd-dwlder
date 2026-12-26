@@ -142,6 +142,30 @@ class FontCssSafetyTests(unittest.TestCase):
     def test_font_rules_without_any_resource_are_dropped(self) -> None:
         self.assertEqual(sanitize_font_css("@font-face{font-family:test;}"), "")
 
+    def test_escaped_secondary_font_sources_are_rejected(self) -> None:
+        embedded = "url(data:font/ttf;base64,AA==)"
+        unsafe_sources = (
+            r"u\72l(file:///C:/Windows/Fonts/arial.ttf)",
+            r"u\72l(https://evil.test/font.ttf)",
+            "local(Arial)",
+            "url(file:///etc/passwd)",
+        )
+        for source in unsafe_sources:
+            with self.subTest(source=source):
+                rule = (
+                    "@font-face{font-family:x;src:"
+                    f"{embedded},{source};}}"
+                )
+                self.assertEqual(sanitize_font_css(rule), "")
+
+    def test_multiple_embedded_font_sources_remain_valid(self) -> None:
+        rule = (
+            "@font-face{font-family:x;src:"
+            "url(data:font/woff2;base64,AAEC) format('woff2'),"
+            "url(data:font/ttf;base64,AwQ=) format('truetype');}"
+        )
+        self.assertEqual(sanitize_font_css(rule), rule)
+
 
 class UrlSafetyTests(unittest.TestCase):
     def test_expected_scribd_asset_urls_are_accepted(self) -> None:

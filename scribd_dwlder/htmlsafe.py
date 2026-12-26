@@ -241,10 +241,21 @@ def sanitize_font_css(css: str) -> str:
     rules: list[str] = []
     for match in _FONT_FACE_RE.finditer(css):
         rule = match.group(0)
-        if re.search(r"@import|expression\s*\(|javascript\s*:|behavior\s*:", rule, re.I):
+        if re.search(
+            r"@import|expression\s*\(|javascript\s*:|behavior\s*:|"
+            r"\\|(?<![\w-])local\s*\(",
+            rule,
+            re.I,
+        ):
             continue
         resources = [item[1].strip() for item in _CSS_URL_RE.findall(rule)]
         if not resources or any(not _safe_data_font(url) for url in resources):
+            continue
+        # Every source must have been recognized as an embedded data URL.  Do
+        # not let a second, obfuscated or scheme-bearing source ride along with
+        # one valid font; Chromium normalizes CSS escapes before loading it.
+        without_urls = _CSS_URL_RE.sub("", rule)
+        if re.search(r"(?:https?|file|ftp)\s*:|url\s*\(", without_urls, re.I):
             continue
         rules.append(rule)
     return "\n".join(rules)
