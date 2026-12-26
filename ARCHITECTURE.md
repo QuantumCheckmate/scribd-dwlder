@@ -15,6 +15,7 @@ The application has no server, account database, telemetry service, or backgroun
 | `scribd_dwlder/__main__.py` | Runs the CLI through `python -m scribd_dwlder`. |
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
 | `scribd_dwlder/gui.py` | Tkinter view, queue model, run coordination, settings restoration, and asynchronous PDF actions. |
+| `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/core.py` | URL handling, Scribd parsing, HTTP transfers, browser rendering, PDF assembly, batch scheduling, merging, and page export. |
 | `scribd_dwlder/htmlsafe.py` | Allowlist sanitizing for page HTML, inline CSS, font CSS, and Scribd asset URLs. |
 | `scribd_dwlder/settings.py` | Platform-specific settings location and atomic JSON persistence. |

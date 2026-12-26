@@ -37,7 +37,6 @@ from concurrent.futures import (
     as_completed,
     wait,
 )
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 from urllib.parse import urljoin, urlparse
@@ -52,6 +51,20 @@ from .htmlsafe import (
     sanitize_page_html,
 )
 from .i18n import t
+# The data models and exceptions live in scribd_dwlder.models.  The redundant
+# ``as`` aliases mark them as intentional re-exports so the CLI, the GUI and
+# the tests can keep importing these names from this module.
+from .models import (
+    BatchDownloadItem as BatchDownloadItem,
+    BatchDownloadSummary as BatchDownloadSummary,
+    CancelledError as CancelledError,
+    DownloadError as DownloadError,
+    DownloadJob as DownloadJob,
+    DownloadOptions as DownloadOptions,
+    DownloadResult as DownloadResult,
+    FontDef as FontDef,
+    Page as Page,
+)
 from .tempclean import rmtree_force
 
 APP_NAME = "Scribd PDF Downloader"
@@ -63,13 +76,6 @@ SCRIBD_REFERER = "https://www.scribd.com/"
 
 ProgressCallback = Callable[[float, str], None]
 LogCallback = Callable[[str], None]
-
-class DownloadError(Exception):
-    """An error that can be shown directly to the user."""
-
-
-class CancelledError(Exception):
-    """Raised internally when the user cancels a download."""
 
 
 class _CombinedCancel:
@@ -198,67 +204,6 @@ def default_download_dir() -> str:
         except OSError:
             pass
     return str(home)
-
-
-# ---------------------------------------------------------------------------
-# Data structures
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class FontDef:
-    id: str
-    short: str
-    family: str
-    fallback: str
-    weight: str
-    style: str
-
-    @property
-    def key(self) -> str:
-        return f"{self.short}{self.id}"
-
-
-@dataclass
-class Page:
-    num: int
-    width: int
-    height: int
-    orig_width: int
-    orig_height: int
-    content_url: Optional[str]
-    font_ids: list[str] = field(default_factory=list)
-    blur: bool = False
-    body_html: str = ""
-    image_urls: list[str] = field(default_factory=list)
-    local_images: list[str] = field(default_factory=list)
-    is_html: bool = False
-
-
-@dataclass
-class DownloadOptions:
-    workers: int = 8
-    batch_size: int = 20
-    browser_path: Optional[str] = None
-    keep_temp: bool = False
-    retries: int = 3
-    timeout: int = 60
-    # Number of documents downloaded simultaneously by download_documents().
-    max_parallel: int = 2
-    # Maximum time for one headless-browser print operation.
-    render_timeout: int = 300
-    # Maximum decompressed size allowed for one document/page/image/font asset.
-    max_response_bytes: int = 128 * 1024 * 1024
-
-
-@dataclass
-class DownloadResult:
-    path: Path
-    title: str
-    page_count: int
-    elapsed: float
-    text_pages: int
-    image_pages: int
 
 
 # ---------------------------------------------------------------------------
@@ -2429,61 +2374,6 @@ def merge_pdfs(
 # ---------------------------------------------------------------------------
 # Multiple documents
 # ---------------------------------------------------------------------------
-
-@dataclass
-class DownloadJob:
-    """One document in a multi-document download request.
-
-    ``output_dir`` may be ``None`` to use the shared target directory passed
-    to :func:`download_documents`.  ``output_name`` overrides the default file
-    name (the document title); ``None`` or an empty value uses the default.
-    """
-
-    url: str
-    output_dir: Optional[str | os.PathLike] = None
-    output_name: Optional[str] = None
-
-
-@dataclass
-class BatchDownloadItem:
-    """Outcome of one document submitted to :func:`download_documents`."""
-
-    url: str
-    output_dir: str
-    result: Optional[DownloadResult] = None
-    error: Optional[str] = None
-    cancelled: bool = False
-
-    @property
-    def ok(self) -> bool:
-        return self.result is not None
-
-
-@dataclass
-class BatchDownloadSummary:
-    items: list[BatchDownloadItem]
-    elapsed: float
-    cancelled: bool = False
-
-    @property
-    def succeeded(self) -> list[BatchDownloadItem]:
-        return [item for item in self.items if item.ok]
-
-    @property
-    def failed(self) -> list[BatchDownloadItem]:
-        return [
-            item for item in self.items
-            if not item.ok and not item.cancelled
-        ]
-
-    @property
-    def cancelled_items(self) -> list[BatchDownloadItem]:
-        return [item for item in self.items if item.cancelled]
-
-    @property
-    def ok(self) -> bool:
-        return not self.failed and not self.cancelled and not self.cancelled_items
-
 
 def _coerce_jobs(
     jobs: Sequence[
