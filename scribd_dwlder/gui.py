@@ -2501,18 +2501,25 @@ class ScribdDownloaderGUI:
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):
             return
-        has_pdf = bool(self.last_pdf and self.last_pdf.is_file())
-        if not has_pdf:
-            self.last_pdf = None
-            for task in reversed(self.tasks):
-                if (
-                    task.status == "Done"
-                    and task.result_path
-                    and task.result_path.is_file()
-                ):
-                    self.last_pdf = task.result_path
-                    has_pdf = True
-                    break
+        selected = self._selected_tasks()
+        if selected:
+            has_pdf = any(
+                task.status == "Done" and task.result_path is not None
+                for task in selected
+            )
+        else:
+            has_pdf = bool(self.last_pdf and self.last_pdf.is_file())
+            if not has_pdf:
+                self.last_pdf = None
+                for task in reversed(self.tasks):
+                    if (
+                        task.status == "Done"
+                        and task.result_path
+                        and task.result_path.is_file()
+                    ):
+                        self.last_pdf = task.result_path
+                        has_pdf = True
+                        break
         if has_pdf:
             self.open_pdf_btn.state(["!disabled"])
         else:
@@ -3406,10 +3413,15 @@ class ScribdDownloaderGUI:
         target: Path | None = None
         selected = self._selected_tasks()
         if selected:
-            task = selected[0]
-            if task.status == "Done" and task.result_path:
-                target = task.result_path
-        if target is None:
+            target = next(
+                (
+                    task.result_path
+                    for task in selected
+                    if task.status == "Done" and task.result_path is not None
+                ),
+                None,
+            )
+        else:
             target = self.last_pdf
         if target is not None:
             if not target.is_file():

@@ -354,6 +354,21 @@ class GuiReliabilityTests(unittest.TestCase):
         self.assertIn(str(missing), showerror.call_args.args[1])
         app._update_footer_buttons.assert_called_once_with()
 
+    def test_pending_selection_does_not_open_or_enable_previous_pdf(self) -> None:
+        app = self.make_gui()
+        pending = gui.QueueTask(id=1, url="pending", status="Pending")
+        app._selected_tasks = mock.Mock(return_value=[pending])
+        app.last_pdf = Path("previous.pdf")
+        app.open_pdf_btn = mock.Mock()
+        app._selected_done_pdfs = mock.Mock(return_value=[])
+
+        with mock.patch.object(gui, "_open_path") as open_path:
+            app._open_pdf()
+            app._update_footer_buttons()
+
+        open_path.assert_not_called()
+        app.open_pdf_btn.state.assert_called_with(["disabled"])
+
     def test_pdf_operations_run_in_worker_and_return_events(self) -> None:
         for operation in ("merge", "pages"):
             with self.subTest(operation=operation):
