@@ -52,7 +52,7 @@ def test_cancelled_page_pool_waits_and_cancels_queued_network(tmp_path):
     network_calls = []
     events = []
 
-    def fetch_page(page, item_cancel, retries, timeout):
+    def fetch_page(page, item_cancel, retries, timeout, max_bytes):
         # A queued future can win the race with cancel_futures; it must still
         # observe cancellation before doing network work.
         core._check_cancel(item_cancel)
@@ -109,13 +109,13 @@ def test_cancelled_image_pool_waits_and_cancels_queued_network(tmp_path):
     network_calls = []
     events = []
 
-    def fetch_page(page, item_cancel, retries, timeout):
+    def fetch_page(page, item_cancel, retries, timeout, max_bytes):
         return (
             '<div class="newpage"><img '
             f'src="https://html.scribd.com/image-{page.num}.jpg"></div>'
         )
 
-    def fetch_image(url, temp_dir, item_cancel, retries, timeout):
+    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes):
         core._check_cancel(item_cancel)
         network_calls.append(url)
         worker_started.set()
@@ -314,7 +314,11 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
             tmp_path,
             options=core.DownloadOptions(retries=7, timeout=9, render_timeout=17),
         )
-    assert seen == {"retries": 7, "timeout": 9}
+    assert seen == {
+        "retries": 7,
+        "timeout": 9,
+        "max_bytes": 128 * 1024 * 1024,
+    }
 
     page = _page(1)
     page.body_html = '<div class="newpage"><span>Page</span></div>'
@@ -336,6 +340,7 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
 
 def test_main_fetch_uses_configured_attempt_count_and_timeout():
     response = mock.Mock(status_code=500, text="", url="https://www.scribd.com/document/123")
+    response.iter_content.return_value = iter([b""])
     session = mock.Mock()
     with (
         mock.patch.object(core.cffi_requests, "Session", return_value=session),

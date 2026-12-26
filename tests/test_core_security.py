@@ -151,6 +151,7 @@ class CorePageValidationTests(unittest.TestCase):
         response = mock.Mock()
         response.status_code = 200
         response.content = b"<html><body>Access denied</body></html>"
+        response.iter_content.return_value = iter([response.content])
         with mock.patch.object(core, "_http_get", return_value=response):
             with self.assertRaises(core.DownloadError):
                 core._fetch_page_body(self.page(), threading.Event(), 1, 1)

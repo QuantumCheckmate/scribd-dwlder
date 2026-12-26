@@ -28,6 +28,7 @@ TRANSLATIONS = {
     "fetch.failed": "Nu s-a putut încărca documentul Scribd.\n{error}",
     "fetch.unknown_error": "Eroare necunoscută",
     "fetch.unsafe_url": "Scribd a returnat un URL de resursă nesigur sau neașteptat: {url}",
+    "fetch.too_large": "Un răspuns Scribd a depășit limita de {limit} MB per resursă.",
     "page.unexpected_data": "format neașteptat al datelor paginii",
     "page.missing_url": "Scribd nu a furnizat un URL de conținut pentru pagina {page}.",
     "page.empty": "Scribd a returnat conținut gol sau invalid pentru pagina {page}.",

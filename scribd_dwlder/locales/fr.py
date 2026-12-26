@@ -28,6 +28,7 @@ TRANSLATIONS = {
     "fetch.failed": "Impossible de charger le document Scribd.\n{error}",
     "fetch.unknown_error": "Erreur inconnue",
     "fetch.unsafe_url": "Scribd a renvoyé une URL de ressource dangereuse ou inattendue : {url}",
+    "fetch.too_large": "Une réponse Scribd a dépassé la limite de {limit} Mo par ressource.",
     "page.unexpected_data": "format inattendu des données de page",
     "page.missing_url": "Scribd n’a pas fourni d’URL de contenu pour la page {page}.",
     "page.empty": "Scribd a renvoyé un contenu vide ou invalide pour la page {page}.",

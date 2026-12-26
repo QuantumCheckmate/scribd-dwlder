@@ -247,6 +247,8 @@ class DownloadOptions:
     max_parallel: int = 2
     # Maximum time for one headless-browser print operation.
     render_timeout: int = 300
+    # Maximum decompressed size allowed for one document/page/image/font asset.
+    max_response_bytes: int = 128 * 1024 * 1024
 
 
 @dataclass
@@ -410,6 +412,34 @@ def _require_safe_asset_url(url: str) -> None:
         raise DownloadError(t("fetch.unsafe_url", url=url))
 
 
+def _read_response_bytes(
+    response, cancel: threading.Event, max_bytes: int
+) -> bytes:
+    """Read and close a streamed response with bounded memory and deadlines."""
+    deadline = getattr(response, "_scribd_deadline", None)
+    chunks: list[bytes] = []
+    total = 0
+    try:
+        limit = int(max_bytes)
+        if limit < 1:
+            raise ValueError("max_bytes must be positive")
+        for chunk in response.iter_content(chunk_size=64 * 1024):
+            _check_cancel(cancel)
+            if deadline is not None and time.monotonic() > deadline:
+                raise requests.Timeout("Response exceeded its total time limit")
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > limit:
+                raise DownloadError(
+                    t("fetch.too_large", limit=max(1, limit // (1024 * 1024)))
+                )
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        response.close()
+
+
 def _redirect_target(response, current_url: str) -> Optional[str]:
     if response.status_code not in {301, 302, 303, 307, 308}:
         return None
@@ -430,6 +460,7 @@ def _http_get(
 ):
     """GET an asset without ever following a redirect to an untrusted host."""
     current = url
+    deadline = time.monotonic() + timeout
     for _ in range(6):
         _check_cancel(cancel)
         _require_safe_asset_url(current)
@@ -438,7 +469,9 @@ def _http_get(
             timeout=timeout,
             headers=headers,
             allow_redirects=False,
+            stream=True,
         )
+        response._scribd_deadline = deadline
         try:
             target = _redirect_target(response, current)
         except BaseException:
@@ -454,10 +487,14 @@ def _http_get(
 def _cffi_get(session, url: str, cancel: threading.Event, *, timeout: int):
     """curl_cffi equivalent of :func:`_http_get` for document pages."""
     current = url
+    deadline = time.monotonic() + timeout
     for _ in range(6):
         _check_cancel(cancel)
         _require_safe_asset_url(current)
-        response = session.get(current, timeout=timeout, allow_redirects=False)
+        response = session.get(
+            current, timeout=timeout, allow_redirects=False, stream=True
+        )
+        response._scribd_deadline = deadline
         try:
             target = _redirect_target(response, current)
         except BaseException:
@@ -488,6 +525,7 @@ def _fetch_document_html(
     *,
     retries: int = 3,
     timeout: int = 60,
+    max_bytes: int = 128 * 1024 * 1024,
 ) -> tuple[str, str]:
     """Fetch the main Scribd document page with browser impersonation."""
     session = cffi_requests.Session(impersonate="chrome")
@@ -504,7 +542,8 @@ def _fetch_document_html(
                 _check_cancel(cancel)
                 try:
                     response = _cffi_get(session, candidate, cancel, timeout=timeout)
-                    text = response.text or ""
+                    data = _read_response_bytes(response, cancel, max_bytes)
+                    text = data.decode("utf-8", errors="replace")
                     if (
                         response.status_code == 200
                         and "docManager.addPage" in text
@@ -559,7 +598,11 @@ def decode_jsonp(text: str) -> Optional[str]:
 
 
 def _fetch_page_body(
-    page: Page, cancel: threading.Event, retries: int, timeout: int
+    page: Page,
+    cancel: threading.Event,
+    retries: int,
+    timeout: int,
+    max_bytes: int = 128 * 1024 * 1024,
 ) -> str:
     if not page.content_url:
         raise DownloadError(t("page.missing_url", page=page.num))
@@ -570,9 +613,10 @@ def _fetch_page_body(
             response = _http_get(
                 page.content_url, cancel, timeout=timeout
             )
+            data = _read_response_bytes(response, cancel, max_bytes)
             if response.status_code == 200:
                 # Scribd JSONP is UTF-8; don't let requests guess latin-1.
-                text = response.content.decode("utf-8", errors="replace")
+                text = data.decode("utf-8", errors="replace")
                 html = decode_jsonp(text)
                 if html is not None:
                     head = html[:10000].lower()
@@ -582,6 +626,7 @@ def _fetch_page_body(
                         return html
                 last_error = t("page.unexpected_data")
             else:
+                response.close()
                 last_error = t("page.http", status=response.status_code)
                 if response.status_code in (401, 403, 404, 410):
                     break
@@ -685,7 +730,12 @@ def _image_candidates(url: str) -> list[str]:
 
 
 def download_image(
-    url: str, temp_dir: Path, cancel: threading.Event, retries: int = 3, timeout: int = 60
+    url: str,
+    temp_dir: Path,
+    cancel: threading.Event,
+    retries: int = 3,
+    timeout: int = 60,
+    max_bytes: int = 128 * 1024 * 1024,
 ) -> str:
     """Download one image and return its local file name inside temp_dir."""
     _require_safe_asset_url(url)
@@ -708,7 +758,7 @@ def download_image(
                         "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
                     },
                 )
-                data = response.content or b""
+                data = _read_response_bytes(response, cancel, max_bytes)
                 if response.status_code == 200 and len(data) > 64:
                     ext = _image_ext_from_bytes(
                         data, response.headers.get("content-type", ""), candidate
@@ -716,6 +766,8 @@ def download_image(
                     dest = temp_dir / (base + ext)
                     dest.write_bytes(data)
                     return dest.name
+                if response.status_code != 200:
+                    response.close()
                 last_error = t("page.http", status=response.status_code)
                 if response.status_code in (401, 403, 404, 410):
                     break
@@ -886,6 +938,7 @@ def _fetch_font_group(
     log: LogCallback,
     retries: int,
     timeout: int,
+    max_bytes: int = 128 * 1024 * 1024,
 ) -> str:
     url = f"{host.rstrip('/')}/{prefix}/{','.join(keys)}/12/ttfs.css"
     last_error = ""
@@ -899,11 +952,13 @@ def _fetch_font_group(
                 headers={"Referer": SCRIBD_REFERER},
             )
             if response.status_code == 200:
-                css = sanitize_font_css(response.text)
+                data = _read_response_bytes(response, cancel, max_bytes)
+                css = sanitize_font_css(data.decode("utf-8", errors="replace"))
                 if css.strip():
                     return css
                 last_error = t("page.unexpected_data")
             else:
+                response.close()
                 last_error = t("page.http", status=response.status_code)
             if response.status_code in (400, 404, 414):
                 break
@@ -917,9 +972,9 @@ def _fetch_font_group(
     if len(keys) > 1:
         mid = len(keys) // 2
         return (
-            _fetch_font_group(keys[:mid], prefix, host, cancel, log, retries, timeout)
+            _fetch_font_group(keys[:mid], prefix, host, cancel, log, retries, timeout, max_bytes)
             + "\n"
-            + _fetch_font_group(keys[mid:], prefix, host, cancel, log, retries, timeout)
+            + _fetch_font_group(keys[mid:], prefix, host, cancel, log, retries, timeout, max_bytes)
         )
     log(t("font.warning", font=keys[0], error=last_error))
     return ""
@@ -934,6 +989,7 @@ def fetch_font_css(
     log: LogCallback,
     retries: int = 3,
     timeout: int = 60,
+    max_bytes: int = 128 * 1024 * 1024,
 ) -> str:
     """Download @font-face CSS (base64 fonts) for all used font ids."""
     if not used_ids or not prefix or not hosts:
@@ -954,7 +1010,7 @@ def fetch_font_css(
         chunk = keys[start:start + chunk_size]
         for host in hosts:
             css = _fetch_font_group(
-                chunk, prefix, host, cancel, log, retries, timeout
+                chunk, prefix, host, cancel, log, retries, timeout, max_bytes
             )
             if css:
                 parts.append(css)
@@ -1836,6 +1892,7 @@ def download_document(
         cancel,
         retries=options.retries,
         timeout=options.timeout,
+        max_bytes=options.max_response_bytes,
     )
     if final_url and final_url != url:
         log(t("doc.loaded", url=final_url))
@@ -1899,6 +1956,7 @@ def download_document(
                 cancel,
                 options.retries,
                 options.timeout,
+                options.max_response_bytes,
             ): page
             for page in pages
         }
@@ -1954,6 +2012,7 @@ def download_document(
                 log,
                 retries=options.retries,
                 timeout=options.timeout,
+                max_bytes=options.max_response_bytes,
             )
         font_rules = _build_font_rules(used_font_ids, fonts)
         (temp_dir / "fonts.css").write_text(
@@ -1985,6 +2044,7 @@ def download_document(
                     cancel,
                     options.retries,
                     options.timeout,
+                    options.max_response_bytes,
                 ): image_url
                 for image_url in all_image_urls
             }

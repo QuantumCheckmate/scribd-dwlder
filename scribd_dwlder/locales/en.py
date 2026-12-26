@@ -29,6 +29,7 @@ TRANSLATIONS = {
     "fetch.failed": "Could not load the Scribd document.\n{error}",
     "fetch.unknown_error": "Unknown error",
     "fetch.unsafe_url": "Scribd returned an unsafe or unexpected asset URL: {url}",
+    "fetch.too_large": "A Scribd response exceeded the {limit} MB per-asset limit.",
     "page.unexpected_data": "unexpected page data format",
     "page.missing_url": "Scribd did not provide a content URL for page {page}.",
     "page.empty": "Scribd returned empty or invalid content for page {page}.",

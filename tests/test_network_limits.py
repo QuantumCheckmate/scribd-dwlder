@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import threading
+import time
+import unittest
+from unittest import mock
+
+import requests
+
+from scribd_dwlder import core
+
+
+class StreamResponse:
+    status_code = 200
+    headers: dict[str, str] = {}
+    url = "https://html.scribd.com/page/1"
+
+    def __init__(self, chunks):
+        self._chunks = chunks
+        self.closed = False
+
+    def iter_content(self, chunk_size):
+        for chunk in self._chunks:
+            yield chunk
+
+    def close(self):
+        self.closed = True
+
+
+class ResponseLimitTests(unittest.TestCase):
+    def test_streamed_response_is_read_and_closed(self) -> None:
+        response = StreamResponse([b"abc", b"def"])
+
+        data = core._read_response_bytes(response, threading.Event(), 10)
+
+        self.assertEqual(data, b"abcdef")
+        self.assertTrue(response.closed)
+
+    def test_oversized_response_is_rejected_and_closed(self) -> None:
+        response = StreamResponse([b"123456", b"789012"])
+
+        with self.assertRaises(core.DownloadError):
+            core._read_response_bytes(response, threading.Event(), 10)
+
+        self.assertTrue(response.closed)
+
+    def test_cancellation_is_observed_between_chunks(self) -> None:
+        cancel = threading.Event()
+
+        def chunks():
+            yield b"first"
+            cancel.set()
+            yield b"second"
+
+        response = StreamResponse(chunks())
+        with self.assertRaises(core.CancelledError):
+            core._read_response_bytes(response, cancel, 100)
+        self.assertTrue(response.closed)
+
+    def test_total_response_deadline_is_enforced(self) -> None:
+        response = StreamResponse([b"late"])
+        response._scribd_deadline = time.monotonic() - 1
+
+        with self.assertRaises(requests.Timeout):
+            core._read_response_bytes(response, threading.Event(), 100)
+        self.assertTrue(response.closed)
+
+    def test_http_requests_are_streamed_with_deadline(self) -> None:
+        response = StreamResponse([b"ok"])
+        session = mock.Mock()
+        session.get.return_value = response
+
+        with mock.patch.object(core, "_http", return_value=session):
+            returned = core._http_get(
+                "https://html.scribd.com/start",
+                threading.Event(),
+                timeout=5,
+            )
+
+        self.assertIs(returned, response)
+        self.assertTrue(session.get.call_args.kwargs["stream"])
+        self.assertIsNotNone(response._scribd_deadline)
+
+    def test_page_fetch_rejects_oversized_body(self) -> None:
+        page = core.Page(
+            num=1,
+            width=100,
+            height=200,
+            orig_width=100,
+            orig_height=200,
+            content_url="https://www.scribd.com/page/1",
+        )
+        response = StreamResponse([b"x" * 20])
+        with mock.patch.object(core, "_http_get", return_value=response):
+            with self.assertRaises(core.DownloadError):
+                core._fetch_page_body(
+                    page, threading.Event(), retries=1, timeout=1, max_bytes=10
+                )
+        self.assertTrue(response.closed)
+
+    def test_invalid_limit_is_rejected(self) -> None:
+        response = StreamResponse([])
+        with self.assertRaises(ValueError):
+            core._read_response_bytes(response, threading.Event(), 0)
+        self.assertTrue(response.closed)
+
+
+if __name__ == "__main__":
+    unittest.main()
