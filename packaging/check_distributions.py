@@ -30,6 +30,7 @@ def run(command: list[str], **kwargs) -> None:
 
 
 def extract_sdist(archive: Path, destination: Path) -> Path:
+    destination = destination.resolve()
     with tarfile.open(archive, "r:gz") as source:
         for member in source.getmembers():
             target = destination / member.name
