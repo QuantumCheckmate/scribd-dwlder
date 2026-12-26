@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import io
+import signal
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from scribd_dwlder import cli
 from scribd_dwlder.i18n import get_language, set_language
@@ -153,6 +154,55 @@ class CliTests(unittest.TestCase):
                 ):
                     cli.main(argv)
                 self.assertIs(argparse._, previous)
+
+    def _assert_sigint_cancels_before_unwind(
+        self, download_name: str, argv: list[str]
+    ) -> None:
+        previous_handler = object()
+        registered_handlers = []
+        cancel_states = []
+
+        def install_handler(_signum: int, handler: object) -> object:
+            registered_handlers.append(handler)
+            return previous_handler
+
+        def interrupt_download(*_args: object, **kwargs: object) -> None:
+            cancel = kwargs["cancel_event"]
+            self.assertIsInstance(cancel, cli.threading.Event)
+            self.assertFalse(cancel.is_set())
+            try:
+                registered_handlers[0](signal.SIGINT, None)
+            except KeyboardInterrupt:
+                cancel_states.append(cancel.is_set())
+                raise
+
+        with (
+            patch.object(cli.signal, "getsignal", return_value=previous_handler),
+            patch.object(
+                cli.signal, "signal", side_effect=install_handler
+            ) as signal_call,
+            patch.object(cli, download_name, side_effect=interrupt_download),
+        ):
+            return_code, _stdout, stderr = self.run_main(argv)
+
+        self.assertEqual(return_code, 130)
+        self.assertEqual(cancel_states, [True])
+        self.assertIn(cli.t("cli.cancelled"), stderr)
+        self.assertEqual(
+            signal_call.call_args_list,
+            [
+                call(signal.SIGINT, registered_handlers[0]),
+                call(signal.SIGINT, previous_handler),
+            ],
+        )
+
+    def test_single_sigint_cancels_before_unwind_and_restores_handler(self) -> None:
+        self._assert_sigint_cancels_before_unwind("download_document", ["url"])
+
+    def test_batch_sigint_cancels_before_unwind_and_restores_handler(self) -> None:
+        self._assert_sigint_cancels_before_unwind(
+            "download_documents", ["url-0", "url-1"]
+        )
 
     def test_single_result_stat_oserror_uses_zero_size(self) -> None:
         path = Mock()

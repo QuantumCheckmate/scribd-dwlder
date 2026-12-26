@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import __version__
@@ -54,6 +57,28 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         return build_parser().parse_args(argv)
     finally:
         argparse._ = previous_gettext
+
+
+@contextmanager
+def _cancel_on_sigint(cancel: threading.Event) -> Iterator[None]:
+    """Cancel active work before SIGINT unwinds its executors."""
+
+    def handle_sigint(_signum: int, _frame: object) -> None:
+        cancel.set()
+        raise KeyboardInterrupt
+
+    try:
+        previous_handler = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, handle_sigint)
+    except ValueError:
+        # Signal handlers can only be installed from the main thread.
+        yield
+        return
+
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous_handler)
 
 
 class _ProgressPrinter:
@@ -360,15 +385,16 @@ def main(argv: list[str] | None = None) -> int:
     if len(args.url) == 1 and not args.dest:
         cancel = threading.Event()
         try:
-            result = download_document(
-                args.url[0],
-                output_dir,
-                options=options,
-                progress=(lambda _p, _m: None) if args.quiet else printer,
-                log=log_line,
-                cancel_event=cancel,
-                output_name=names.get(1),
-            )
+            with _cancel_on_sigint(cancel):
+                result = download_document(
+                    args.url[0],
+                    output_dir,
+                    options=options,
+                    progress=(lambda _p, _m: None) if args.quiet else printer,
+                    log=log_line,
+                    cancel_event=cancel,
+                    output_name=names.get(1),
+                )
         except KeyboardInterrupt:
             cancel.set()
             printer.finish()
@@ -487,15 +513,16 @@ def main(argv: list[str] | None = None) -> int:
 
     cancel = threading.Event()
     try:
-        summary = download_documents(
-            jobs,
-            output_dir,
-            options=options,
-            progress=progress_cb,
-            log=log_cb,
-            status=status_cb,
-            cancel_event=cancel,
-        )
+        with _cancel_on_sigint(cancel):
+            summary = download_documents(
+                jobs,
+                output_dir,
+                options=options,
+                progress=progress_cb,
+                log=log_cb,
+                status=status_cb,
+                cancel_event=cancel,
+            )
     except KeyboardInterrupt:
         cancel.set()
         printer.finish()
