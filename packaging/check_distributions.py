@@ -19,6 +19,7 @@ REQUIRED_SDIST_FILES = (
     "ARCHITECTURE.md",
     "CONTRIBUTING.md",
     "packaging/windows/build.py",
+    ".github/workflows/windows-release.yml",
     "tests/test_launcher.py",
     "tests/test_windows_packaging.py",
 )
