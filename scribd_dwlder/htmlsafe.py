@@ -76,7 +76,10 @@ _ALLOWED_CSS_PROPERTIES = {
     "word-wrap", "writing-mode", "z-index",
 }
 _UNSAFE_CSS_VALUE = re.compile(
-    r"(?:url\s*\(|expression\s*\(|javascript\s*:|@import|\\|[<>])", re.I
+    r"(?:url\s*\(|expression\s*\(|javascript\s*:|@import|"
+    r"(?<![\w-])(?:-webkit-)?image-set\s*\(|"
+    r"(?<![\w-])cross-fade\s*\(|(?<![\w-])image\s*\(|\\|[<>])",
+    re.I,
 )
 _DATA_IMAGE = re.compile(
     r"^data:image/(?:png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$", re.I
@@ -98,20 +101,26 @@ def is_safe_scribd_url(url: str, *, allow_relative: bool = False) -> bool:
         return True
     if value.startswith("//"):
         value = "https:" + value
-    parsed = urlsplit(value)
-    if not parsed.scheme:
-        return allow_relative and not value.startswith(("\\", "../", "/../"))
-    if parsed.scheme not in {"http", "https"}:
-        return False
-    if parsed.username or parsed.password:
-        return False
     try:
+        parsed = urlsplit(value)
+        scheme = parsed.scheme
+        if parsed.username or parsed.password:
+            return False
         port = parsed.port
+        hostname = parsed.hostname
     except ValueError:
+        return False
+    if not scheme:
+        return allow_relative and not value.startswith(("\\", "../", "/../"))
+    if scheme not in {"http", "https"}:
+        return False
+    # Scribd hosts are DNS names, never IP literals. Older Python releases can
+    # accept a bracketed non-IP host and expose its text as a normal hostname.
+    if "[" in parsed.netloc or "]" in parsed.netloc:
         return False
     if port not in {None, 80, 443}:
         return False
-    return _allowed_host(parsed.hostname)
+    return _allowed_host(hostname)
 
 
 def _clean_css(style: str) -> str:
@@ -238,10 +247,21 @@ def sanitize_font_css(css: str) -> str:
     rules: list[str] = []
     for match in _FONT_FACE_RE.finditer(css):
         rule = match.group(0)
-        if re.search(r"@import|expression\s*\(|javascript\s*:|behavior\s*:", rule, re.I):
+        if re.search(
+            r"@import|expression\s*\(|javascript\s*:|behavior\s*:|"
+            r"\\|(?<![\w-])local\s*\(",
+            rule,
+            re.I,
+        ):
             continue
         resources = [item[1].strip() for item in _CSS_URL_RE.findall(rule)]
         if not resources or any(not _safe_data_font(url) for url in resources):
+            continue
+        # Every source must have been recognized as an embedded data URL.  Do
+        # not let a second, obfuscated or scheme-bearing source ride along with
+        # one valid font; Chromium normalizes CSS escapes before loading it.
+        without_urls = _CSS_URL_RE.sub("", rule)
+        if re.search(r"(?:https?|file|ftp)\s*:|url\s*\(", without_urls, re.I):
             continue
         rules.append(rule)
     return "\n".join(rules)

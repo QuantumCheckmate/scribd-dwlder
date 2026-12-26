@@ -52,6 +52,9 @@ FIELD_ORDER = {
         "max_parallel",
         "render_timeout",
         "max_response_bytes",
+        "max_document_bytes",
+        "max_temp_bytes",
+        "max_pages",
     ),
     models.DownloadResult: ("path", "title", "page_count", "elapsed", "text_pages", "image_pages"),
     models.DownloadJob: ("url", "output_dir", "output_name"),
@@ -189,13 +192,38 @@ def test_download_options_defaults():
         max_parallel=2,
         render_timeout=300,
         max_response_bytes=128 * 1024 * 1024,
+        max_document_bytes=512 * 1024 * 1024,
+        max_temp_bytes=1024 * 1024 * 1024,
+        max_pages=5000,
     )
 
 
-def test_download_options_rejects_invalid_response_limit_before_io():
-    for value in (0, -1):
-        with pytest.raises(ValueError, match="max_response_bytes"):
-            models.DownloadOptions(max_response_bytes=value)
+@pytest.mark.parametrize(
+    "name",
+    (
+        "workers",
+        "batch_size",
+        "retries",
+        "timeout",
+        "max_parallel",
+        "render_timeout",
+        "max_response_bytes",
+        "max_document_bytes",
+        "max_temp_bytes",
+        "max_pages",
+    ),
+)
+@pytest.mark.parametrize("value", (0, -1, 1.5, "2", True))
+def test_download_options_rejects_invalid_positive_integers(name, value):
+    with pytest.raises(ValueError, match=name):
+        models.DownloadOptions(**{name: value})
+
+
+def test_download_options_validates_browser_and_boolean_fields():
+    with pytest.raises(ValueError, match="browser_path"):
+        models.DownloadOptions(browser_path=object())
+    with pytest.raises(ValueError, match="keep_temp"):
+        models.DownloadOptions(keep_temp=1)
 
 
 def test_download_job_defaults_to_the_shared_directory_and_title_file_name():

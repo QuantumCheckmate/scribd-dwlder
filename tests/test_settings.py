@@ -32,6 +32,15 @@ def test_load_returns_defaults_for_invalid_or_non_object_json(config_path, conte
     assert settings.load_settings() == {}
 
 
+def test_load_returns_defaults_for_deep_or_oversized_json(config_path):
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text("[" * 2000 + "]" * 2000, encoding="utf-8")
+    assert settings.load_settings() == {}
+
+    config_path.write_bytes(b" " * (settings.MAX_SETTINGS_BYTES + 1))
+    assert settings.load_settings() == {}
+
+
 def test_load_returns_defaults_when_file_cannot_be_read(config_path, monkeypatch):
     def fail_open(*args, **kwargs):
         raise OSError("unreadable")
@@ -56,11 +65,11 @@ def test_save_atomically_replaces_existing_file(config_path, monkeypatch):
 
     def recording_replace(source, destination):
         temporary = Path(source)
-        observed["temporary"] = temporary
-        observed["json"] = json.loads(temporary.read_text(encoding="utf-8"))
-        assert temporary.parent == config_path.parent
-        assert temporary != config_path
-        assert Path(destination) == config_path
+        if Path(destination) == config_path:
+            observed["temporary"] = temporary
+            observed["json"] = json.loads(temporary.read_text(encoding="utf-8"))
+            assert temporary.parent == config_path.parent
+            assert temporary != config_path
         real_replace(source, destination)
 
     monkeypatch.setattr(settings.os, "replace", recording_replace)
@@ -70,6 +79,62 @@ def test_save_atomically_replaces_existing_file(config_path, monkeypatch):
     assert not observed["temporary"].exists()
     assert list(config_path.parent.glob("*.tmp")) == []
     assert json.loads(config_path.read_text(encoding="utf-8")) == data
+
+
+def test_stale_revision_is_rejected_without_overwriting_newer_settings(config_path):
+    _loaded, revision = settings.load_settings_with_revision()
+    assert settings.save_settings({"instance": "first"}) is True
+    with pytest.raises(settings.SettingsConflictError):
+        settings.save_settings(
+            {"instance": "stale"}, expected_revision=revision
+        )
+    assert settings.load_settings() == {"instance": "first"}
+
+    _current, current_revision = settings.load_settings_with_revision()
+    assert settings.save_settings(
+        {"instance": "second"}, expected_revision=current_revision
+    ) is True
+    assert settings.load_settings() == {"instance": "second"}
+
+
+def test_oversized_write_is_rejected_without_replacing_existing_file(config_path):
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text('{"old": true}', encoding="utf-8")
+    assert settings.save_settings({"queue": "x" * settings.MAX_SETTINGS_BYTES}) is False
+    assert config_path.read_text(encoding="utf-8") == '{"old": true}'
+
+
+def test_unreadable_existing_file_is_not_silently_replaced_by_defaults(config_path):
+    config_path.parent.mkdir(parents=True)
+    original = b" " * (settings.MAX_SETTINGS_BYTES + 1)
+    config_path.write_bytes(original)
+    loaded, revision = settings.load_settings_with_revision()
+    assert loaded == {}
+    with pytest.raises(settings.SettingsConflictError):
+        settings.save_settings({"queue": []}, expected_revision=revision)
+    assert config_path.read_bytes() == original
+
+
+def test_save_preserves_previous_file_as_atomic_backup(config_path):
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text('{"old": true}', encoding="utf-8")
+    assert settings.save_settings({"new": True}) is True
+    backup = config_path.with_name(config_path.name + ".bak")
+    assert json.loads(backup.read_text(encoding="utf-8")) == {"old": True}
+    assert list(config_path.parent.glob("*.tmp")) == []
+
+
+def test_directory_sync_is_best_effort(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings.os, "name", "posix")
+    monkeypatch.setattr(settings.os, "open", lambda *_args: 123)
+    monkeypatch.setattr(settings.os, "fsync", lambda _fd: None)
+    close = []
+    monkeypatch.setattr(settings.os, "close", close.append)
+    settings._fsync_directory(tmp_path)
+    assert close == [123]
+
+    monkeypatch.setattr(settings.os, "open", lambda *_args: (_ for _ in ()).throw(OSError()))
+    settings._fsync_directory(tmp_path)
 
 
 def test_failed_replace_preserves_old_file_and_removes_temporary_file(

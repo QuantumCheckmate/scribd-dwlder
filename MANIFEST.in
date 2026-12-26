@@ -1,0 +1,17 @@
+include run.py
+include .gitattributes
+include Scribd*Downloader.vbs
+include requirements.txt
+include constraints.txt
+include ARCHITECTURE.md
+include CONTRIBUTING.md
+include CHANGELOG.md
+recursive-include packaging *
+recursive-include .github *.yml
+recursive-include tests *.py
+recursive-include scribd_dwlder/locales *.py
+global-exclude *.py[cod]
+global-exclude __pycache__
+prune build
+prune dist
+prune .test-profiles

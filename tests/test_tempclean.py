@@ -229,5 +229,43 @@ class RealJunctionCleanupTests(unittest.TestCase):
                     os.rmdir(link)
 
 
+class RealCleanupIntegrationTests(unittest.TestCase):
+    def test_read_only_tree_is_removed_without_mocked_rmtree(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = os.path.join(temporary, "root")
+            os.mkdir(root)
+            target = os.path.join(root, "readonly.txt")
+            with open(target, "w", encoding="utf-8") as stream:
+                stream.write("owned")
+            os.chmod(target, stat.S_IREAD)
+            self.addCleanup(
+                lambda: os.path.exists(target)
+                and os.chmod(target, stat.S_IREAD | stat.S_IWRITE)
+            )
+
+            tempclean.rmtree_force(root)
+
+            self.assertFalse(os.path.exists(root))
+
+    def test_root_symlink_is_unlinked_without_touching_target(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            target = os.path.join(temporary, "target")
+            root = os.path.join(temporary, "root-link")
+            os.mkdir(target)
+            sentinel = os.path.join(target, "keep.txt")
+            with open(sentinel, "w", encoding="utf-8") as stream:
+                stream.write("keep")
+            try:
+                os.symlink(target, root, target_is_directory=True)
+            except (NotImplementedError, OSError) as exc:
+                self.skipTest(f"symbolic links are not available: {exc}")
+
+            tempclean.rmtree_force(root)
+
+            self.assertFalse(os.path.lexists(root))
+            with open(sentinel, encoding="utf-8") as stream:
+                self.assertEqual(stream.read(), "keep")
+
+
 if __name__ == "__main__":
     unittest.main()

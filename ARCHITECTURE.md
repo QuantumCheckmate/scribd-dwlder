@@ -105,11 +105,17 @@ The rendering boundary includes:
 - HTTP/HTTPS asset allowlists for Scribd and Scribd Assets hosts.
 - Manual redirect handling so every target is validated before a request is made.
 - Streamed response bodies with a default 128 MiB decompressed per-asset limit,
-  cancellation checks between chunks, total transfer deadlines, and deterministic
-  response closure. The limit is configurable through `DownloadOptions`.
+  cancellation checks, response-closing watchdogs for blocked reads, total transfer
+  deadlines, and deterministic response closure. Limits are configurable through
+  `DownloadOptions`.
+- Per-document defaults of 512 MiB downloaded response data, 1 GiB temporary assets,
+  and 5,000 pages. Page/image executor queues are bounded, byte accounting is
+  thread-safe, and converted/rendered files are reconciled against actual disk use.
 - Parser-based HTML element/attribute allowlists rather than regex-only script removal.
-- Removal of event handlers, active elements, navigation, forms, and unsafe CSS properties.
-- Font CSS restricted to `@font-face` rules with embedded data resources.
+- Removal of event handlers, active elements, navigation, forms, unsafe CSS properties,
+  and resource-bearing functions such as `image-set()`/`cross-fade()`.
+- Font CSS restricted to `@font-face` rules whose every source is an embedded data
+  resource; escapes, `local()`, secondary URLs, and obfuscated sources are rejected.
 - Local-only image references after asset download.
 - A restrictive Content Security Policy with scripts, objects, frames, connections, and default resource loading disabled.
 - No `--allow-file-access-from-files` browser privilege.
@@ -125,7 +131,7 @@ Download publication uses an atomic create-if-absent hard link where supported, 
 
 ## Settings and localization
 
-`settings.py` stores GUI preferences and queue entries in JSON. Writes use a same-directory temporary file, UTF-8 encoding, flush/fsync, and atomic replacement. Load failures fall back to defaults. The GUI checks and reports write failures rather than silently discarding state.
+`settings.py` stores GUI preferences and queue entries in JSON. Reads are size-bounded and tolerate malformed/deeply nested input. Writes use a same-directory temporary file, UTF-8 encoding, flush/fsync, atomic replacement, a best-effort directory fsync, and a `settings.json.bak` backup. A cross-process lock and optimistic revision check prevent one running instance from silently overwriting newer settings; the GUI requires an explicit overwrite choice.
 
 The application supports English, Romanian, French, and German. Locale catalogs are tested for exact key and placeholder parity. Core messages are translated at production time; GUI-generated persistent status/log specifications can be re-evaluated after a language change.
 
@@ -147,17 +153,22 @@ application logic is maintained. Native runtime files, Tcl/Tk data, certificate
 data, and `curl_cffi` libraries are collected by the PyInstaller hooks/specs.
 
 The release ZIP has one top-level program folder and includes documentation,
-build provenance, the AGPL license, third-party notices, and available runtime
-license texts. A detached SHA-256 file accompanies it. Settings, browser
-profiles, temporary files, and PDF output continue to use the same user and
-temporary directories as the source workflow; none is redirected into the
-program folder.
+build provenance, the AGPL license, Python distribution notices, versioned native
+notices, and a SHA-256 inventory of every native executable/DLL/extension. Unused
+optional native packages are excluded. A detached SHA-256 file accompanies the
+ZIP, and the publish job repeats checksum, CRC, layout, metadata, and tag checks
+after downloading the build artifact. Settings, browser profiles, temporary files,
+and PDF output continue to use the same user and temporary directories as the
+source workflow; none is redirected into the program folder.
 
-Windows CI builds on AMD64 Python, runs the ordinary offline tests and Ruff,
-launches both frozen applications with isolated AppData paths, verifies the GUI
-window and clean settings-writing shutdown, and validates the archive hash.
-Only matching `vMAJOR.MINOR.PATCH` tags can publish the tested artifact to
-GitHub Releases. Corresponding source archives are attached by GitHub.
+Windows CI builds on AMD64 Python, runs ordinary and real-browser offline tests
+and Ruff, launches both frozen applications with isolated AppData paths, verifies
+the GUI window and clean settings-writing shutdown, and repeats those checks on
+an extracted release ZIP. The release uses hash-locked dependencies and
+commit-pinned Actions. Only matching `vMAJOR.MINOR.PATCH` tags can publish the
+tested artifact to GitHub Releases. Corresponding source archives are attached
+by GitHub. General CI additionally validates wheel/sdist installations and adds
+macOS/newer-Python smoke jobs and branch coverage.
 
 ## Testing strategy
 

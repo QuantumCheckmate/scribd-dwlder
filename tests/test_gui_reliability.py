@@ -202,6 +202,33 @@ class GuiReliabilityTests(unittest.TestCase):
                 showerror.assert_called_once()
                 self.assertNotEqual(showerror.call_args.args[1], "gui.settings_save_error")
 
+    def test_settings_conflict_requires_explicit_overwrite_choice(self) -> None:
+        app = self.make_gui()
+        app._collect_settings = mock.Mock(return_value={"queue": []})
+        app._settings_revision = "stale"
+        conflict = gui.settings_store.SettingsConflictError("changed")
+
+        with (
+            mock.patch.object(
+                gui.settings_store,
+                "save_settings",
+                side_effect=[conflict, True],
+            ) as save,
+            mock.patch.object(gui.messagebox, "askyesno", return_value=True),
+        ):
+            self.assertTrue(app._save_settings())
+        self.assertEqual(save.call_count, 2)
+        self.assertNotIn("expected_revision", save.call_args_list[-1].kwargs)
+
+        with (
+            mock.patch.object(
+                gui.settings_store, "save_settings", side_effect=conflict
+            ) as save,
+            mock.patch.object(gui.messagebox, "askyesno", return_value=False),
+        ):
+            self.assertFalse(app._save_settings())
+        save.assert_called_once()
+
     def test_restore_queue_does_not_truncate_after_500_items(self) -> None:
         app = self.make_gui()
         app.tasks = []
@@ -353,6 +380,21 @@ class GuiReliabilityTests(unittest.TestCase):
         showerror.assert_called_once()
         self.assertIn(str(missing), showerror.call_args.args[1])
         app._update_footer_buttons.assert_called_once_with()
+
+    def test_pending_selection_does_not_open_or_enable_previous_pdf(self) -> None:
+        app = self.make_gui()
+        pending = gui.QueueTask(id=1, url="pending", status="Pending")
+        app._selected_tasks = mock.Mock(return_value=[pending])
+        app.last_pdf = Path("previous.pdf")
+        app.open_pdf_btn = mock.Mock()
+        app._selected_done_pdfs = mock.Mock(return_value=[])
+
+        with mock.patch.object(gui, "_open_path") as open_path:
+            app._open_pdf()
+            app._update_footer_buttons()
+
+        open_path.assert_not_called()
+        app.open_pdf_btn.state.assert_called_with(["disabled"])
 
     def test_pdf_operations_run_in_worker_and_return_events(self) -> None:
         for operation in ("merge", "pages"):

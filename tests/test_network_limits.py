@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import requests
@@ -25,6 +26,23 @@ class StreamResponse:
 
     def close(self):
         self.closed = True
+
+
+class BlockingResponse(StreamResponse):
+    def __init__(self):
+        super().__init__([])
+        self.close_event = threading.Event()
+        self.started = threading.Event()
+
+    def iter_content(self, chunk_size):
+        self.started.set()
+        if not self.close_event.wait(timeout=5):
+            raise AssertionError("watchdog did not close the blocked response")
+        raise requests.ConnectionError("response closed")
+
+    def close(self):
+        self.closed = True
+        self.close_event.set()
 
 
 class ResponseLimitTests(unittest.TestCase):
@@ -57,6 +75,25 @@ class ResponseLimitTests(unittest.TestCase):
             core._read_response_bytes(response, cancel, 100)
         self.assertTrue(response.closed)
 
+    def test_cancellation_interrupts_a_blocked_read(self) -> None:
+        response = BlockingResponse()
+        cancel = threading.Event()
+        cancel.set()
+        started = time.monotonic()
+        with self.assertRaises(core.CancelledError):
+            core._read_response_bytes(response, cancel, 100)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertTrue(response.closed)
+
+    def test_deadline_interrupts_a_blocked_read(self) -> None:
+        response = BlockingResponse()
+        response._scribd_deadline = time.monotonic() + 0.05
+        started = time.monotonic()
+        with self.assertRaises(requests.Timeout):
+            core._read_response_bytes(response, threading.Event(), 100)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertTrue(response.closed)
+
     def test_total_response_deadline_is_enforced(self) -> None:
         response = StreamResponse([b"late"])
         response._scribd_deadline = time.monotonic() - 1
@@ -80,6 +117,34 @@ class ResponseLimitTests(unittest.TestCase):
         self.assertIs(returned, response)
         self.assertTrue(session.get.call_args.kwargs["stream"])
         self.assertIsNotNone(response._scribd_deadline)
+
+    def test_shared_document_budget_is_charged_while_streaming(self) -> None:
+        response = StreamResponse([b"123456", b"789012"])
+        budget = core._ByteBudget(10, "doc.response_budget")
+        with self.assertRaises(core.DownloadError):
+            core._read_response_bytes(response, threading.Event(), 100, budget=budget)
+        self.assertEqual(budget.used, 6)
+        self.assertTrue(response.closed)
+
+    def test_font_group_uses_shared_budget_before_returning_css(self) -> None:
+        response = StreamResponse(
+            [b"@font-face{font-family:x;src:url(data:font/ttf;base64,AA==);}"]
+        )
+        response.status_code = 200
+        budget = core._ByteBudget(5, "doc.response_budget")
+        with mock.patch.object(core, "_http_get", return_value=response):
+            with self.assertRaises(core.DownloadError):
+                core._fetch_font_group(
+                    ["f1"],
+                    "assets",
+                    "https://html.scribdassets.com",
+                    threading.Event(),
+                    lambda _message: None,
+                    retries=1,
+                    timeout=1,
+                    budget=budget,
+                )
+        self.assertEqual(budget.used, 0)
 
     def test_page_fetch_rejects_oversized_body(self) -> None:
         page = core.Page(
@@ -135,6 +200,81 @@ class ResponseLimitTests(unittest.TestCase):
                     page, threading.Event(), retries=3, timeout=1
                 )
         get.assert_called_once()
+
+    def test_real_stalled_socket_observes_deadline_and_cancellation(self) -> None:
+        class StalledHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "1000000")
+                self.end_headers()
+                self.wfile.write(b"first")
+                self.wfile.flush()
+                time.sleep(3)
+
+            def log_message(self, *_args):
+                pass
+
+        for mode in ("deadline", "cancel"):
+            with self.subTest(mode=mode):
+                server = ThreadingHTTPServer(("127.0.0.1", 0), StalledHandler)
+                server.daemon_threads = True
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                cancel = threading.Event()
+                timeout = 0.2 if mode == "deadline" else 10
+                started = time.monotonic()
+                try:
+                    with mock.patch.object(core, "_require_safe_asset_url"):
+                        response = core._http_get(
+                            f"http://127.0.0.1:{server.server_port}/",
+                            cancel,
+                            timeout=timeout,
+                        )
+                    if mode == "cancel":
+                        threading.Timer(0.1, cancel.set).start()
+                        expected = core.CancelledError
+                    else:
+                        expected = requests.Timeout
+                    with self.assertRaises(expected):
+                        core._read_response_bytes(response, cancel, 1000)
+                    self.assertLess(time.monotonic() - started, 2.0)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=2)
+
+    def test_interim_socket_read_timeout_resumes_valid_response(self) -> None:
+        class DrippedHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "11")
+                self.end_headers()
+                self.wfile.write(b"first")
+                self.wfile.flush()
+                time.sleep(1.2)
+                self.wfile.write(b"second")
+                self.wfile.flush()
+
+            def log_message(self, *_args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), DrippedHandler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(core, "_require_safe_asset_url"):
+                response = core._http_get(
+                    f"http://127.0.0.1:{server.server_port}/",
+                    threading.Event(),
+                    timeout=5,
+                )
+            data = core._read_response_bytes(response, threading.Event(), 1000)
+            self.assertEqual(data, b"firstsecond")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_invalid_limit_is_rejected(self) -> None:
         response = StreamResponse([])

@@ -84,21 +84,18 @@ Function PythonMissingMessage(ByVal lang)
     End Select
 End Function
 
-Function StartCandidate(ByVal index)
-    Dim command
-    command = windowCommands(index) & launcherArgs(index) & " """ & runPy & """"
-    Err.Clear
-    shell.Run command, 0, False
-    If Err.Number = 0 Then
-        StartCandidate = True
-        Exit Function
+Function StartInterpreter(ByVal interpreter)
+    Dim command, windowInterpreter
+    windowInterpreter = fso.BuildPath( _
+        fso.GetParentFolderName(interpreter), "pythonw.exe")
+    If fso.FileExists(windowInterpreter) Then
+        command = """" & windowInterpreter & """ """ & runPy & """"
+    Else
+        command = """" & interpreter & """ """ & runPy & """"
     End If
-
-    ' pythonw/pyw can be unavailable even when their console counterpart works.
-    command = consoleCommands(index) & launcherArgs(index) & " """ & runPy & """"
     Err.Clear
     shell.Run command, 0, False
-    StartCandidate = (Err.Number = 0)
+    StartInterpreter = (Err.Number = 0)
 End Function
 
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
@@ -111,46 +108,54 @@ End If
 
 shell.CurrentDirectory = scriptDir
 
-Dim consoleCommands, windowCommands, launcherArgs
+Dim consoleCommands, launcherArgs
 Dim checkCode, checkCommand, returnCode, candidate, firstFound, notFound
-Dim healthyCandidate, started
+Dim healthyCandidate, started, process, interpreterPath, firstPath, healthyPath
 consoleCommands = Array("python", "py", "python")
-windowCommands = Array("pythonw", "pyw", "python")
 launcherArgs = Array("", " -3", "")
 healthyCandidate = -1
 firstFound = -1
+firstPath = ""
+healthyPath = ""
 started = False
 
 ' Check the actual environment before launching. The newest Python is not
 ' necessarily the one where the user installed the dependencies.
-checkCode = "import sys; sys.exit(sys.version_info < (3, 10)); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
+checkCode = "import sys; print(sys.executable); sys.exit(sys.version_info < (3, 10)); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
 
 On Error Resume Next
 
 For candidate = 0 To 2
     Err.Clear
     checkCommand = consoleCommands(candidate) & launcherArgs(candidate) & " -c """ & checkCode & """"
-    returnCode = shell.Run(checkCommand, 0, True)
+    Set process = shell.Exec(checkCommand)
     notFound = (Err.Number <> 0)
     If Not notFound Then
+        Do While process.Status = 0
+            WScript.Sleep 25
+        Loop
+        returnCode = process.ExitCode
+        interpreterPath = Trim(Replace(Replace(process.StdOut.ReadAll(), vbCr, ""), vbLf, ""))
         If firstFound < 0 Then
             firstFound = candidate
+            firstPath = interpreterPath
         End If
-        If returnCode = 0 Then
+        If returnCode = 0 And fso.FileExists(interpreterPath) Then
             healthyCandidate = candidate
+            healthyPath = interpreterPath
             Exit For
         End If
     End If
 Next
 
 If healthyCandidate >= 0 Then
-    started = StartCandidate(healthyCandidate)
+    started = StartInterpreter(healthyPath)
 End If
 
 ' If every installed interpreter is missing something, launch the first
 ' available one so run.py can show the precise package/Tkinter/version error.
-If Not started And firstFound >= 0 Then
-    started = StartCandidate(firstFound)
+If Not started And firstFound >= 0 And fso.FileExists(firstPath) Then
+    started = StartInterpreter(firstPath)
 End If
 
 On Error GoTo 0

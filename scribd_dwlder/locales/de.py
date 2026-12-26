@@ -34,6 +34,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd hat leeren oder ungültigen Inhalt für Seite {page} zurückgegeben.",
     "page.http": "HTTP {status}",
     "page.failed": "Seite {page} konnte nicht von Scribd heruntergeladen werden ({error}).",
+    "image.unsupported_format": "Der Server hat ein nicht unterstütztes {format}-Bild zurückgegeben.",
     "image.failed": (
         "Ein Seitenbild konnte nicht von Scribd heruntergeladen werden ({error})."
     ),
@@ -74,6 +75,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Kontaktiere Scribd: {url}",
     "doc.contacting_progress": "Kontaktiere Scribd…",
     "doc.loaded": "Geladen: {url}",
+    "doc.too_many_pages": "Das Dokument hat {total} Seiten; das Limit ist {limit}.",
+    "doc.response_budget": "Das Dokument hat sein Limit von {limit} MiB heruntergeladener Daten überschritten.",
+    "doc.temp_budget": "Das Dokument hat sein Limit von {limit} MiB temporärem Speicher überschritten.",
     "doc.no_pages": (
         "Auf dieser Scribd-Seite wurden keine herunterladbaren Seiten "
         "gefunden. Das Dokument ist möglicherweise privat, entfernt oder "
@@ -498,6 +502,7 @@ TRANSLATIONS = {
         "Downloads laufen noch.\n\nAbbrechen und beenden?"
     ),
     "gui.settings_save_failed": "Die Einstellungsdatei konnte nicht geschrieben werden.",
+    "gui.settings_conflict": "Die Einstellungen wurden in einer anderen Anwendungsinstanz geändert. Diese neueren Einstellungen überschreiben?",
     "gui.settings_save_error": (
         "Einstellungen und Download-Warteschlange konnten nicht gespeichert werden:\n\n"
         "{error}"

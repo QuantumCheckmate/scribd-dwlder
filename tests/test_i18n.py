@@ -61,6 +61,22 @@ def test_catalog_has_exact_key_and_placeholder_parity(language):
         ), key
 
 
+@pytest.mark.parametrize("language", sorted(CATALOGS))
+def test_every_catalog_entry_formats_through_translation_consumer(language):
+    i18n.set_language(language)
+    for key, text in CATALOGS[language].items():
+        placeholders = format_placeholders(text)
+        values = {
+            field: 1 if format_spec.endswith("d") else 1.5
+            for field, format_spec, _conversion in placeholders
+            if not field.isdigit()
+        }
+        rendered = i18n.t(key, **values)
+        assert rendered and rendered != key
+        if values:
+            assert rendered == text.format(**values)
+
+
 @pytest.mark.parametrize(
     ("alias", "expected"),
     [

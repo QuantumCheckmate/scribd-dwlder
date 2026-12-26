@@ -35,6 +35,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd returned empty or invalid content for page {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Could not download page {page} from Scribd ({error}).",
+    "image.unsupported_format": "The server returned an unsupported {format} image.",
     "image.failed": "Could not download a page image from Scribd ({error}).",
     "image.add_failed": "Could not add image for page {page}: {error}",
     "font.warning": (
@@ -68,6 +69,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Contacting Scribd: {url}",
     "doc.contacting_progress": "Contacting Scribd…",
     "doc.loaded": "Loaded: {url}",
+    "doc.too_many_pages": "The document has {total} pages; the limit is {limit}.",
+    "doc.response_budget": "The document exceeded its {limit} MiB downloaded-data limit.",
+    "doc.temp_budget": "The document exceeded its {limit} MiB temporary-storage limit.",
     "doc.no_pages": (
         "No downloadable pages were found on that Scribd page. "
         "The document may be private, removed or unavailable."
@@ -437,6 +441,7 @@ TRANSLATIONS = {
         "Downloads are still in progress.\n\nCancel them and exit?"
     ),
     "gui.settings_save_failed": "The settings file could not be written.",
+    "gui.settings_conflict": "Settings changed in another application instance. Overwrite those newer settings?",
     "gui.settings_save_error": (
         "Could not save your settings and download queue:\n\n{error}"
     ),

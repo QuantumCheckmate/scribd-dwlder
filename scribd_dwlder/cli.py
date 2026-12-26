@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import __version__
@@ -56,32 +59,64 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         argparse._ = previous_gettext
 
 
+@contextmanager
+def _cancel_on_sigint(cancel: threading.Event) -> Iterator[None]:
+    """Cancel active work before SIGINT unwinds its executors."""
+
+    def handle_sigint(_signum: int, _frame: object) -> None:
+        cancel.set()
+        raise KeyboardInterrupt
+
+    try:
+        previous_handler = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, handle_sigint)
+    except ValueError:
+        # Signal handlers can only be installed from the main thread.
+        yield
+        return
+
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous_handler)
+
+
 class _ProgressPrinter:
-    def __init__(self) -> None:
+    def __init__(self, *, enabled: bool = True) -> None:
         self.last_percent = -1
         self.last_message = ""
         self.tty = bool(getattr(sys.stdout, "isatty", lambda: False)())
         self.last_time = 0.0
+        self.lock = threading.Lock()
+        self.enabled = enabled
+        self.finished = False
 
     def __call__(self, percent: float, message: str) -> None:
-        now = time.time()
-        rounded = int(percent)
-        if self.tty:
-            line = f"[{percent:5.1f}%] {message}"
-            sys.stdout.write("\r" + line[:110].ljust(110))
-            sys.stdout.flush()
-        elif rounded != self.last_percent and (
-            rounded - self.last_percent >= 1 or now - self.last_time > 2.0
-        ):
-            print(f"[{percent:5.1f}%] {message}", flush=True)
-        self.last_percent = rounded
-        self.last_message = message
-        self.last_time = now
+        with self.lock:
+            if not self.enabled:
+                return
+            now = time.time()
+            rounded = int(percent)
+            if self.tty:
+                line = f"[{percent:5.1f}%] {message}"
+                sys.stdout.write("\r" + line[:110].ljust(110))
+                sys.stdout.flush()
+            elif rounded != self.last_percent and (
+                rounded - self.last_percent >= 1 or now - self.last_time > 2.0
+            ):
+                print(f"[{percent:5.1f}%] {message}", flush=True)
+            self.last_percent = rounded
+            self.last_message = message
+            self.last_time = now
 
     def finish(self) -> None:
-        if self.tty:
-            sys.stdout.write("\n")
-            sys.stdout.flush()
+        with self.lock:
+            if self.finished:
+                return
+            self.finished = True
+            if self.enabled and self.tty:
+                sys.stdout.write("\n")
+                sys.stdout.flush()
 
 
 def _positive_int(value: str) -> int:
@@ -305,17 +340,24 @@ def _apply_output_actions(
 
 
 def _peek_language(argv: list[str]) -> str:
-    """Find the last --lang before argparse builds localized output."""
+    """Find the last language option before argparse builds localized output."""
     language = DEFAULT_LANGUAGE
+    long_options = {"--l", "--la", "--lan", "--lang"}
     for index, value in enumerate(argv):
         if value == "--":
             break
         candidate: str | None = None
-        if value in ("--lang", "-l"):
+        option, separator, attached = value.partition("=")
+        if option in long_options:
+            if separator:
+                candidate = attached
+            elif index + 1 < len(argv):
+                candidate = argv[index + 1]
+        elif value == "-l":
             if index + 1 < len(argv):
                 candidate = argv[index + 1]
-        elif value.startswith("--lang="):
-            candidate = value.split("=", 1)[1]
+        elif value.startswith("-l") and not value.startswith("--"):
+            candidate = value[2:].removeprefix("=")
         if candidate is not None:
             try:
                 language = normalize_language(candidate)
@@ -347,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
         max_parallel=args.parallel,
     )
 
-    printer = _ProgressPrinter()
+    printer = _ProgressPrinter(enabled=not args.quiet)
     log_line = (lambda _msg: None) if args.quiet else (lambda msg: print(msg, flush=True))
 
     try:
@@ -360,15 +402,16 @@ def main(argv: list[str] | None = None) -> int:
     if len(args.url) == 1 and not args.dest:
         cancel = threading.Event()
         try:
-            result = download_document(
-                args.url[0],
-                output_dir,
-                options=options,
-                progress=(lambda _p, _m: None) if args.quiet else printer,
-                log=log_line,
-                cancel_event=cancel,
-                output_name=names.get(1),
-            )
+            with _cancel_on_sigint(cancel):
+                result = download_document(
+                    args.url[0],
+                    output_dir,
+                    options=options,
+                    progress=(lambda _p, _m: None) if args.quiet else printer,
+                    log=log_line,
+                    cancel_event=cancel,
+                    output_name=names.get(1),
+                )
         except KeyboardInterrupt:
             cancel.set()
             printer.finish()
@@ -451,35 +494,37 @@ def main(argv: list[str] | None = None) -> int:
     def progress_cb(index: int, count: int, percent: float, _message: str) -> None:
         if args.quiet:
             return
-        now = time.time()
-        if printer.tty:
-            if now - printer.last_time >= 0.08 or percent >= 100:
-                printer.last_time = now
-                line = t(
-                    "cli.progress_doc_tty",
-                    percent=percent,
-                    count=count,
-                    index=index,
-                )
-                sys.stdout.write("\r" + line[:110].ljust(110))
-                sys.stdout.flush()
-        else:
-            rounded = int(percent)
-            if rounded != printer.last_percent or now - printer.last_time > 5.0:
-                printer.last_percent = rounded
-                printer.last_time = now
-                print(
-                    t("cli.progress_docs", percent=percent, count=count),
-                    flush=True,
-                )
+        with printer.lock:
+            now = time.time()
+            if printer.tty:
+                if now - printer.last_time >= 0.08 or percent >= 100:
+                    printer.last_time = now
+                    line = t(
+                        "cli.progress_doc_tty",
+                        percent=percent,
+                        count=count,
+                        index=index,
+                    )
+                    sys.stdout.write("\r" + line[:110].ljust(110))
+                    sys.stdout.flush()
+            else:
+                rounded = int(percent)
+                if rounded != printer.last_percent or now - printer.last_time > 5.0:
+                    printer.last_percent = rounded
+                    printer.last_time = now
+                    print(
+                        t("cli.progress_docs", percent=percent, count=count),
+                        flush=True,
+                    )
 
     def log_cb(index: int, message: str) -> None:
         if args.quiet:
             return
-        if printer.tty:
-            sys.stdout.write("\r" + " " * 110 + "\r")
-            sys.stdout.flush()
-        print(f"[{index}] {message}", flush=True)
+        with printer.lock:
+            if printer.tty:
+                sys.stdout.write("\r" + " " * 110 + "\r")
+                sys.stdout.flush()
+            print(f"[{index}] {message}", flush=True)
 
     def status_cb(index: int, message: str) -> None:
         if not args.quiet and printer.tty and message == t("batch.done"):
@@ -487,15 +532,16 @@ def main(argv: list[str] | None = None) -> int:
 
     cancel = threading.Event()
     try:
-        summary = download_documents(
-            jobs,
-            output_dir,
-            options=options,
-            progress=progress_cb,
-            log=log_cb,
-            status=status_cb,
-            cancel_event=cancel,
-        )
+        with _cancel_on_sigint(cancel):
+            summary = download_documents(
+                jobs,
+                output_dir,
+                options=options,
+                progress=progress_cb,
+                log=log_cb,
+                status=status_cb,
+                cancel_event=cancel,
+            )
     except KeyboardInterrupt:
         cancel.set()
         printer.finish()

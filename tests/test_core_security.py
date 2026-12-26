@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tempfile
 import threading
 import unittest
 from unittest import mock
@@ -77,6 +78,48 @@ class CoreAssetSecurityTests(unittest.TestCase):
         )
         *_, hosts, _title = core.parse_document_html(source)
         self.assertEqual(hosts, ["https://html.scribdassets.com"])
+
+    def test_pathological_numeric_metadata_falls_back_safely(self) -> None:
+        huge = "9" * 400
+        source = (
+            "docManager.addPage({pageNum:1,"
+            'contentUrl:"https://www.scribd.com/page/1",'
+            f"origWidth:{huge},origHeight:1200,fonts:[{huge}]}});"
+            f"docManager.addPage({{pageNum:{huge},origWidth:100,origHeight:200}});"
+        )
+        pages, _fonts, _prefix, _hosts, _title = core.parse_document_html(source)
+        self.assertEqual(len(pages), 1)
+        self.assertEqual((pages[0].width, pages[0].height), (0, 1200))
+        self.assertEqual(pages[0].font_ids, [])
+
+        page = pages[0]
+        core._prepare_page_body(
+            f'<div class="newpage" style="width:{huge}px;height:1200px">'
+            "<span>Text</span></div>",
+            page,
+        )
+        self.assertEqual(page.height, 1200)
+        self.assertGreater(page.width, 0)
+        self.assertLessEqual(page.width, core._MAX_PAGE_DIMENSION)
+
+    def test_avif_is_not_negotiated_or_mislabeled_as_jpeg(self) -> None:
+        avif = b"\x00\x00\x00\x18ftypavif" + b"\0" * 80
+        response = mock.Mock(status_code=200, headers={"content-type": "image/avif"})
+        response._scribd_deadline = None
+        response.iter_content.return_value = iter([avif])
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            mock.patch.object(core, "_http_get", return_value=response) as get,
+        ):
+            with self.assertRaisesRegex(core.DownloadError, "AVIF"):
+                core.download_image(
+                    "https://html.scribd.com/image.jpg",
+                    core.Path(temp_dir),
+                    threading.Event(),
+                    retries=1,
+                )
+        self.assertNotIn("avif", get.call_args.kwargs["headers"]["Accept"].lower())
+        response.close.assert_called()
 
     def test_unresolved_images_cannot_remain_remote_or_relative(self) -> None:
         body = (

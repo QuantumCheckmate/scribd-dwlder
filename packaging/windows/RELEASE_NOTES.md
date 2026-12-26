@@ -1,3 +1,7 @@
+## v1.1.1 security and reliability update
+
+This release supersedes v1.1.0. It closes local-file inclusion paths in sanitized CSS/font handling, sets CLI cancellation before executor cleanup, adds document-wide resource limits and real offline Chromium tests, and completes native-runtime notices and provenance. Source distributions, extracted release archives, and artifact checksums are now validated explicitly. See `CHANGELOG.md` for the full list of fixes.
+
 ## Windows installation
 
 1. Download the **Windows-x64 ZIP** and its **SHA-256** file below.

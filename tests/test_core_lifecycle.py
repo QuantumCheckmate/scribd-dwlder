@@ -52,7 +52,7 @@ def test_cancelled_page_pool_waits_and_cancels_queued_network(tmp_path):
     network_calls = []
     events = []
 
-    def fetch_page(page, item_cancel, retries, timeout, max_bytes):
+    def fetch_page(page, item_cancel, retries, timeout, max_bytes, budget=None):
         # A queued future can win the race with cancel_futures; it must still
         # observe cancellation before doing network work.
         core._check_cancel(item_cancel)
@@ -109,13 +109,13 @@ def test_cancelled_image_pool_waits_and_cancels_queued_network(tmp_path):
     network_calls = []
     events = []
 
-    def fetch_page(page, item_cancel, retries, timeout, max_bytes):
+    def fetch_page(page, item_cancel, retries, timeout, max_bytes, budget=None):
         return (
             '<div class="newpage"><img '
             f'src="https://html.scribd.com/image-{page.num}.jpg"></div>'
         )
 
-    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes):
+    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes, budget=None):
         core._check_cancel(item_cancel)
         network_calls.append(url)
         worker_started.set()
@@ -298,6 +298,71 @@ def test_per_item_cancellation_does_not_cancel_batch_but_marks_summary_not_ok(tm
     assert overall[-1] == 100.0
 
 
+def test_bounded_results_limit_queued_submission():
+    submitted = []
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        results = core._bounded_results(
+            executor,
+            range(5),
+            lambda item: submitted.append(item) or item * 2,
+            max_pending=2,
+        )
+        assert next(results) == (0, 0)
+        assert len(submitted) <= 2
+        assert sorted(results) == [(1, 2), (2, 4), (3, 6), (4, 8)]
+    assert submitted == [0, 1, 2, 3, 4]
+
+
+def test_document_response_budget_is_thread_safe():
+    budget = core._ByteBudget(10, "doc.response_budget")
+    barrier = threading.Barrier(2)
+    outcomes = []
+
+    def charge():
+        barrier.wait(timeout=5)
+        try:
+            budget.charge(6)
+            outcomes.append("charged")
+        except core.DownloadError:
+            outcomes.append("rejected")
+
+    threads = [threading.Thread(target=charge) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=5)
+    assert sorted(outcomes) == ["charged", "rejected"]
+    assert budget.used == 6
+    with pytest.raises(core.DownloadError):
+        core._ByteBudget(10, "doc.temp_budget").enforce_total(11)
+
+
+def test_document_page_and_response_limits_fail_before_rendering(tmp_path):
+    two_pages = [_page(1), _page(2)]
+    with (
+        mock.patch.object(core, "_fetch_document_html", _fetch_html),
+        mock.patch.object(core, "parse_document_html", _parse_pages(two_pages)),
+        pytest.raises(core.DownloadError, match="limit"),
+    ):
+        core.download_document(
+            "123", tmp_path, options=core.DownloadOptions(max_pages=1)
+        )
+
+    def over_budget_page(*_args, budget=None, **_kwargs):
+        budget.charge(100)
+        return "<span>Too much</span>"
+
+    with (
+        mock.patch.object(core, "_fetch_document_html", _fetch_html),
+        mock.patch.object(core, "parse_document_html", _parse_pages([_page(1)])),
+        mock.patch.object(core, "_fetch_page_body", side_effect=over_budget_page),
+        pytest.raises(core.DownloadError, match="downloaded-data"),
+    ):
+        core.download_document(
+            "123", tmp_path, options=core.DownloadOptions(max_document_bytes=1)
+        )
+
+
 def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
     seen = {}
 
@@ -314,6 +379,7 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
             tmp_path,
             options=core.DownloadOptions(retries=7, timeout=9, render_timeout=17),
         )
+    assert isinstance(seen.pop("budget"), core._ByteBudget)
     assert seen == {
         "retries": 7,
         "timeout": 9,

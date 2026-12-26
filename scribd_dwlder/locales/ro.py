@@ -34,6 +34,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd a returnat conținut gol sau invalid pentru pagina {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Nu s-a putut descărca pagina {page} de pe Scribd ({error}).",
+    "image.unsupported_format": "Serverul a returnat o imagine {format} neacceptată.",
     "image.failed": (
         "Nu s-a putut descărca o imagine a paginii de pe Scribd ({error})."
     ),
@@ -73,6 +74,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Se contactează Scribd: {url}",
     "doc.contacting_progress": "Se contactează Scribd…",
     "doc.loaded": "Încărcat: {url}",
+    "doc.too_many_pages": "Documentul are {total} pagini; limita este {limit}.",
+    "doc.response_budget": "Documentul a depășit limita de {limit} MiB de date descărcate.",
+    "doc.temp_budget": "Documentul a depășit limita de {limit} MiB de stocare temporară.",
     "doc.no_pages": (
         "Nu s-au găsit pagini descărcabile pe acea pagină Scribd. "
         "Documentul poate fi privat, eliminat sau indisponibil."
@@ -489,6 +493,7 @@ TRANSLATIONS = {
         "Descărcările sunt încă în curs.\n\nLe anulezi și închizi?"
     ),
     "gui.settings_save_failed": "Fișierul de setări nu a putut fi scris.",
+    "gui.settings_conflict": "Setările au fost modificate în altă instanță a aplicației. Suprascrieți setările mai noi?",
     "gui.settings_save_error": (
         "Setările și coada de descărcare nu au putut fi salvate:\n\n{error}"
     ),

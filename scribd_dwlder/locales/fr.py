@@ -34,6 +34,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd a renvoyé un contenu vide ou invalide pour la page {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Impossible de télécharger la page {page} depuis Scribd ({error}).",
+    "image.unsupported_format": "Le serveur a renvoyé une image {format} non prise en charge.",
     "image.failed": (
         "Impossible de télécharger une image de page depuis Scribd ({error})."
     ),
@@ -73,6 +74,9 @@ TRANSLATIONS = {
     "doc.contacting_log": "Connexion à Scribd : {url}",
     "doc.contacting_progress": "Connexion à Scribd…",
     "doc.loaded": "Chargé : {url}",
+    "doc.too_many_pages": "Le document contient {total} pages ; la limite est {limit}.",
+    "doc.response_budget": "Le document a dépassé sa limite de {limit} Mio de données téléchargées.",
+    "doc.temp_budget": "Le document a dépassé sa limite de {limit} Mio de stockage temporaire.",
     "doc.no_pages": (
         "Aucune page téléchargeable n’a été trouvée sur cette page Scribd. "
         "Le document est peut-être privé, supprimé ou indisponible."
@@ -495,6 +499,7 @@ TRANSLATIONS = {
         "Les annuler et quitter ?"
     ),
     "gui.settings_save_failed": "Le fichier de paramètres n’a pas pu être écrit.",
+    "gui.settings_conflict": "Les paramètres ont été modifiés dans une autre instance de l’application. Écraser ces paramètres plus récents ?",
     "gui.settings_save_error": (
         "Impossible d’enregistrer vos paramètres et la file de téléchargement :\n\n"
         "{error}"

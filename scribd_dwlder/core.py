@@ -21,10 +21,12 @@ from __future__ import annotations
 import hashlib
 import html as html_mod
 import json
+import math
 import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -34,7 +36,6 @@ import traceback
 from concurrent.futures import (
     FIRST_COMPLETED,
     ThreadPoolExecutor,
-    as_completed,
     wait,
 )
 from pathlib import Path
@@ -73,6 +74,8 @@ BROWSER_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 SCRIBD_REFERER = "https://www.scribd.com/"
+HTTP_CONNECT_TIMEOUT_LIMIT = 15.0
+HTTP_READ_POLL_SECONDS = 1.0
 
 ProgressCallback = Callable[[float, str], None]
 LogCallback = Callable[[str], None]
@@ -217,6 +220,20 @@ _ADD_FONT_RE = re.compile(
     r"[\"']([^\"']*)[\"']\s*,\s*[\"']([^\"']*)[\"']\s*\)",
     re.S,
 )
+_MAX_PAGE_DIMENSION = 100_000
+_MAX_PAGE_NUMBER = 1_000_000
+_MAX_FONT_ID_LENGTH = 64
+
+
+def _parse_dimension(raw: Optional[str]) -> int:
+    """Return a bounded positive CSS pixel dimension, or zero if malformed."""
+    try:
+        value = float(raw or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    if not math.isfinite(value) or value <= 0 or value > _MAX_PAGE_DIMENSION:
+        return 0
+    return int(value)
 
 
 def _title_from_html(html: str) -> str:
@@ -268,15 +285,20 @@ def parse_document_html(
             _require_safe_asset_url(content_url)
 
         fonts_raw = grab(r"fonts\s*:\s*\[([^\]]*)\]", "") or ""
-        font_ids = re.findall(r"\d+", fonts_raw)
+        font_ids = [
+            value
+            for value in re.findall(r"\d+", fonts_raw)
+            if len(value) <= _MAX_FONT_ID_LENGTH
+        ]
         blur = grab(r"blur\s*:\s*(true|false)", "false") == "true"
-        try:
-            orig_w = int(float(grab(r"origWidth\s*:\s*([\d.]+)", "0") or 0))
-            orig_h = int(float(grab(r"origHeight\s*:\s*([\d.]+)", "0") or 0))
-        except ValueError:
-            orig_w = orig_h = 0
+        orig_w = _parse_dimension(grab(r"origWidth\s*:\s*([\d.]+)", "0"))
+        orig_h = _parse_dimension(grab(r"origHeight\s*:\s*([\d.]+)", "0"))
 
+        if len(num_s) > len(str(_MAX_PAGE_NUMBER)):
+            continue
         num = int(num_s)
+        if not 1 <= num <= _MAX_PAGE_NUMBER:
+            continue
         pages[num] = Page(
             num=num,
             width=orig_w,
@@ -357,18 +379,84 @@ def _require_safe_asset_url(url: str) -> None:
         raise DownloadError(t("fetch.unsafe_url", url=url))
 
 
+def _iter_response_content(response):
+    """Yield decoded chunks while treating socket reads as deadline polls."""
+    raw = getattr(response, "raw", None)
+    http_response = getattr(raw, "_fp", None)
+    decode = getattr(raw, "_decode", None)
+    if http_response is None or decode is None:
+        yield from response.iter_content(chunk_size=64 * 1024)
+        return
+
+    try:
+        socket_io = http_response.fp.raw
+        if not isinstance(socket_io._sock, socket.socket):
+            raise AttributeError("not a concrete socket")
+        socket_io._sock.settimeout(HTTP_READ_POLL_SECONDS)
+    except (AttributeError, OSError):
+        yield from response.iter_content(chunk_size=64 * 1024)
+        return
+
+    while True:
+        try:
+            data = http_response.read1(64 * 1024)
+        except TimeoutError:
+            # socket.SocketIO remembers a timeout and otherwise rejects future
+            # reads. Reset that transient flag without releasing the response.
+            socket_io._timeout_occurred = False
+            yield b""
+            continue
+        if not data:
+            tail = decode(b"", True, True)
+            if tail:
+                yield tail
+            return
+        decoded = decode(data, True, False)
+        if decoded:
+            yield decoded
+
+
+def _interrupt_response_transport(response) -> None:
+    """Abort a blocked requests socket; close portable responses as fallback."""
+    try:
+        # requests -> urllib3 -> http.client -> buffered socket. The connection
+        # object may already be detached, but this owned socket remains present.
+        sock = response.raw._fp.fp.raw._sock
+        sock.shutdown(socket.SHUT_RDWR)
+        sock.close()
+    except Exception:
+        pass
+    try:
+        response.close()
+    except Exception:
+        pass
+
+
 def _read_response_bytes(
-    response, cancel: threading.Event, max_bytes: int
+    response, cancel: threading.Event, max_bytes: int, budget: _ByteBudget | None = None
 ) -> bytes:
     """Read and close a streamed response with bounded memory and deadlines."""
-    deadline = getattr(response, "_scribd_deadline", None)
+    raw_deadline = getattr(response, "_scribd_deadline", None)
+    deadline = raw_deadline if isinstance(raw_deadline, (int, float)) else None
     chunks: list[bytes] = []
     total = 0
+    stop_watcher = threading.Event()
+
+    def interrupt_blocked_read() -> None:
+        while not stop_watcher.is_set():
+            remaining = 0.1 if deadline is None else deadline - time.monotonic()
+            if cancel.is_set() or remaining <= 0:
+                _interrupt_response_transport(response)
+                return
+            stop_watcher.wait(min(0.1, remaining))
+
+    watcher = threading.Thread(target=interrupt_blocked_read, daemon=True)
+    watcher.start()
     try:
         limit = int(max_bytes)
         if limit < 1:
             raise ValueError("max_bytes must be positive")
-        for chunk in response.iter_content(chunk_size=64 * 1024):
+        for chunk in _iter_response_content(response):
             _check_cancel(cancel)
             if deadline is not None and time.monotonic() > deadline:
                 raise requests.Timeout("Response exceeded its total time limit")
@@ -379,9 +467,22 @@ def _read_response_bytes(
                 raise DownloadError(
                     t("fetch.too_large", limit=max(1, limit // (1024 * 1024)))
                 )
+            if budget is not None:
+                budget.charge(len(chunk))
             chunks.append(chunk)
+        _check_cancel(cancel)
+        if deadline is not None and time.monotonic() > deadline:
+            raise requests.Timeout("Response exceeded its total time limit")
         return b"".join(chunks)
+    except BaseException:
+        if cancel.is_set():
+            raise CancelledError() from None
+        if deadline is not None and time.monotonic() > deadline:
+            raise requests.Timeout("Response exceeded its total time limit") from None
+        raise
     finally:
+        stop_watcher.set()
+        watcher.join(timeout=1)
         response.close()
 
 
@@ -411,7 +512,10 @@ def _http_get(
         _require_safe_asset_url(current)
         response = _http().get(
             current,
-            timeout=timeout,
+            timeout=(
+                min(float(timeout), HTTP_CONNECT_TIMEOUT_LIMIT),
+                min(float(timeout), HTTP_READ_POLL_SECONDS),
+            ),
             headers=headers,
             allow_redirects=False,
             stream=True,
@@ -471,6 +575,7 @@ def _fetch_document_html(
     retries: int = 3,
     timeout: int = 60,
     max_bytes: int = 128 * 1024 * 1024,
+    budget: _ByteBudget | None = None,
 ) -> tuple[str, str]:
     """Fetch the main Scribd document page with browser impersonation."""
     session = cffi_requests.Session(impersonate="chrome")
@@ -487,7 +592,9 @@ def _fetch_document_html(
                 _check_cancel(cancel)
                 try:
                     response = _cffi_get(session, candidate, cancel, timeout=timeout)
-                    data = _read_response_bytes(response, cancel, max_bytes)
+                    data = _read_response_bytes(
+                        response, cancel, max_bytes, budget=budget
+                    )
                     text = data.decode("utf-8", errors="replace")
                     if (
                         response.status_code == 200
@@ -550,6 +657,7 @@ def _fetch_page_body(
     retries: int,
     timeout: int,
     max_bytes: int = 128 * 1024 * 1024,
+    budget: _ByteBudget | None = None,
 ) -> str:
     if not page.content_url:
         raise DownloadError(t("page.missing_url", page=page.num))
@@ -560,7 +668,7 @@ def _fetch_page_body(
             response = _http_get(
                 page.content_url, cancel, timeout=timeout
             )
-            data = _read_response_bytes(response, cancel, max_bytes)
+            data = _read_response_bytes(response, cancel, max_bytes, budget=budget)
             if response.status_code == 200:
                 # Scribd JSONP is UTF-8; don't let requests guess latin-1.
                 text = data.decode("utf-8", errors="replace")
@@ -644,6 +752,18 @@ def extract_image_urls(body_html: str) -> list[str]:
 
 
 def _image_ext_from_bytes(data: bytes, content_type: str, url: str) -> str:
+    media_type = (content_type or "").split(";")[0].strip().lower()
+    avif_signature = (
+        len(data) >= 16
+        and data[4:8] == b"ftyp"
+        and (
+            data[8:12] in {b"avif", b"avis"}
+            or b"avif" in data[16:64]
+            or b"avis" in data[16:64]
+        )
+    )
+    if media_type == "image/avif" or avif_signature:
+        raise DownloadError(t("image.unsupported_format", format="AVIF"))
     if data.startswith(b"\xff\xd8\xff"):
         return ".jpg"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -685,6 +805,7 @@ def download_image(
     retries: int = 3,
     timeout: int = 60,
     max_bytes: int = 128 * 1024 * 1024,
+    budget: _ByteBudget | None = None,
 ) -> str:
     """Download one image and return its local file name inside temp_dir."""
     _require_safe_asset_url(url)
@@ -704,10 +825,12 @@ def download_image(
                     cancel,
                     timeout=timeout,
                     headers={
-                        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+                        "Accept": "image/jpeg,image/png,image/webp,image/gif,image/bmp"
                     },
                 )
-                data = _read_response_bytes(response, cancel, max_bytes)
+                data = _read_response_bytes(
+                    response, cancel, max_bytes, budget=budget
+                )
                 if response.status_code == 200 and len(data) > 64:
                     ext = _image_ext_from_bytes(
                         data, response.headers.get("content-type", ""), candidate
@@ -846,13 +969,10 @@ def _prepare_page_body(body: str, page: Page) -> None:
         style = wm.group(1) if wm else ""
         w_match = _SIZE_STYLE_RE.search(style)
         h_match = _HEIGHT_STYLE_RE.search(style)
-        try:
-            if w_match:
-                page.width = int(round(float(w_match.group(1))))
-            if h_match:
-                page.height = int(round(float(h_match.group(1))))
-        except ValueError:
-            pass
+        if w_match:
+            page.width = _parse_dimension(w_match.group(1)) or page.width
+        if h_match:
+            page.height = _parse_dimension(h_match.group(1)) or page.height
     else:
         body = (
             f'<div class="newpage" id="page{page.num}" '
@@ -890,6 +1010,7 @@ def _fetch_font_group(
     retries: int,
     timeout: int,
     max_bytes: int = 128 * 1024 * 1024,
+    budget: _ByteBudget | None = None,
 ) -> str:
     url = f"{host.rstrip('/')}/{prefix}/{','.join(keys)}/12/ttfs.css"
     last_error = ""
@@ -903,7 +1024,9 @@ def _fetch_font_group(
                 headers={"Referer": SCRIBD_REFERER},
             )
             if response.status_code == 200:
-                data = _read_response_bytes(response, cancel, max_bytes)
+                data = _read_response_bytes(
+                    response, cancel, max_bytes, budget=budget
+                )
                 css = sanitize_font_css(data.decode("utf-8", errors="replace"))
                 if css.strip():
                     return css
@@ -925,9 +1048,13 @@ def _fetch_font_group(
     if len(keys) > 1:
         mid = len(keys) // 2
         return (
-            _fetch_font_group(keys[:mid], prefix, host, cancel, log, retries, timeout, max_bytes)
+            _fetch_font_group(
+                keys[:mid], prefix, host, cancel, log, retries, timeout, max_bytes, budget
+            )
             + "\n"
-            + _fetch_font_group(keys[mid:], prefix, host, cancel, log, retries, timeout, max_bytes)
+            + _fetch_font_group(
+                keys[mid:], prefix, host, cancel, log, retries, timeout, max_bytes, budget
+            )
         )
     log(t("font.warning", font=keys[0], error=last_error))
     return ""
@@ -943,6 +1070,7 @@ def fetch_font_css(
     retries: int = 3,
     timeout: int = 60,
     max_bytes: int = 128 * 1024 * 1024,
+    budget: _ByteBudget | None = None,
 ) -> str:
     """Download @font-face CSS (base64 fonts) for all used font ids."""
     if not used_ids or not prefix or not hosts:
@@ -963,7 +1091,7 @@ def fetch_font_css(
         chunk = keys[start:start + chunk_size]
         for host in hosts:
             css = _fetch_font_group(
-                chunk, prefix, host, cancel, log, retries, timeout, max_bytes
+                chunk, prefix, host, cancel, log, retries, timeout, max_bytes, budget
             )
             if css:
                 parts.append(css)
@@ -1810,6 +1938,60 @@ def _shutdown_executor(executor: ThreadPoolExecutor) -> None:
     executor.shutdown(wait=True, cancel_futures=True)
 
 
+def _bounded_results(executor, items, function, max_pending: int):
+    """Yield completed item results while keeping only bounded queued work."""
+    iterator = iter(items)
+    futures = {}
+    exhausted = False
+
+    def submit_one() -> bool:
+        nonlocal exhausted
+        try:
+            item = next(iterator)
+        except StopIteration:
+            exhausted = True
+            return False
+        futures[executor.submit(function, item)] = item
+        return True
+
+    while not exhausted and len(futures) < max_pending:
+        submit_one()
+    while futures:
+        completed, _pending = wait(futures, return_when=FIRST_COMPLETED)
+        for future in completed:
+            item = futures.pop(future)
+            yield item, future.result()
+            if not exhausted and len(futures) < max_pending:
+                submit_one()
+
+
+class _ByteBudget:
+    """Thread-safe aggregate byte accounting for one document operation."""
+
+    def __init__(self, limit: int, message_key: str) -> None:
+        self.limit = limit
+        self.message_key = message_key
+        self.used = 0
+        self._lock = threading.Lock()
+
+    def charge(self, amount: int) -> None:
+        if amount <= 0:
+            return
+        with self._lock:
+            if self.used + amount > self.limit:
+                limit_mb = max(1, (self.limit + 1024 * 1024 - 1) // (1024 * 1024))
+                raise DownloadError(t(self.message_key, limit=limit_mb))
+            self.used += amount
+
+    def enforce_total(self, actual: int) -> None:
+        """Reconcile accounting with real files after conversion/assembly."""
+        with self._lock:
+            if actual > self.limit:
+                limit_mb = max(1, (self.limit + 1024 * 1024 - 1) // (1024 * 1024))
+                raise DownloadError(t(self.message_key, limit=limit_mb))
+            self.used = max(self.used, actual)
+
+
 def download_document(
     url_text: str,
     output_dir: str | os.PathLike,
@@ -1833,6 +2015,8 @@ def download_document(
     log = log or _noop
     cancel = cancel_event or threading.Event()
     started = time.monotonic()
+    response_budget = _ByteBudget(options.max_document_bytes, "doc.response_budget")
+    temp_budget = _ByteBudget(options.max_temp_bytes, "doc.temp_budget")
 
     url, doc_id = normalize_scribd_url(url_text)
     log(t("doc.contacting_log", url=url))
@@ -1846,6 +2030,7 @@ def download_document(
         retries=options.retries,
         timeout=options.timeout,
         max_bytes=options.max_response_bytes,
+        budget=response_budget,
     )
     if final_url and final_url != url:
         log(t("doc.loaded", url=final_url))
@@ -1853,6 +2038,8 @@ def download_document(
     pages, fonts, asset_prefix, font_hosts, title = parse_document_html(html)
     if not pages:
         raise DownloadError(t("doc.no_pages"))
+    if len(pages) > options.max_pages:
+        raise DownloadError(t("doc.too_many_pages", total=len(pages), limit=options.max_pages))
     if any(p.width <= 0 or p.height <= 0 for p in pages):
         # Fall back to the most common page size for malformed entries.
         sizes = [p for p in pages if p.width > 0 and p.height > 0]
@@ -1902,23 +2089,25 @@ def download_document(
         # ---- 1. Page bodies (JSONP) -------------------------------------
         progress(4.0, t("doc.page_data_progress", done=0, total=total))
         executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
-        futures = {
-            executor.submit(
-                _fetch_page_body,
+        done = 0
+
+        def fetch_page(page: Page) -> str:
+            return _fetch_page_body(
                 page,
                 cancel,
                 options.retries,
                 options.timeout,
                 options.max_response_bytes,
-            ): page
-            for page in pages
-        }
-        done = 0
+                budget=response_budget,
+            )
+
         try:
-            for future in as_completed(futures):
+            results = _bounded_results(
+                executor, pages, fetch_page, max_pending=options.workers * 2
+            )
+            for page, body in results:
                 _check_cancel(cancel)
-                page = futures[future]
-                page.body_html = future.result()
+                page.body_html = body
                 done += 1
                 progress(
                     4.0 + 18.0 * done / total,
@@ -1966,11 +2155,12 @@ def download_document(
                 retries=options.retries,
                 timeout=options.timeout,
                 max_bytes=options.max_response_bytes,
+                budget=response_budget,
             )
         font_rules = _build_font_rules(used_font_ids, fonts)
-        (temp_dir / "fonts.css").write_text(
-            (font_css + "\n" + font_rules).strip() + "\n", encoding="utf-8"
-        )
+        font_file_contents = (font_css + "\n" + font_rules).strip() + "\n"
+        temp_budget.charge(len(font_file_contents.encode("utf-8")))
+        (temp_dir / "fonts.css").write_text(font_file_contents, encoding="utf-8")
 
         # ---- 3. Images ---------------------------------------------------
         all_image_urls: list[str] = []
@@ -1989,24 +2179,32 @@ def download_document(
                 t("doc.images_progress", done=0, total=len(all_image_urls)),
             )
             executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
-            img_futures = {
-                executor.submit(
-                    download_image,
+            img_done = 0
+
+            def fetch_image(image_url: str) -> str:
+                return download_image(
                     image_url,
                     temp_dir,
                     cancel,
                     options.retries,
                     options.timeout,
                     options.max_response_bytes,
-                ): image_url
-                for image_url in all_image_urls
-            }
-            img_done = 0
+                    budget=response_budget,
+                )
+
             try:
-                for future in as_completed(img_futures):
+                results = _bounded_results(
+                    executor,
+                    all_image_urls,
+                    fetch_image,
+                    max_pending=options.workers * 2,
+                )
+                for image_url, local_name in results:
                     _check_cancel(cancel)
-                    image_url = img_futures[future]
-                    downloaded[image_url] = future.result()
+                    downloaded[image_url] = local_name
+                    image_path = temp_dir / local_name
+                    image_size = image_path.stat().st_size if image_path.is_file() else 0
+                    temp_budget.charge(image_size)
                     img_done += 1
                     progress(
                         27.0 + 29.0 * img_done / len(all_image_urls),
@@ -2071,6 +2269,7 @@ def download_document(
                 profile_lock = None
 
             rendered_pages = 0
+            charged_render_paths: set[Path] = set()
             for batch_index, batch in enumerate(batches, 1):
                 _check_cancel(cancel)
                 progress(
@@ -2091,6 +2290,14 @@ def download_document(
                     options,
                 )
                 _check_cancel(cancel)
+                for rendered_path in {item[0] for item in rendered_map.values()}:
+                    if rendered_path in charged_render_paths:
+                        continue
+                    charged_render_paths.add(rendered_path)
+                    temp_budget.charge(rendered_path.stat().st_size)
+                    html_path = rendered_path.with_suffix(".html")
+                    if html_path.is_file():
+                        temp_budget.charge(html_path.stat().st_size)
                 rendered.update(rendered_map)
                 rendered_pages += len(batch)
                 progress(
@@ -2119,6 +2326,9 @@ def download_document(
                 title,
                 cancel,
                 progress,
+            )
+            temp_budget.enforce_total(
+                sum(path.stat().st_size for path in temp_dir.rglob("*") if path.is_file())
             )
             _check_cancel(cancel)
             while not _publish_download_no_replace(part_path, final_path):

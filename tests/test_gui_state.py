@@ -56,6 +56,29 @@ class QueueStateTests(unittest.TestCase):
 
         self.assertEqual([task.url for task in state.tasks], ["one"])
 
+    def test_rebuild_index_rejects_invalid_ids_without_partial_mutation(self) -> None:
+        state = QueueState()
+        original = state.add("original")
+        original_index = state.task_by_id.copy()
+        original_next = state.next_task_id
+
+        for tasks in (
+            [QueueTask(id=2, url="two"), QueueTask(id=2, url="duplicate")],
+            [QueueTask(id=0, url="invalid")],
+        ):
+            with self.subTest(tasks=tasks):
+                state.tasks = tasks
+                with self.assertRaises(ValueError):
+                    state.rebuild_index()
+                self.assertEqual(state.task_by_id, original_index)
+                self.assertEqual(state.next_task_id, original_next)
+                self.assertIs(state.task_by_id[original.id], original)
+
+        state.tasks = [QueueTask(id=8, url="eight")]
+        state.rebuild_index()
+        self.assertEqual(state.next_task_id, 9)
+        self.assertEqual(state.task_by_id[8].url, "eight")
+
     def test_queue_record_serialization_preserves_settings_schema(self) -> None:
         state = QueueState()
         state.add_task(

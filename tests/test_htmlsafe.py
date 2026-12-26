@@ -53,6 +53,34 @@ class HtmlSafetyTests(unittest.TestCase):
         self.assertNotIn("@import", cleaned)
         self.assertNotIn("evil.test", cleaned)
 
+    def test_css_image_functions_cannot_load_local_or_remote_resources(self) -> None:
+        resources = (
+            "file:///C:/path/secret.png",
+            "https://evil.test/secret.png",
+            "//server/share/secret.png",
+        )
+        functions = ("image-set", "-webkit-image-set", "cross-fade", "image")
+        for resource in resources:
+            for function in functions:
+                with self.subTest(resource=resource, function=function):
+                    if function == "cross-fade":
+                        value = f"{function}(#fff, '{resource}', 50%)"
+                    else:
+                        value = f"{function}('{resource}' 1x)"
+                    cleaned = sanitize_page_html(
+                        f'<li style="list-style:{value};color:red">Marker</li>'
+                    )
+                    self.assertIn("color:red", cleaned)
+                    self.assertNotIn("list-style", cleaned)
+                    self.assertNotIn(resource, cleaned)
+
+        self.assertEqual(
+            sanitize_page_html(
+                '<ul style="list-style:none inside"><li>Safe</li></ul>'
+            ),
+            '<ul style="list-style:none inside"><li>Safe</li></ul>',
+        )
+
     def test_navigation_and_embedded_active_content_are_not_retained(self) -> None:
         source = (
             '<a href="javascript:alert(1)">link text</a>'
@@ -114,6 +142,30 @@ class FontCssSafetyTests(unittest.TestCase):
     def test_font_rules_without_any_resource_are_dropped(self) -> None:
         self.assertEqual(sanitize_font_css("@font-face{font-family:test;}"), "")
 
+    def test_escaped_secondary_font_sources_are_rejected(self) -> None:
+        embedded = "url(data:font/ttf;base64,AA==)"
+        unsafe_sources = (
+            r"u\72l(file:///C:/Windows/Fonts/arial.ttf)",
+            r"u\72l(https://evil.test/font.ttf)",
+            "local(Arial)",
+            "url(file:///etc/passwd)",
+        )
+        for source in unsafe_sources:
+            with self.subTest(source=source):
+                rule = (
+                    "@font-face{font-family:x;src:"
+                    f"{embedded},{source};}}"
+                )
+                self.assertEqual(sanitize_font_css(rule), "")
+
+    def test_multiple_embedded_font_sources_remain_valid(self) -> None:
+        rule = (
+            "@font-face{font-family:x;src:"
+            "url(data:font/woff2;base64,AAEC) format('woff2'),"
+            "url(data:font/ttf;base64,AwQ=) format('truetype');}"
+        )
+        self.assertEqual(sanitize_font_css(rule), rule)
+
 
 class UrlSafetyTests(unittest.TestCase):
     def test_expected_scribd_asset_urls_are_accepted(self) -> None:
@@ -136,6 +188,9 @@ class UrlSafetyTests(unittest.TestCase):
             "https://scribd.com@evil.test/a.jpg",
             "https://html.scribd.com:444/a.jpg",
             "https://html.scribd.com:bad/a.jpg",
+            "http://[::1",
+            "https://[html.scribd.com]/",
+            "https://html.scribd.com＠evil.test/",
             "",
         ):
             with self.subTest(url=url):

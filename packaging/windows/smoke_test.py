@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import json
 import os
 import subprocess
 import sys
@@ -11,7 +12,6 @@ import tempfile
 import time
 from pathlib import Path
 
-from scribd_dwlder import __version__
 from scribd_dwlder.core import APP_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,6 +62,17 @@ def _close_gui(process: subprocess.Popen[bytes], handle: int) -> None:
         raise RuntimeError(f"Packaged GUI exited with code {process.returncode}.")
 
 
+def _bundle_version(bundle_dir: Path) -> str:
+    try:
+        metadata = json.loads((bundle_dir / "BUILD-INFO.json").read_text(encoding="utf-8"))
+        version = metadata["version"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("The bundle has no valid BUILD-INFO.json version.") from exc
+    if not isinstance(version, str) or not version.strip():
+        raise RuntimeError("The bundle has no valid BUILD-INFO.json version.")
+    return version.strip()
+
+
 def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
     cli = bundle_dir / "ScribdDownloaderCLI.exe"
     gui = bundle_dir / "ScribdPDFDownloader.exe"
@@ -83,13 +94,35 @@ def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
             timeout=60,
             check=False,
         )
-        expected = f"{APP_NAME} {__version__}"
-        if result.returncode != 0 or expected not in result.stdout:
+        expected = f"{APP_NAME} {_bundle_version(bundle_dir)}"
+        if result.returncode != 0 or result.stdout.strip() != expected:
             raise RuntimeError(
                 "Packaged CLI smoke test failed:\n"
                 f"exit={result.returncode}\nstdout={result.stdout}\nstderr={result.stderr}"
             )
         print(result.stdout.strip())
+
+        for arguments, expected_code, required_text in (
+            (["--help"], 0, "usage:"),
+            (["--definitely-invalid"], 2, ""),
+            (["123", "--merge", "combined.pdf"], 1, ""),
+        ):
+            checked = subprocess.run(
+                [str(cli), *arguments],
+                cwd=base,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            output = checked.stdout + checked.stderr
+            if checked.returncode != expected_code or required_text not in output.lower():
+                raise RuntimeError(
+                    f"Packaged CLI check failed for {arguments}:\n"
+                    f"exit={checked.returncode}\n{output}"
+                )
+        print("Packaged CLI help and argument validation passed without network access.")
 
         process = subprocess.Popen(
             [str(gui)],

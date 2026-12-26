@@ -222,7 +222,9 @@ class ScribdDownloaderGUI:
         self._log_entries: list[tuple[str, object, tuple[str, ...]]] = []
         self._status_spec = lambda: t("gui.ready_status")
 
-        self._saved_settings = settings_store.load_settings()
+        self._saved_settings, self._settings_revision = (
+            settings_store.load_settings_with_revision()
+        )
         saved_theme = self._saved_settings.get("theme")
         self.theme_name = (
             saved_theme if saved_theme in THEMES else DEFAULT_THEME
@@ -2501,18 +2503,25 @@ class ScribdDownloaderGUI:
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):
             return
-        has_pdf = bool(self.last_pdf and self.last_pdf.is_file())
-        if not has_pdf:
-            self.last_pdf = None
-            for task in reversed(self.tasks):
-                if (
-                    task.status == "Done"
-                    and task.result_path
-                    and task.result_path.is_file()
-                ):
-                    self.last_pdf = task.result_path
-                    has_pdf = True
-                    break
+        selected = self._selected_tasks()
+        if selected:
+            has_pdf = any(
+                task.status == "Done" and task.result_path is not None
+                for task in selected
+            )
+        else:
+            has_pdf = bool(self.last_pdf and self.last_pdf.is_file())
+            if not has_pdf:
+                self.last_pdf = None
+                for task in reversed(self.tasks):
+                    if (
+                        task.status == "Done"
+                        and task.result_path
+                        and task.result_path.is_file()
+                    ):
+                        self.last_pdf = task.result_path
+                        has_pdf = True
+                        break
         if has_pdf:
             self.open_pdf_btn.state(["!disabled"])
         else:
@@ -3406,10 +3415,15 @@ class ScribdDownloaderGUI:
         target: Path | None = None
         selected = self._selected_tasks()
         if selected:
-            task = selected[0]
-            if task.status == "Done" and task.result_path:
-                target = task.result_path
-        if target is None:
+            target = next(
+                (
+                    task.result_path
+                    for task in selected
+                    if task.status == "Done" and task.result_path is not None
+                ),
+                None,
+            )
+        else:
             target = self.last_pdf
         if target is not None:
             if not target.is_file():
@@ -3498,8 +3512,21 @@ class ScribdDownloaderGUI:
 
     def _save_settings(self) -> bool:
         error: str | None = None
+        payload = self._collect_settings()
         try:
-            saved = settings_store.save_settings(self._collect_settings())
+            try:
+                saved = settings_store.save_settings(
+                    payload,
+                    expected_revision=getattr(self, "_settings_revision", None),
+                )
+            except settings_store.SettingsConflictError:
+                if not messagebox.askyesno(
+                    APP_NAME,
+                    t("gui.settings_conflict"),
+                    parent=self.root,
+                ):
+                    return False
+                saved = settings_store.save_settings(payload)
             if not saved:
                 error = t("gui.settings_save_failed")
         except Exception as exc:

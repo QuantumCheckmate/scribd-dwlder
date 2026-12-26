@@ -18,9 +18,12 @@ Run all automated checks before committing:
 ```powershell
 python -m pytest
 python -m ruff check .
+python packaging/check_distributions.py
+python -m coverage run -m pytest
+python -m coverage report
 ```
 
-The test suite must remain deterministic and network-free. Use temporary directories, recorded HTML/JSONP fixtures, fake HTTP responses, and mocked browser processes. Do not make live Scribd downloads a prerequisite for CI.
+The test suite must remain deterministic and network-free. Use temporary directories, recorded HTML/JSONP fixtures, fake HTTP responses, and mocked browser processes. Do not make live Scribd downloads a prerequisite for CI. `tests/test_browser_integration.py` is the exception to browser mocking: it uses a local Chromium executable and static fixtures without external requests. Set `SCRIBD_REQUIRED_BROWSER=1` in release jobs so a missing browser fails rather than skips that coverage.
 
 ## Change guidelines
 
@@ -40,9 +43,11 @@ with PyInstaller on 64-bit Windows; they do not add a second application
 implementation. Use a clean environment and the constrained packaging tools:
 
 ```powershell
-python -m pip install -e ".[dev,packaging]"
+python -m pip install --require-hashes -r packaging/windows/requirements-release.lock
+python -m pip install --no-deps -e ".[dev,packaging]"
 python packaging/windows/build.py
 python packaging/windows/smoke_test.py
+python packaging/windows/validate_release.py --directory dist/windows
 ```
 
 The builder creates a folder-based GUI distribution and a companion single-file
@@ -50,7 +55,7 @@ CLI under `dist/windows/`, collects runtime license texts, writes build
 metadata, and creates a ZIP plus a detached SHA-256 checksum. The smoke test
 launches both packaged executables with isolated AppData paths and verifies a
 real GUI window, clean shutdown, and settings persistence without network access.
-Build and smoke-test output is ignored by Git.
+Build and smoke-test output is ignored by Git. Release dependencies are locked with hashes and native notice provenance is hash-checked; regenerate `requirements-release.lock` with pip-tools after a reviewed dependency update. Do not fetch native notices during a release build—review and commit updates to `packaging/windows/notices/` and `sources.json`.
 
 To publish, update the application version and changelog, merge the tested source
 to `main`, and push an annotated `vMAJOR.MINOR.PATCH` tag. The Windows workflow
