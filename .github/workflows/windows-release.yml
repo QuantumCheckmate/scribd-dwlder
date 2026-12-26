@@ -1,0 +1,114 @@
+name: Windows package
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and smoke-test Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+
+      - name: Install application and packaging tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c constraints.txt -e ".[dev,packaging]"
+
+      - name: Check code quality
+        run: python -m ruff check .
+
+      - name: Run offline regression tests
+        run: python -m pytest
+
+      - name: Build Windows GUI and CLI
+        run: python packaging/windows/build.py
+
+      - name: Smoke-test packaged applications
+        run: python packaging/windows/smoke_test.py
+
+      - name: Validate archive and release metadata
+        id: release
+        shell: pwsh
+        run: |
+          $metadata = Get-Content -Raw dist/windows/release-metadata.json | ConvertFrom-Json
+          $archive = Join-Path dist/windows $metadata.archive
+          $checksum = Join-Path dist/windows $metadata.checksum
+          $expected = ((Get-Content -Raw $checksum).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'Release archive checksum mismatch.' }
+          if ($metadata.tag -ne "v$($metadata.version)") { throw 'Invalid release tag metadata.' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $metadata.tag) {
+            throw "Tag $env:GITHUB_REF_NAME does not match application version $($metadata.version)."
+          }
+          "version=$($metadata.version)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload tested Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScribdPDFDownloader-v${{ steps.release.outputs.version }}-Windows-x64
+          path: |
+            dist/windows/*.zip
+            dist/windows/*.zip.sha256
+            dist/windows/RELEASE_NOTES.md
+            dist/windows/release-metadata.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download tested Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: ScribdPDFDownloader-v${{ needs.build.outputs.version }}-Windows-x64
+          path: dist/windows
+
+      - name: Verify tag and create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $metadata = Get-Content -Raw dist/windows/release-metadata.json | ConvertFrom-Json
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -ne $metadata.tag) { throw 'Release tag does not match the tested application version.' }
+          $assets = @(
+            (Resolve-Path (Join-Path dist/windows $metadata.archive)).Path
+            (Resolve-Path (Join-Path dist/windows $metadata.checksum)).Path
+          )
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --title "Scribd PDF Downloader $tag" --notes-file dist/windows/RELEASE_NOTES.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json name,url,assets
