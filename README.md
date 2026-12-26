@@ -183,7 +183,7 @@ downloads run: **Parallel documents** (default 2), **Workers per document**
 path** to `msedge.exe`/`chrome.exe`, and **Keep temporary files** for
 debugging. The chosen values apply to the next batch and are remembered
 between launches. The core API also limits each document to 5,000 pages,
-512 MiB of retained downloaded data, and 1 GiB of temporary assets by default;
+512 MiB of downloaded response data, and 1 GiB of temporary assets by default;
 `DownloadOptions` can adjust these limits for unusually large authorized
 documents.
 

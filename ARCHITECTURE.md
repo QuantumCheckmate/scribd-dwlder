@@ -108,7 +108,7 @@ The rendering boundary includes:
   cancellation checks, response-closing watchdogs for blocked reads, total transfer
   deadlines, and deterministic response closure. Limits are configurable through
   `DownloadOptions`.
-- Per-document defaults of 512 MiB retained downloaded data, 1 GiB temporary assets,
+- Per-document defaults of 512 MiB downloaded response data, 1 GiB temporary assets,
   and 5,000 pages. Page/image executor queues are bounded, byte accounting is
   thread-safe, and converted/rendered files are reconciled against actual disk use.
 - Parser-based HTML element/attribute allowlists rather than regex-only script removal.
