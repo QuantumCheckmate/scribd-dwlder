@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import threading
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 from scribd_dwlder import core
