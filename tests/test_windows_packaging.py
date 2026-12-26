@@ -5,6 +5,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +66,25 @@ class WindowsArchiveTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "ScribdDownloaderCLI.exe"):
             BUILD.validate_bundle(self.bundle)
+
+
+class WindowsLicenseCollectionTests(unittest.TestCase):
+    def test_absent_optional_transitive_distribution_is_skipped(self) -> None:
+        error = BUILD.metadata.PackageNotFoundError("typing-extensions")
+        with (
+            mock.patch.object(BUILD, "RUNTIME_DISTRIBUTIONS", ("typing-extensions",)),
+            mock.patch.object(BUILD.metadata, "distribution", side_effect=error),
+        ):
+            BUILD._copy_distribution_licenses(Path("unused-licenses"))
+
+    def test_missing_required_distribution_fails_the_build(self) -> None:
+        error = BUILD.metadata.PackageNotFoundError("curl-cffi")
+        with (
+            mock.patch.object(BUILD, "RUNTIME_DISTRIBUTIONS", ("curl-cffi",)),
+            mock.patch.object(BUILD.metadata, "distribution", side_effect=error),
+            self.assertRaises(BUILD.metadata.PackageNotFoundError),
+        ):
+            BUILD._copy_distribution_licenses(Path("unused-licenses"))
 
 
 class WindowsPackagingConfigurationTests(unittest.TestCase):

@@ -48,6 +48,13 @@ RUNTIME_DISTRIBUTIONS = (
     "psutil",
     "setuptools",
 )
+OPTIONAL_RUNTIME_DISTRIBUTIONS = {
+    "typing-extensions",
+    "numpy",
+    "lxml",
+    "cryptography",
+    "psutil",
+}
 
 
 def release_stem(version: str = __version__) -> str:
@@ -139,7 +146,12 @@ def _copy_license_file(source: Path, destination: Path) -> None:
 
 def _copy_distribution_licenses(licenses_dir: Path) -> None:
     for distribution_name in RUNTIME_DISTRIBUTIONS:
-        distribution = metadata.distribution(distribution_name)
+        try:
+            distribution = metadata.distribution(distribution_name)
+        except metadata.PackageNotFoundError:
+            if distribution_name in OPTIONAL_RUNTIME_DISTRIBUTIONS:
+                continue
+            raise
         destination = licenses_dir / distribution.metadata["Name"]
         for item in distribution.files or ():
             parts = tuple(part.lower() for part in item.parts)
