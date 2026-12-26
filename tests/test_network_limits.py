@@ -243,6 +243,39 @@ class ResponseLimitTests(unittest.TestCase):
                     server.server_close()
                     thread.join(timeout=2)
 
+    def test_interim_socket_read_timeout_resumes_valid_response(self) -> None:
+        class DrippedHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "11")
+                self.end_headers()
+                self.wfile.write(b"first")
+                self.wfile.flush()
+                time.sleep(1.2)
+                self.wfile.write(b"second")
+                self.wfile.flush()
+
+            def log_message(self, *_args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), DrippedHandler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(core, "_require_safe_asset_url"):
+                response = core._http_get(
+                    f"http://127.0.0.1:{server.server_port}/",
+                    threading.Event(),
+                    timeout=5,
+                )
+            data = core._read_response_bytes(response, threading.Event(), 1000)
+            self.assertEqual(data, b"firstsecond")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
     def test_invalid_limit_is_rejected(self) -> None:
         response = StreamResponse([])
         with self.assertRaises(ValueError):

@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -378,6 +379,59 @@ def _require_safe_asset_url(url: str) -> None:
         raise DownloadError(t("fetch.unsafe_url", url=url))
 
 
+def _iter_response_content(response):
+    """Yield decoded chunks while treating socket reads as deadline polls."""
+    raw = getattr(response, "raw", None)
+    http_response = getattr(raw, "_fp", None)
+    decode = getattr(raw, "_decode", None)
+    if http_response is None or decode is None:
+        yield from response.iter_content(chunk_size=64 * 1024)
+        return
+
+    try:
+        socket_io = http_response.fp.raw
+        if not isinstance(socket_io._sock, socket.socket):
+            raise AttributeError("not a concrete socket")
+        socket_io._sock.settimeout(HTTP_READ_POLL_SECONDS)
+    except (AttributeError, OSError):
+        yield from response.iter_content(chunk_size=64 * 1024)
+        return
+
+    while True:
+        try:
+            data = http_response.read(64 * 1024)
+        except TimeoutError:
+            # socket.SocketIO remembers a timeout and otherwise rejects future
+            # reads. Reset that transient flag without releasing the response.
+            socket_io._timeout_occurred = False
+            yield b""
+            continue
+        if not data:
+            tail = decode(b"", True, True)
+            if tail:
+                yield tail
+            return
+        decoded = decode(data, True, False)
+        if decoded:
+            yield decoded
+
+
+def _interrupt_response_transport(response) -> None:
+    """Abort a blocked requests socket; close portable responses as fallback."""
+    try:
+        # requests -> urllib3 -> http.client -> buffered socket. The connection
+        # object may already be detached, but this owned socket remains present.
+        sock = response.raw._fp.fp.raw._sock
+        sock.shutdown(socket.SHUT_RDWR)
+        sock.close()
+    except Exception:
+        pass
+    try:
+        response.close()
+    except Exception:
+        pass
+
+
 def _read_response_bytes(
     response, cancel: threading.Event, max_bytes: int, budget: _ByteBudget | None = None
 ) -> bytes:
@@ -392,7 +446,7 @@ def _read_response_bytes(
         while not stop_watcher.is_set():
             remaining = 0.1 if deadline is None else deadline - time.monotonic()
             if cancel.is_set() or remaining <= 0:
-                response.close()
+                _interrupt_response_transport(response)
                 return
             stop_watcher.wait(min(0.1, remaining))
 
@@ -402,7 +456,7 @@ def _read_response_bytes(
         limit = int(max_bytes)
         if limit < 1:
             raise ValueError("max_bytes must be positive")
-        for chunk in response.iter_content(chunk_size=64 * 1024):
+        for chunk in _iter_response_content(response):
             _check_cancel(cancel)
             if deadline is not None and time.monotonic() > deadline:
                 raise requests.Timeout("Response exceeded its total time limit")
