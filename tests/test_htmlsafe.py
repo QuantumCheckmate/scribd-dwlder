@@ -190,7 +190,7 @@ class UrlSafetyTests(unittest.TestCase):
             "https://html.scribd.com:bad/a.jpg",
             "http://[::1",
             "https://[html.scribd.com]/",
-            "https://html.scribd.com／evil.test/",
+            "https://html.scribd.com＠evil.test/",
             "",
         ):
             with self.subTest(url=url):
