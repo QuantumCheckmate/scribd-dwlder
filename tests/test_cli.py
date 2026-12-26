@@ -143,6 +143,40 @@ class CliTests(unittest.TestCase):
                 self.assertIn(cli.t("merge.need_two"), stderr)
                 merge.assert_not_called()
 
+    def test_destination_and_name_parsing_validation(self) -> None:
+        self.assertEqual(
+            cli._parse_destinations(["1=first", '2="second folder"'], 2),
+            {1: "first", 2: "second folder"},
+        )
+        self.assertEqual(
+            cli._parse_names(["1=First", "2=Second"], 2),
+            {1: "First", 2: "Second"},
+        )
+        self.assertEqual(cli._parse_names(["Single title"], 1), {1: "Single title"})
+        for destinations in (["missing-equals"], ["0=out"], ["3=out"], ["1="]):
+            with self.subTest(destinations=destinations):
+                with self.assertRaises(cli.DownloadError):
+                    cli._parse_destinations(destinations, 2)
+        with self.assertRaises(cli.DownloadError):
+            cli._parse_names(["Unindexed"], 2)
+        with self.assertRaises(cli.DownloadError):
+            cli._parse_names(["3=Out of range"], 2)
+
+    def test_page_exports_are_merged_in_download_order(self) -> None:
+        paths = [cli.Path("first.pdf"), cli.Path("second.pdf")]
+        exported = [cli.Path("first-pages.pdf"), cli.Path("second-pages.pdf")]
+        with (
+            patch.object(cli, "extract_pdf_pages", side_effect=exported) as extract,
+            patch.object(cli, "merge_pdfs", return_value=cli.Path("merged.pdf")) as merge,
+            redirect_stdout(io.StringIO()),
+        ):
+            result = cli._apply_output_actions(paths, "merged.pdf", "1-2")
+        self.assertEqual(result, 0)
+        self.assertEqual(
+            [call.args[0] for call in extract.call_args_list], paths
+        )
+        merge.assert_called_once_with(exported, "merged.pdf")
+
     def test_nonpositive_numeric_options_are_argparse_errors(self) -> None:
         for option in ("--parallel", "--workers", "--batch-size"):
             for value in ("0", "-1"):
