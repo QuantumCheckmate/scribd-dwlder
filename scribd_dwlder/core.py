@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import html as html_mod
 import json
+import math
 import os
 import re
 import shutil
@@ -217,6 +218,20 @@ _ADD_FONT_RE = re.compile(
     r"[\"']([^\"']*)[\"']\s*,\s*[\"']([^\"']*)[\"']\s*\)",
     re.S,
 )
+_MAX_PAGE_DIMENSION = 100_000
+_MAX_PAGE_NUMBER = 1_000_000
+_MAX_FONT_ID_LENGTH = 64
+
+
+def _parse_dimension(raw: Optional[str]) -> int:
+    """Return a bounded positive CSS pixel dimension, or zero if malformed."""
+    try:
+        value = float(raw or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    if not math.isfinite(value) or value <= 0 or value > _MAX_PAGE_DIMENSION:
+        return 0
+    return int(value)
 
 
 def _title_from_html(html: str) -> str:
@@ -268,15 +283,20 @@ def parse_document_html(
             _require_safe_asset_url(content_url)
 
         fonts_raw = grab(r"fonts\s*:\s*\[([^\]]*)\]", "") or ""
-        font_ids = re.findall(r"\d+", fonts_raw)
+        font_ids = [
+            value
+            for value in re.findall(r"\d+", fonts_raw)
+            if len(value) <= _MAX_FONT_ID_LENGTH
+        ]
         blur = grab(r"blur\s*:\s*(true|false)", "false") == "true"
-        try:
-            orig_w = int(float(grab(r"origWidth\s*:\s*([\d.]+)", "0") or 0))
-            orig_h = int(float(grab(r"origHeight\s*:\s*([\d.]+)", "0") or 0))
-        except ValueError:
-            orig_w = orig_h = 0
+        orig_w = _parse_dimension(grab(r"origWidth\s*:\s*([\d.]+)", "0"))
+        orig_h = _parse_dimension(grab(r"origHeight\s*:\s*([\d.]+)", "0"))
 
+        if len(num_s) > len(str(_MAX_PAGE_NUMBER)):
+            continue
         num = int(num_s)
+        if not 1 <= num <= _MAX_PAGE_NUMBER:
+            continue
         pages[num] = Page(
             num=num,
             width=orig_w,
@@ -846,13 +866,10 @@ def _prepare_page_body(body: str, page: Page) -> None:
         style = wm.group(1) if wm else ""
         w_match = _SIZE_STYLE_RE.search(style)
         h_match = _HEIGHT_STYLE_RE.search(style)
-        try:
-            if w_match:
-                page.width = int(round(float(w_match.group(1))))
-            if h_match:
-                page.height = int(round(float(h_match.group(1))))
-        except ValueError:
-            pass
+        if w_match:
+            page.width = _parse_dimension(w_match.group(1)) or page.width
+        if h_match:
+            page.height = _parse_dimension(h_match.group(1)) or page.height
     else:
         body = (
             f'<div class="newpage" id="page{page.num}" '
