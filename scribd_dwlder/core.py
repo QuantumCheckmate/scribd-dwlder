@@ -399,7 +399,7 @@ def _iter_response_content(response):
 
     while True:
         try:
-            data = http_response.read(64 * 1024)
+            data = http_response.read1(64 * 1024)
         except TimeoutError:
             # socket.SocketIO remembers a timeout and otherwise rejects future
             # reads. Reset that transient flag without releasing the response.
