@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import sys
 
 
 def _is_reparse_point(path: str) -> bool:
@@ -207,10 +208,23 @@ if os.name == "nt":
 def rmtree_force(path) -> None:
     """Remove a directory tree as thoroughly as possible without raising."""
     path_str = os.fspath(path)
-    if os.name == "nt":
+    windows = sys.platform.startswith("win")
+    if os.path.islink(path_str) or (windows and _is_reparse_point(path_str)):
+        # os.walk(followlinks=False) does not protect a root that is itself a
+        # link. Unlink only that root and never traverse its target.
+        try:
+            if windows:
+                _remove_reparse_point(path_str, directory=os.path.isdir(path_str))
+            else:
+                os.unlink(path_str)
+        except OSError:
+            pass
+        return
+    if windows:
         try:
             _rmtree_win(path_str)
         except Exception:
             shutil.rmtree(path_str, ignore_errors=True)
     else:
+        # CPython uses descriptor-based, no-follow traversal where supported.
         shutil.rmtree(path_str, ignore_errors=True)
