@@ -493,6 +493,7 @@ TRANSLATIONS = {
         "Descărcările sunt încă în curs.\n\nLe anulezi și închizi?"
     ),
     "gui.settings_save_failed": "Fișierul de setări nu a putut fi scris.",
+    "gui.settings_conflict": "Setările au fost modificate în altă instanță a aplicației. Suprascrieți setările mai noi?",
     "gui.settings_save_error": (
         "Setările și coada de descărcare nu au putut fi salvate:\n\n{error}"
     ),

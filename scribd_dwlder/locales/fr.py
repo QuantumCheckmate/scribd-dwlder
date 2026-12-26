@@ -499,6 +499,7 @@ TRANSLATIONS = {
         "Les annuler et quitter ?"
     ),
     "gui.settings_save_failed": "Le fichier de paramètres n’a pas pu être écrit.",
+    "gui.settings_conflict": "Les paramètres ont été modifiés dans une autre instance de l’application. Écraser ces paramètres plus récents ?",
     "gui.settings_save_error": (
         "Impossible d’enregistrer vos paramètres et la file de téléchargement :\n\n"
         "{error}"

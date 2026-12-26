@@ -81,6 +81,22 @@ def test_save_atomically_replaces_existing_file(config_path, monkeypatch):
     assert json.loads(config_path.read_text(encoding="utf-8")) == data
 
 
+def test_stale_revision_is_rejected_without_overwriting_newer_settings(config_path):
+    _loaded, revision = settings.load_settings_with_revision()
+    assert settings.save_settings({"instance": "first"}) is True
+    with pytest.raises(settings.SettingsConflictError):
+        settings.save_settings(
+            {"instance": "stale"}, expected_revision=revision
+        )
+    assert settings.load_settings() == {"instance": "first"}
+
+    _current, current_revision = settings.load_settings_with_revision()
+    assert settings.save_settings(
+        {"instance": "second"}, expected_revision=current_revision
+    ) is True
+    assert settings.load_settings() == {"instance": "second"}
+
+
 def test_save_preserves_previous_file_as_atomic_backup(config_path):
     config_path.parent.mkdir(parents=True)
     config_path.write_text('{"old": true}', encoding="utf-8")

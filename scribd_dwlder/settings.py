@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -48,17 +50,71 @@ def settings_path() -> Path:
     return root / "scribd-pdf-downloader" / SETTINGS_FILENAME
 
 
+class SettingsConflictError(RuntimeError):
+    """The settings file changed after the caller loaded its revision."""
+
+
+def _read_settings(path: Path) -> tuple[dict[str, Any], str]:
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read(MAX_SETTINGS_BYTES + 1)
+    except OSError:
+        return {}, ""
+    revision = hashlib.sha256(raw).hexdigest()
+    try:
+        if len(raw) > MAX_SETTINGS_BYTES:
+            return {}, revision
+        data = json.loads(raw.decode("utf-8"))
+    except (ValueError, TypeError, RecursionError):
+        return {}, revision
+    return (data if isinstance(data, dict) else {}), revision
+
+
 def load_settings() -> dict[str, Any]:
     """Load saved settings, returning ``{}`` when missing or unreadable."""
+    return _read_settings(settings_path())[0]
+
+
+def load_settings_with_revision() -> tuple[dict[str, Any], str]:
+    """Load settings and the revision used for optimistic concurrency checks."""
+    return _read_settings(settings_path())
+
+
+def _settings_revision(path: Path) -> str:
     try:
-        with open(settings_path(), "rb") as fh:
-            raw = fh.read(MAX_SETTINGS_BYTES + 1)
-        if len(raw) > MAX_SETTINGS_BYTES:
-            return {}
-        data = json.loads(raw.decode("utf-8"))
-    except (OSError, ValueError, TypeError, RecursionError):
-        return {}
-    return data if isinstance(data, dict) else {}
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+@contextmanager
+def _settings_lock(path: Path):
+    lock_path = path.with_name(path.name + ".lock")
+    with open(lock_path, "a+b") as handle:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            handle.write(b"\0")
+            handle.flush()
+        handle.seek(0)
+        if sys.platform.startswith("win"):
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            try:
+                handle.seek(0)
+                if sys.platform.startswith("win"):
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
 
 
 def _backup_existing_settings(path: Path) -> None:
@@ -97,35 +153,43 @@ def _fsync_directory(path: Path) -> None:
         pass
 
 
-def save_settings(data: dict[str, Any]) -> bool:
-    """Atomically write settings as UTF-8 JSON; return success."""
+def save_settings(
+    data: dict[str, Any], *, expected_revision: str | None = None
+) -> bool:
+    """Atomically write settings, optionally rejecting a stale revision."""
     path = settings_path()
     temp_name: str | None = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp_name = tempfile.mkstemp(
-            prefix=path.name + ".",
-            suffix=".tmp",
-            dir=str(path.parent),
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump(data, fh, indent=2, ensure_ascii=False)
-                fh.flush()
-                os.fsync(fh.fileno())
+        with _settings_lock(path):
+            if (
+                expected_revision is not None
+                and _settings_revision(path) != expected_revision
+            ):
+                raise SettingsConflictError("Settings changed in another application instance")
+            fd, temp_name = tempfile.mkstemp(
+                prefix=path.name + ".",
+                suffix=".tmp",
+                dir=str(path.parent),
+            )
             try:
-                _backup_existing_settings(path)
-            except OSError:
-                pass
-            os.replace(temp_name, path)
-            temp_name = None
-            _fsync_directory(path.parent)
-        finally:
-            if temp_name is not None:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    json.dump(data, fh, indent=2, ensure_ascii=False)
+                    fh.flush()
+                    os.fsync(fh.fileno())
                 try:
-                    os.unlink(temp_name)
+                    _backup_existing_settings(path)
                 except OSError:
                     pass
-        return True
+                os.replace(temp_name, path)
+                temp_name = None
+                _fsync_directory(path.parent)
+            finally:
+                if temp_name is not None:
+                    try:
+                        os.unlink(temp_name)
+                    except OSError:
+                        pass
+            return True
     except (OSError, ValueError, TypeError):
         return False

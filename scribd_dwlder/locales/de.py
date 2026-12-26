@@ -502,6 +502,7 @@ TRANSLATIONS = {
         "Downloads laufen noch.\n\nAbbrechen und beenden?"
     ),
     "gui.settings_save_failed": "Die Einstellungsdatei konnte nicht geschrieben werden.",
+    "gui.settings_conflict": "Die Einstellungen wurden in einer anderen Anwendungsinstanz geändert. Diese neueren Einstellungen überschreiben?",
     "gui.settings_save_error": (
         "Einstellungen und Download-Warteschlange konnten nicht gespeichert werden:\n\n"
         "{error}"

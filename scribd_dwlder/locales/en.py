@@ -441,6 +441,7 @@ TRANSLATIONS = {
         "Downloads are still in progress.\n\nCancel them and exit?"
     ),
     "gui.settings_save_failed": "The settings file could not be written.",
+    "gui.settings_conflict": "Settings changed in another application instance. Overwrite those newer settings?",
     "gui.settings_save_error": (
         "Could not save your settings and download queue:\n\n{error}"
     ),
