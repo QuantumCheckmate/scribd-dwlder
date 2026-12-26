@@ -33,6 +33,32 @@ The test suite must remain deterministic and network-free. Use temporary directo
 - Update all four locale catalogs when adding a user-facing message. Tests enforce key and placeholder parity.
 - Update `README.md`, `ARCHITECTURE.md`, or both when behavior or architecture changes.
 
+## Windows distribution
+
+The source checkout remains the canonical runtime. Windows binaries are generated
+with PyInstaller on 64-bit Windows; they do not add a second application
+implementation. Use a clean environment and the constrained packaging tools:
+
+```powershell
+python -m pip install -e ".[dev,packaging]"
+python packaging/windows/build.py
+python packaging/windows/smoke_test.py
+```
+
+The builder creates a folder-based GUI distribution and a companion single-file
+CLI under `dist/windows/`, collects runtime license texts, writes build
+metadata, and creates a ZIP plus a detached SHA-256 checksum. The smoke test
+launches both packaged executables with isolated AppData paths and verifies a
+real GUI window, clean shutdown, and settings persistence without network access.
+Build and smoke-test output is ignored by Git.
+
+To publish, update the application version and changelog, merge the tested source
+to `main`, and push an annotated `vMAJOR.MINOR.PATCH` tag. The Windows workflow
+builds and tests the exact tag, publishes the tested ZIP and checksum, and
+rejects any tag that does not match the application version. GitHub also supplies
+corresponding source archives with the release. Executables are not code-signed;
+do not describe unknown-publisher warnings as an installation error.
+
 ## Manual verification
 
 Some behavior cannot be covered reliably by offline CI. When changing rendering, browser lifecycle, or Tk interactions, also check as applicable:

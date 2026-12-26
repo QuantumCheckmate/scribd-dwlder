@@ -4,6 +4,7 @@ curl_cffi>=0.7.0,<1
 pymupdf>=1.24.0,<3
 requests>=2.31.0,<3
 pillow>=10.0.0,<13
+pyinstaller>=6.10,<7
 pytest>=8,<10
 coverage>=7,<8
 ruff>=0.17,<1

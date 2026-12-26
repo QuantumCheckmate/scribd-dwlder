@@ -30,7 +30,31 @@ For component, concurrency, security, and persistence details, see
 [ARCHITECTURE.md](ARCHITECTURE.md). Contribution and test instructions are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Requirements
+## Windows installation without Python
+
+For the easiest installation on 64-bit Windows 10/11, download the latest
+**ScribdPDFDownloader-v…-Windows-x64.zip** from
+[GitHub Releases](https://github.com/QuantumCheckmate/scribd-dwlder/releases/latest).
+
+1. Extract the **entire ZIP** to a permanent folder. Do not run the program from
+   inside the ZIP, and keep `_internal` and the other bundled files beside
+   `ScribdPDFDownloader.exe`.
+2. Double-click **`ScribdPDFDownloader.exe`**. Python and its package
+   dependencies are included; no `pip` installation is needed.
+3. Optional: use **`ScribdDownloaderCLI.exe`** in that folder for the same
+   command-line workflow described below.
+
+Microsoft Edge, Google Chrome, Chromium, or Brave is still required for browser
+rendering. The release is not commercially code-signed, so Windows may show an
+unknown-publisher warning. Each release also publishes a detached `.sha256`
+file; compare it with `Get-FileHash -Algorithm SHA256 <downloaded ZIP>` and
+download only from the project's GitHub Releases page.
+
+User settings and browser profiles remain in the normal per-user AppData
+locations, not in the program folder. Updating or replacing the extracted
+program does not remove them.
+
+## Requirements for the Python version
 
 - Python 3.10+ (tested with Python 3.12 on Windows), including Tkinter/Tcl-Tk
   for the GUI. On minimal Linux installations, install the distribution's
@@ -171,7 +195,9 @@ ranges allowed).
 ## Using the command line
 
 The examples use the source-tree module command. After `python -m pip install .`,
-replace `python -m scribd_dwlder` with `scribd-downloader` if desired.
+replace `python -m scribd_dwlder` with `scribd-downloader` if desired. With the
+Windows package, use `.\ScribdDownloaderCLI.exe` from the extracted folder in
+place of `python -m scribd_dwlder`.
 
 ```powershell
 # one document
@@ -294,6 +320,13 @@ see [CONTRIBUTING.md](CONTRIBUTING.md).
   spaces). If a file with that name already exists (including from another
   document in the same batch), ` (2)`, ` (3)`, … is appended instead of
   overwriting it.
+
+## License
+
+Scribd PDF Downloader is distributed under the **GNU Affero General Public
+License, version 3** ([AGPL-3.0-only](LICENSE)). Windows packages include the
+application license and third-party runtime notices. Corresponding source is
+published with every executable GitHub Release.
 
 ## Notes
 
