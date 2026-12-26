@@ -116,6 +116,28 @@ class GuiReliabilityTests(unittest.TestCase):
         app._append_log_key.assert_called_once()
         self.root.after.assert_called_once_with(80, app._poll_queue)
 
+    def test_terminal_handler_failure_does_not_leave_gui_busy(self) -> None:
+        app = self.make_gui()
+        app.busy = True
+        app._run_id = 2
+        task = gui.QueueTask(id=41, url="one", status="Running")
+        app.task_by_id = {41: task}
+        app.run_task_ids = [41]
+        app._handle_batch_done = mock.Mock(side_effect=ValueError("terminal failure"))
+        app._refresh_task_row = mock.Mock()
+        app._set_status_text = mock.Mock()
+        app._set_busy = mock.Mock(side_effect=lambda value: setattr(app, "busy", value))
+        app._update_queue_controls = mock.Mock()
+        app._update_footer_buttons = mock.Mock()
+        app.queue.put(gui.BatchDoneEvent(run_id=2, summary=object()))
+
+        app._poll_queue()
+
+        self.assertFalse(app.busy)
+        self.assertEqual(task.status, "Failed")
+        self.assertIn("terminal failure", task.error)
+        self.root.after.assert_called_once_with(80, app._poll_queue)
+
     def test_poll_does_not_reschedule_after_root_is_destroyed(self) -> None:
         app = self.make_gui()
         self.root.winfo_exists.return_value = False

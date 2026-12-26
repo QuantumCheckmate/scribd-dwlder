@@ -2788,6 +2788,8 @@ class ScribdDownloaderGUI:
                         self._append_log(traceback.format_exc(), "muted")
                     except Exception:
                         pass
+                    if terminal:
+                        self._recover_failed_terminal_event(exc)
                 finally:
                     if terminal:
                         self._finish_pending_close()
@@ -2798,6 +2800,23 @@ class ScribdDownloaderGUI:
                     self._poll_after_id = self.root.after(80, self._poll_queue)
             except (tk.TclError, AttributeError):
                 pass
+
+    def _recover_failed_terminal_event(self, error: Exception) -> None:
+        """Consume a broken terminal event without leaving the UI busy."""
+        run_ids = list(self.run_task_ids)
+        message = t("gui.worker_unexpected", error=error)
+        self._finalize_running_tasks()
+        self._set_busy(False)
+        for task_id in run_ids:
+            task = self.task_by_id.get(task_id)
+            if task is not None and task.status not in ("Done", "Failed", "Cancelled"):
+                task.status = "Failed"
+                task.message = "Failed"
+                task.error = message
+                self._refresh_task_row(task)
+        self._set_status_text(message)
+        self._update_queue_controls()
+        self._update_footer_buttons()
 
     def _handle_item_status(self, task_id: int, message: str) -> None:
         task = self.task_by_id.get(task_id)
