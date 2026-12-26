@@ -87,26 +87,29 @@ class _ProgressPrinter:
         self.last_message = ""
         self.tty = bool(getattr(sys.stdout, "isatty", lambda: False)())
         self.last_time = 0.0
+        self.lock = threading.Lock()
 
     def __call__(self, percent: float, message: str) -> None:
-        now = time.time()
-        rounded = int(percent)
-        if self.tty:
-            line = f"[{percent:5.1f}%] {message}"
-            sys.stdout.write("\r" + line[:110].ljust(110))
-            sys.stdout.flush()
-        elif rounded != self.last_percent and (
-            rounded - self.last_percent >= 1 or now - self.last_time > 2.0
-        ):
-            print(f"[{percent:5.1f}%] {message}", flush=True)
-        self.last_percent = rounded
-        self.last_message = message
-        self.last_time = now
+        with self.lock:
+            now = time.time()
+            rounded = int(percent)
+            if self.tty:
+                line = f"[{percent:5.1f}%] {message}"
+                sys.stdout.write("\r" + line[:110].ljust(110))
+                sys.stdout.flush()
+            elif rounded != self.last_percent and (
+                rounded - self.last_percent >= 1 or now - self.last_time > 2.0
+            ):
+                print(f"[{percent:5.1f}%] {message}", flush=True)
+            self.last_percent = rounded
+            self.last_message = message
+            self.last_time = now
 
     def finish(self) -> None:
-        if self.tty:
-            sys.stdout.write("\n")
-            sys.stdout.flush()
+        with self.lock:
+            if self.tty:
+                sys.stdout.write("\n")
+                sys.stdout.flush()
 
 
 def _positive_int(value: str) -> int:
@@ -477,35 +480,37 @@ def main(argv: list[str] | None = None) -> int:
     def progress_cb(index: int, count: int, percent: float, _message: str) -> None:
         if args.quiet:
             return
-        now = time.time()
-        if printer.tty:
-            if now - printer.last_time >= 0.08 or percent >= 100:
-                printer.last_time = now
-                line = t(
-                    "cli.progress_doc_tty",
-                    percent=percent,
-                    count=count,
-                    index=index,
-                )
-                sys.stdout.write("\r" + line[:110].ljust(110))
-                sys.stdout.flush()
-        else:
-            rounded = int(percent)
-            if rounded != printer.last_percent or now - printer.last_time > 5.0:
-                printer.last_percent = rounded
-                printer.last_time = now
-                print(
-                    t("cli.progress_docs", percent=percent, count=count),
-                    flush=True,
-                )
+        with printer.lock:
+            now = time.time()
+            if printer.tty:
+                if now - printer.last_time >= 0.08 or percent >= 100:
+                    printer.last_time = now
+                    line = t(
+                        "cli.progress_doc_tty",
+                        percent=percent,
+                        count=count,
+                        index=index,
+                    )
+                    sys.stdout.write("\r" + line[:110].ljust(110))
+                    sys.stdout.flush()
+            else:
+                rounded = int(percent)
+                if rounded != printer.last_percent or now - printer.last_time > 5.0:
+                    printer.last_percent = rounded
+                    printer.last_time = now
+                    print(
+                        t("cli.progress_docs", percent=percent, count=count),
+                        flush=True,
+                    )
 
     def log_cb(index: int, message: str) -> None:
         if args.quiet:
             return
-        if printer.tty:
-            sys.stdout.write("\r" + " " * 110 + "\r")
-            sys.stdout.flush()
-        print(f"[{index}] {message}", flush=True)
+        with printer.lock:
+            if printer.tty:
+                sys.stdout.write("\r" + " " * 110 + "\r")
+                sys.stdout.flush()
+            print(f"[{index}] {message}", flush=True)
 
     def status_cb(index: int, message: str) -> None:
         if not args.quiet and printer.tty and message == t("batch.done"):

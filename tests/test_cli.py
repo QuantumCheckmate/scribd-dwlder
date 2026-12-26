@@ -5,13 +5,55 @@ from __future__ import annotations
 import argparse
 import io
 import signal
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 from scribd_dwlder import cli
 from scribd_dwlder.i18n import get_language, set_language
+
+
+class _OwnedLock:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.owner: int | None = None
+
+    def __enter__(self) -> _OwnedLock:
+        self.lock.acquire()
+        self.owner = threading.get_ident()
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        self.owner = None
+        self.lock.release()
+
+    def assert_held(self) -> None:
+        if self.owner != threading.get_ident():
+            raise AssertionError("terminal write without the shared lock")
+
+
+class _LockCheckingStream(io.StringIO):
+    def __init__(self, output_lock: _OwnedLock, tty: bool) -> None:
+        super().__init__()
+        self.output_lock = output_lock
+        self.tty = tty
+        self.check_lock = False
+
+    def isatty(self) -> bool:
+        return self.tty
+
+    def write(self, text: str) -> int:
+        if self.check_lock:
+            self.output_lock.assert_held()
+        return super().write(text)
+
+    def flush(self) -> None:
+        if self.check_lock:
+            self.output_lock.assert_held()
+        super().flush()
 
 
 class CliTests(unittest.TestCase):
@@ -154,6 +196,70 @@ class CliTests(unittest.TestCase):
                 ):
                     cli.main(argv)
                 self.assertIs(argparse._, previous)
+
+    def test_batch_progress_and_logs_share_one_terminal_lock(self) -> None:
+        for tty in (False, True):
+            with self.subTest(tty=tty):
+                output_lock = _OwnedLock()
+                stdout = _LockCheckingStream(output_lock, tty)
+                stderr = io.StringIO()
+                printer = cli._ProgressPrinter()
+                printer.tty = tty
+                printer.lock = output_lock
+                summary = SimpleNamespace(
+                    succeeded=[],
+                    items=[],
+                    cancelled=False,
+                    ok=True,
+                    elapsed=0.1,
+                )
+
+                def download_concurrently(
+                    *_args: object, **kwargs: object
+                ) -> SimpleNamespace:
+                    progress = kwargs["progress"]
+                    log = kwargs["log"]
+                    barrier = threading.Barrier(2)
+
+                    def report_progress() -> None:
+                        barrier.wait()
+                        for percent in (0.0, 25.0, 50.0, 100.0):
+                            progress(1, 2, percent, "working")
+
+                    def report_logs() -> None:
+                        barrier.wait()
+                        for index in (1, 2):
+                            log(index, "working")
+
+                    stdout.check_lock = True
+                    try:
+                        with ThreadPoolExecutor(max_workers=2) as executor:
+                            futures = [
+                                executor.submit(report_progress),
+                                executor.submit(report_logs),
+                            ]
+                            for future in futures:
+                                future.result()
+                    finally:
+                        stdout.check_lock = False
+                    return summary
+
+                with (
+                    patch.object(cli, "default_download_dir", return_value="."),
+                    patch.object(cli, "_ProgressPrinter", return_value=printer),
+                    patch.object(
+                        cli,
+                        "download_documents",
+                        side_effect=download_concurrently,
+                    ),
+                    redirect_stdout(stdout),
+                    redirect_stderr(stderr),
+                ):
+                    return_code = cli.main(["url-0", "url-1"])
+
+                self.assertEqual(return_code, 0, stderr.getvalue())
+                self.assertIn("[1] working", stdout.getvalue())
+                self.assertIn("[2] working", stdout.getvalue())
 
     def _assert_sigint_cancels_before_unwind(
         self, download_name: str, argv: list[str]
