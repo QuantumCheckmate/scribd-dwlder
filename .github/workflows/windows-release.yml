@@ -25,10 +25,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -70,7 +70,7 @@ jobs:
           "version=$($metadata.version)" >> $env:GITHUB_OUTPUT
 
       - name: Upload tested Windows package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ScribdPDFDownloader-v${{ steps.release.outputs.version }}-Windows-x64
           path: |
@@ -92,7 +92,7 @@ jobs:
 
     steps:
       - name: Download tested Windows package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ScribdPDFDownloader-v${{ needs.build.outputs.version }}-Windows-x64
           path: dist/windows
