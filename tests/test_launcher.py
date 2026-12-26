@@ -95,8 +95,8 @@ class LauncherTests(unittest.TestCase):
             )
             marker = root / "launched.txt"
             (root / "run.py").write_text(
-                "from pathlib import Path\n"
-                f"Path({str(marker)!r}).write_text('ok', encoding='utf-8')\n",
+                "import os\nfrom pathlib import Path\n"
+                f"Path({str(marker)!r}).write_text(str(os.getpid()), encoding='utf-8')\n",
                 encoding="utf-8",
             )
             launcher = root / "Scribd Downloader.vbs"
@@ -117,7 +117,14 @@ class LauncherTests(unittest.TestCase):
             deadline = time.monotonic() + 15
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.1)
-            self.assertEqual(marker.read_text(encoding="utf-8"), "ok")
+            pid = int(marker.read_text(encoding="utf-8"))
+            import ctypes
+
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+            if handle:
+                self.assertEqual(kernel32.WaitForSingleObject(handle, 15000), 0)
+                kernel32.CloseHandle(handle)
 
     def test_tk_failure_uses_native_windows_fallback_before_stderr(self) -> None:
         with (
