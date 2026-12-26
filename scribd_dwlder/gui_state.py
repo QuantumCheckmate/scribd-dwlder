@@ -81,8 +81,15 @@ class QueueState:
 
     def rebuild_index(self) -> None:
         """Rebuild compatibility indexes after replacing the task list."""
-        self.task_by_id = {task.id: task for task in self.tasks}
-        highest_id = max((task.id for task in self.tasks), default=0)
+        rebuilt: dict[int, QueueTask] = {}
+        for task in self.tasks:
+            if task.id <= 0:
+                raise ValueError("Queue task IDs must be positive")
+            if task.id in rebuilt:
+                raise ValueError(f"Duplicate queue task ID: {task.id}")
+            rebuilt[task.id] = task
+        self.task_by_id = rebuilt
+        highest_id = max(rebuilt, default=0)
         self.next_task_id = max(self.next_task_id, highest_id + 1)
 
     def to_records(self) -> list[dict[str, Any]]:
