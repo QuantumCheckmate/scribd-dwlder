@@ -44,8 +44,13 @@ class WindowsArchiveTests(unittest.TestCase):
             "THIRD_PARTY_NOTICES.md",
             "LICENSE",
             "BUILD-INFO.json",
+            "native-inventory.json",
         ):
             (self.bundle / name).write_bytes(name.encode("ascii"))
+        (self.bundle / "licenses" / "native").mkdir(parents=True)
+        (self.bundle / "licenses" / "native" / "sources.json").write_text(
+            "{}", encoding="utf-8"
+        )
         (self.bundle / "_internal" / "runtime.dat").write_bytes(b"runtime")
 
     def test_archive_has_one_top_level_folder_and_detached_checksum(self) -> None:
@@ -72,6 +77,8 @@ class WindowsArchiveTests(unittest.TestCase):
                     f"{BUILD.BUNDLE_NAME}/THIRD_PARTY_NOTICES.md",
                     f"{BUILD.BUNDLE_NAME}/LICENSE",
                     f"{BUILD.BUNDLE_NAME}/BUILD-INFO.json",
+                    f"{BUILD.BUNDLE_NAME}/native-inventory.json",
+                    f"{BUILD.BUNDLE_NAME}/licenses/native/sources.json",
                     f"{BUILD.BUNDLE_NAME}/_internal/runtime.dat",
                 },
             )
@@ -110,6 +117,37 @@ class WindowsArchiveTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "ScribdDownloaderCLI.exe"):
             BUILD.validate_bundle(self.bundle)
+
+
+class WindowsNativeNoticeTests(unittest.TestCase):
+    def test_native_components_are_classified_and_unknown_nested_files_fail(self) -> None:
+        cases = {
+            "_internal/curl_cffi.libs/libcurl.dll": "curl",
+            "_internal/pymupdf/mupdfcpp64.dll": "mupdf",
+            "_internal/PIL/_imaging.pyd": "pillow",
+            "_internal/_brotli.pyd": "brotli",
+            "_internal/_cffi_backend.pyd": "cffi",
+            "_internal/libcrypto-3.dll": "openssl",
+            "_internal/zlib1.dll": "zlib",
+            "_internal/tcl86t.dll": "tcl-tk",
+            "_internal/MSVCP140.dll": "microsoft",
+            "_internal/python312.dll": "python",
+            "ScribdPDFDownloader.exe": "pyinstaller",
+        }
+        for relative, component in cases.items():
+            with self.subTest(relative=relative):
+                self.assertEqual(BUILD._native_component(relative), component)
+        with self.assertRaisesRegex(RuntimeError, "Unclassified"):
+            BUILD._native_component("_internal/unknown/custom.dll")
+
+    def test_native_notice_sources_match_their_reviewed_hashes(self) -> None:
+        root = ROOT / "packaging" / "windows" / "notices"
+        sources = json.loads((root / "sources.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(sources), 29)
+        for relative, provenance in sources.items():
+            with self.subTest(relative=relative):
+                self.assertEqual(BUILD.sha256_file(root / relative), provenance["sha256"])
+                self.assertTrue(provenance["url"].startswith("https://"))
 
 
 class WindowsLicenseCollectionTests(unittest.TestCase):

@@ -18,7 +18,9 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["pytest", "ruff"],
+    excludes=[
+        "pytest", "ruff", "numpy", "cryptography", "fontTools", "yaml", "psutil", "lxml"
+    ],
     noarchive=False,
     optimize=1,
 )

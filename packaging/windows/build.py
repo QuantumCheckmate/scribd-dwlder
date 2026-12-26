@@ -47,6 +47,7 @@ RUNTIME_DISTRIBUTIONS = (
     "cryptography",
     "psutil",
     "setuptools",
+    "brotli",
 )
 OPTIONAL_RUNTIME_DISTRIBUTIONS = {
     "typing-extensions",
@@ -54,6 +55,7 @@ OPTIONAL_RUNTIME_DISTRIBUTIONS = {
     "lxml",
     "cryptography",
     "psutil",
+    "brotli",
 }
 
 
@@ -79,6 +81,7 @@ def validate_bundle(bundle_dir: Path) -> None:
         "THIRD_PARTY_NOTICES.md",
         "LICENSE",
         "BUILD-INFO.json",
+        "native-inventory.json",
     )
     missing = [name for name in required if not (bundle_dir / name).exists()]
     if missing:
@@ -177,6 +180,99 @@ def _copy_interpreter_licenses(licenses_dir: Path) -> None:
             _copy_license_file(source, licenses_dir / runtime)
 
 
+def _native_component(relative: str) -> str:
+    lowered = relative.lower().replace("\\", "/")
+    name = lowered.rsplit("/", 1)[-1]
+    if "curl_cffi" in lowered:
+        return "curl"
+    if "pymupdf" in lowered or "mupdf" in name:
+        return "mupdf"
+    if lowered.startswith("_internal/pil/"):
+        return "pillow"
+    if name.startswith("_brotli"):
+        return "brotli"
+    if "cffi" in name or name.startswith("libffi"):
+        return "cffi"
+    if "charset_normalizer" in lowered:
+        return "charset-normalizer"
+    if name.startswith(("libcrypto", "libssl")):
+        return "openssl"
+    if name == "zlib1.dll":
+        return "zlib"
+    if name.startswith(("tcl86", "tk86")):
+        return "tcl-tk"
+    if name.startswith(("api-ms-win", "msvcp", "vcruntime", "ucrtbase")):
+        return "microsoft"
+    if name.startswith("scribd") and name.endswith(".exe"):
+        return "pyinstaller"
+    # Remaining extension modules and interpreter DLLs belong to Python.
+    if "/" not in lowered.strip("_internal/") or lowered.count("/") == 1:
+        return "python"
+    raise RuntimeError(f"Unclassified native runtime: {relative}")
+
+
+def _copy_native_notices(bundle_dir: Path) -> None:
+    notices_root = WINDOWS_DIR / "notices"
+    sources = json.loads((notices_root / "sources.json").read_text(encoding="utf-8"))
+    native_target = bundle_dir / "licenses" / "native"
+    for relative, provenance in sources.items():
+        source = notices_root / relative
+        if sha256_file(source) != provenance["sha256"]:
+            raise RuntimeError(f"Native notice hash mismatch: {relative}")
+        target = native_target / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    shutil.copyfile(notices_root / "sources.json", native_target / "sources.json")
+
+    inventory = []
+    components = set()
+    for path in sorted(bundle_dir.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".dll", ".pyd", ".exe"}:
+            continue
+        relative = path.relative_to(bundle_dir).as_posix()
+        component = _native_component(relative)
+        components.add(component)
+        inventory.append(
+            {
+                "path": relative,
+                "component": component,
+                "size": path.stat().st_size,
+                "sha256": sha256_file(path),
+            }
+        )
+
+    required_notices = {
+        "curl": (
+            "curl-8.23.0/", "curl-impersonate-2.4.2/", "boringssl-156c7b75/",
+            "zlib-1.4/", "brotli-1.2.1/", "zstd-1.6.0/", "c-ares-1.34.9/",
+            "nghttp2-1.63.0/", "ngtcp2-1.20.0/", "nghttp3-1.15.0/",
+        ),
+        "openssl": ("openssl-3.0.16/",),
+        "zlib": ("zlib-1.3.1/",),
+        "tcl-tk": ("tcl-8.6.15/",),
+        "mupdf": ("mupdf-1.28.7/",),
+        "microsoft": ("microsoft/",),
+    }
+    for component, prefixes in required_notices.items():
+        if component not in components:
+            continue
+        for prefix in prefixes:
+            if not any(relative.startswith(prefix) for relative in sources):
+                raise RuntimeError(f"No declared {component} notice matching {prefix}")
+            if not any(path.relative_to(native_target).as_posix().startswith(prefix) for path in native_target.rglob("*") if path.is_file()):
+                raise RuntimeError(f"Missing bundled {component} notice: {prefix}")
+
+    license_directories = {
+        path.name.lower() for path in (bundle_dir / "licenses").iterdir() if path.is_dir()
+    }
+    for component in ("python", "pillow", "brotli", "cffi", "charset-normalizer"):
+        if component in components and component not in license_directories:
+            raise RuntimeError(f"Missing distribution license directory: {component}")
+    (bundle_dir / "native-inventory.json").write_text(
+        json.dumps(inventory, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def _source_revision() -> str:
     revision = os.environ.get("GITHUB_SHA", "").strip()
     if revision:
@@ -213,6 +309,7 @@ def _copy_distribution_documents(bundle_dir: Path) -> None:
     licenses_dir = bundle_dir / "licenses"
     _copy_distribution_licenses(licenses_dir)
     _copy_interpreter_licenses(licenses_dir)
+    _copy_native_notices(bundle_dir)
 
 
 def build() -> tuple[Path, Path]:

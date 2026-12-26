@@ -16,6 +16,8 @@ REQUIRED_MEMBERS = {
     f"{BUNDLE_NAME}/LICENSE",
     f"{BUNDLE_NAME}/THIRD_PARTY_NOTICES.md",
     f"{BUNDLE_NAME}/ARCHITECTURE.md",
+    f"{BUNDLE_NAME}/native-inventory.json",
+    f"{BUNDLE_NAME}/licenses/native/sources.json",
 }
 
 
