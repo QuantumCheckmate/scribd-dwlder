@@ -44,7 +44,7 @@ For component, concurrency, security, and persistence details, see
 Install the Python packages for a source checkout:
 
 ```powershell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 Alternatively, install the package and its `scribd-downloader` console command:
@@ -70,6 +70,13 @@ errors are normally shown in a dialog; if a dialog cannot be created, the
 launcher falls back to stderr where available. Missing Tkinter has specific
 installation guidance, and the Windows launcher has a native error-dialog
 fallback for `pythonw`.
+
+The VBScript launcher checks `python`, `py -3`, and their windowless
+counterparts for Python 3.10+, Tkinter, and all runtime dependencies before
+starting the GUI. It therefore uses an environment where the packages are
+actually installed rather than always selecting the newest Python. If none is
+complete, the fallback error identifies the exact interpreter and gives the
+matching `python -m pip` command.
 
 1. Paste one or more Scribd links into **Document links** (one per line or
    separated by spaces). **Paste** reads links from your clipboard, and
@@ -259,6 +266,12 @@ see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Troubleshooting
 
+- **“A required package is missing” even after installation** – this usually
+  means `pip` and the GUI resolved to different Python installations. Use
+  `python -m pip install -r requirements.txt` with the intended interpreter,
+  or copy the interpreter-specific command shown in the error dialog. The VBS
+  launcher checks available interpreters and chooses one with a complete
+  environment.
 - **"Scribd returned a bot challenge page"** – wait a moment and try again;
   Scribd occasionally rate-limits requests.
 - **Browser not found** – install Edge or Chrome, or set the

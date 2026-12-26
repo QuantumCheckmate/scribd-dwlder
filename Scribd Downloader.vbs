@@ -84,6 +84,23 @@ Function PythonMissingMessage(ByVal lang)
     End Select
 End Function
 
+Function StartCandidate(ByVal index)
+    Dim command
+    command = windowCommands(index) & launcherArgs(index) & " """ & runPy & """"
+    Err.Clear
+    shell.Run command, 0, False
+    If Err.Number = 0 Then
+        StartCandidate = True
+        Exit Function
+    End If
+
+    ' pythonw/pyw can be unavailable even when their console counterpart works.
+    command = consoleCommands(index) & launcherArgs(index) & " """ & runPy & """"
+    Err.Clear
+    shell.Run command, 0, False
+    StartCandidate = (Err.Number = 0)
+End Function
+
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
 runPy = fso.BuildPath(scriptDir, "run.py")
 
@@ -94,29 +111,46 @@ End If
 
 shell.CurrentDirectory = scriptDir
 
-Dim started
+Dim consoleCommands, windowCommands, launcherArgs
+Dim checkCode, checkCommand, returnCode, candidate, firstFound, notFound
+Dim healthyCandidate, started
+consoleCommands = Array("python", "py", "python")
+windowCommands = Array("pythonw", "pyw", "python")
+launcherArgs = Array("", " -3", "")
+healthyCandidate = -1
+firstFound = -1
 started = False
 
-' wscript is a GUI process, and pythonw is a GUI process, so no console
-' window is ever created. The window style 0 also keeps the fallback
-' python.exe (and any helper console) completely hidden.
+' Check the actual environment before launching. The newest Python is not
+' necessarily the one where the user installed the dependencies.
+checkCode = "import sys; sys.exit(sys.version_info < (3, 10)); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
+
 On Error Resume Next
 
-' Prefer the Python launcher so the newest installed Python 3 is selected.
-Err.Clear
-shell.Run "pyw -3 """ & runPy & """", 0, False
-If Err.Number = 0 Then started = True
-
-If Not started Then
+For candidate = 0 To 2
     Err.Clear
-    shell.Run "pythonw """ & runPy & """", 0, False
-    If Err.Number = 0 Then started = True
+    checkCommand = consoleCommands(candidate) & launcherArgs(candidate) & " -c """ & checkCode & """"
+    returnCode = shell.Run(checkCommand, 0, True)
+    notFound = (Err.Number <> 0)
+    If Not notFound Then
+        If firstFound < 0 Then
+            firstFound = candidate
+        End If
+        If returnCode = 0 Then
+            healthyCandidate = candidate
+            Exit For
+        End If
+    End If
+Next
+
+If healthyCandidate >= 0 Then
+    started = StartCandidate(healthyCandidate)
 End If
 
-If Not started Then
-    Err.Clear
-    shell.Run "python """ & runPy & """", 0, False
-    If Err.Number = 0 Then started = True
+' If every installed interpreter is missing something, launch the first
+' available one so run.py can show the precise package/Tkinter/version error.
+If Not started And firstFound >= 0 Then
+    started = StartCandidate(firstFound)
 End If
 
 On Error GoTo 0

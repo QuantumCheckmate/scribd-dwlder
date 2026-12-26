@@ -445,8 +445,9 @@ TRANSLATIONS = {
     # ---- run.py startup errors ----
     "run.missing_package": (
         "A required package is missing: {name}\n\n"
+        "Python interpreter:\n    {python}\n\n"
         "Open a terminal in this folder and run:\n"
-        "    pip install -r requirements.txt\n\n"
+        "    \"{python}\" -m pip install -r requirements.txt\n\n"
         "Then start the app again."
     ),
     "run.missing_tkinter": (

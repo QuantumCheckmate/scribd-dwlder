@@ -22,8 +22,9 @@ def _translate(key: str, **kwargs) -> str:
         fallback = {
             "run.missing_package": (
                 "A required package is missing: {name}\n\n"
+                "Python interpreter:\n    {python}\n\n"
                 "Open a terminal in this folder and run:\n"
-                "    pip install -r requirements.txt\n\n"
+                "    \"{python}\" -m pip install -r requirements.txt\n\n"
                 "Then start the app again."
             ),
             "run.missing_tkinter": (
@@ -96,7 +97,9 @@ def main() -> int:
             if exc.name in {"tkinter", "_tkinter"}
             else "run.missing_package"
         )
-        _show_startup_error(_translate(key, name=exc.name))
+        _show_startup_error(
+            _translate(key, name=exc.name, python=sys.executable)
+        )
         return 1
     except Exception:
         _show_startup_error(

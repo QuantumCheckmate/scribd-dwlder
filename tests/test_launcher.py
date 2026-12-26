@@ -35,7 +35,11 @@ class LauncherTests(unittest.TestCase):
         ):
             self.assertEqual(run.main(), 1)
 
-        translate.assert_called_once_with("run.missing_tkinter", name="tkinter")
+        translate.assert_called_once_with(
+            "run.missing_tkinter",
+            name="tkinter",
+            python=sys.executable,
+        )
         show.assert_called_once_with("install tk")
 
     def test_other_missing_packages_keep_requirements_instructions(self) -> None:
@@ -53,7 +57,21 @@ class LauncherTests(unittest.TestCase):
         ):
             self.assertEqual(run.main(), 1)
 
-        translate.assert_called_once_with("run.missing_package", name="pymupdf")
+        translate.assert_called_once_with(
+            "run.missing_package",
+            name="pymupdf",
+            python=sys.executable,
+        )
+
+    def test_missing_package_error_uses_the_active_interpreter(self) -> None:
+        message = run._translate(
+            "run.missing_package",
+            name="curl_cffi",
+            python=r"C:\Python312\python.exe",
+        )
+
+        self.assertIn(r"C:\Python312\python.exe", message)
+        self.assertIn("-m pip install -r requirements.txt", message)
 
     def test_tk_failure_uses_native_windows_fallback_before_stderr(self) -> None:
         with (

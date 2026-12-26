@@ -506,8 +506,9 @@ TRANSLATIONS = {
     "gui.language_changed_log": "Sprache auf {language} geändert.",
     "run.missing_package": (
         "Ein erforderliches Paket fehlt: {name}\n\n"
+        "Python-Interpreter:\n    {python}\n\n"
         "Öffne ein Terminal in diesem Ordner und führe aus:\n"
-        "    pip install -r requirements.txt\n\n"
+        "    \"{python}\" -m pip install -r requirements.txt\n\n"
         "Starte die App danach erneut."
     ),
     "run.missing_tkinter": (

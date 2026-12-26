@@ -496,8 +496,9 @@ TRANSLATIONS = {
     "gui.language_changed_log": "Limba a fost schimbată în {language}.",
     "run.missing_package": (
         "Lipsește un pachet necesar: {name}\n\n"
+        "Interpretul Python:\n    {python}\n\n"
         "Deschide un terminal în acest dosar și rulează:\n"
-        "    pip install -r requirements.txt\n\n"
+        "    \"{python}\" -m pip install -r requirements.txt\n\n"
         "Apoi pornește din nou aplicația."
     ),
     "run.missing_tkinter": (
