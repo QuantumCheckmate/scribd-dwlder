@@ -664,6 +664,18 @@ def extract_image_urls(body_html: str) -> list[str]:
 
 
 def _image_ext_from_bytes(data: bytes, content_type: str, url: str) -> str:
+    media_type = (content_type or "").split(";")[0].strip().lower()
+    avif_signature = (
+        len(data) >= 16
+        and data[4:8] == b"ftyp"
+        and (
+            data[8:12] in {b"avif", b"avis"}
+            or b"avif" in data[16:64]
+            or b"avis" in data[16:64]
+        )
+    )
+    if media_type == "image/avif" or avif_signature:
+        raise DownloadError(t("image.unsupported_format", format="AVIF"))
     if data.startswith(b"\xff\xd8\xff"):
         return ".jpg"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -724,7 +736,7 @@ def download_image(
                     cancel,
                     timeout=timeout,
                     headers={
-                        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+                        "Accept": "image/jpeg,image/png,image/webp,image/gif,image/bmp"
                     },
                 )
                 data = _read_response_bytes(response, cancel, max_bytes)

@@ -34,6 +34,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd a returnat conținut gol sau invalid pentru pagina {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Nu s-a putut descărca pagina {page} de pe Scribd ({error}).",
+    "image.unsupported_format": "Serverul a returnat o imagine {format} neacceptată.",
     "image.failed": (
         "Nu s-a putut descărca o imagine a paginii de pe Scribd ({error})."
     ),

@@ -35,6 +35,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd returned empty or invalid content for page {page}.",
     "page.http": "HTTP {status}",
     "page.failed": "Could not download page {page} from Scribd ({error}).",
+    "image.unsupported_format": "The server returned an unsupported {format} image.",
     "image.failed": "Could not download a page image from Scribd ({error}).",
     "image.add_failed": "Could not add image for page {page}: {error}",
     "font.warning": (

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tempfile
 import threading
 import unittest
 from unittest import mock
@@ -100,6 +101,25 @@ class CoreAssetSecurityTests(unittest.TestCase):
         self.assertEqual(page.height, 1200)
         self.assertGreater(page.width, 0)
         self.assertLessEqual(page.width, core._MAX_PAGE_DIMENSION)
+
+    def test_avif_is_not_negotiated_or_mislabeled_as_jpeg(self) -> None:
+        avif = b"\x00\x00\x00\x18ftypavif" + b"\0" * 80
+        response = mock.Mock(status_code=200, headers={"content-type": "image/avif"})
+        response._scribd_deadline = None
+        response.iter_content.return_value = iter([avif])
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            mock.patch.object(core, "_http_get", return_value=response) as get,
+        ):
+            with self.assertRaisesRegex(core.DownloadError, "AVIF"):
+                core.download_image(
+                    "https://html.scribd.com/image.jpg",
+                    core.Path(temp_dir),
+                    threading.Event(),
+                    retries=1,
+                )
+        self.assertNotIn("avif", get.call_args.kwargs["headers"]["Accept"].lower())
+        response.close.assert_called()
 
     def test_unresolved_images_cannot_remain_remote_or_relative(self) -> None:
         body = (

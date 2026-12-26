@@ -34,6 +34,7 @@ TRANSLATIONS = {
     "page.empty": "Scribd hat leeren oder ungültigen Inhalt für Seite {page} zurückgegeben.",
     "page.http": "HTTP {status}",
     "page.failed": "Seite {page} konnte nicht von Scribd heruntergeladen werden ({error}).",
+    "image.unsupported_format": "Der Server hat ein nicht unterstütztes {format}-Bild zurückgegeben.",
     "image.failed": (
         "Ein Seitenbild konnte nicht von Scribd heruntergeladen werden ({error})."
     ),
