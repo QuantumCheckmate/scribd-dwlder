@@ -3,6 +3,51 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] - 2026-12-26
+
+### Security
+
+- Reject CSS image functions and escaped/secondary font sources that could load
+  local files into rendered PDFs despite the passive-content allowlist.
+- Treat malformed asset URLs and pathological remote page geometry as bounded,
+  controlled input instead of leaking parser exceptions.
+
+### Added
+
+- Document-wide downloaded-data, temporary-storage, and page-count budgets,
+  bounded executor submission, and strict validation for every download option.
+- Real offline Chromium rendering tests, including a local-file canary, plus
+  branch coverage and macOS/newer-Python CI smoke jobs.
+- Versioned native-runtime notices, a hashed native-file inventory, release
+  dependency hashes, and pinned GitHub Actions revisions.
+- Self-contained wheel/sdist validation and release archive validation both
+  before artifact upload and immediately before publication.
+- Atomic settings backups and revision-based conflict detection between running
+  application instances.
+
+### Changed
+
+- Response watchdogs now close blocked transfers on cancellation or total
+  deadline expiry; AVIF is no longer negotiated without a supported decode path.
+- CLI SIGINT handlers set cancellation before executor unwinding, and parallel
+  terminal output is serialized and finalized exactly once.
+- The VBScript launcher starts the sibling windowless interpreter of the exact
+  Python environment that passed its dependency checks.
+- Temporary cleanup rejects linked roots and has real read-only/symlink/junction
+  integration coverage.
+- Windows packages exclude unused optional native packages and include complete
+  native notices, provenance, architecture documentation, and extracted-ZIP smoke
+  tests. This release supersedes v1.1.0's incomplete native notice collection.
+
+### Fixed
+
+- Open PDF no longer opens an unrelated previous result for a pending selection;
+  queue index rebuilding rejects duplicate IDs without partial mutation.
+- Deeply nested or oversized settings files fall back safely instead of
+  preventing GUI startup.
+- Attached language options localize help correctly, and destination/name
+  parsing and post-download action orchestration have direct regressions.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

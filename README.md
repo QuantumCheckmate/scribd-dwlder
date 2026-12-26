@@ -171,7 +171,9 @@ time you launch the app. `SCRIBD_CONFIG_PATH` can override the settings file.
 Active downloads are cancelled before shutdown; cancelled or otherwise
 unfinished items remain runnable and are restored on the next launch.
 If settings cannot be written, the application reports the error instead of
-closing silently with unsaved queue changes.
+closing silently with unsaved queue changes. The previous file is retained as
+`settings.json.bak`. If another running instance changed the settings since they
+were loaded, the application asks before overwriting those newer changes.
 
 Click **Load links…** to import Scribd links from a `.txt` file into the
 **Document links** box (you can then review or edit them before clicking
@@ -180,7 +182,10 @@ downloads run: **Parallel documents** (default 2), **Workers per document**
 (default 8), **Pages per browser pass** (default 20), an optional **Browser
 path** to `msedge.exe`/`chrome.exe`, and **Keep temporary files** for
 debugging. The chosen values apply to the next batch and are remembered
-between launches.
+between launches. The core API also limits each document to 5,000 pages,
+512 MiB of retained downloaded data, and 1 GiB of temporary assets by default;
+`DownloadOptions` can adjust these limits for unusually large authorized
+documents.
 
 Progress, page counts and errors are shown in the Activity panel.
 
@@ -286,9 +291,13 @@ python -m pytest
 python -m ruff check .
 ```
 
-CI runs the same checks on Windows and Ubuntu with Python 3.10 and 3.12. Live
-Scribd downloads and visual browser/PDF checks remain manual integration tests;
-see [CONTRIBUTING.md](CONTRIBUTING.md).
+CI runs the same checks on Windows and Ubuntu with Python 3.10 and 3.12, adds
+macOS and newer-Python smoke jobs, and reports branch coverage. Use
+`python packaging/check_distributions.py` to validate the wheel and extracted
+sdist. `python -m pytest tests/test_browser_integration.py` exercises a real
+local Chromium browser without network access when one is installed. Live Scribd
+compatibility remains a separate manual integration test with documents you
+have the right to download; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Troubleshooting
 
