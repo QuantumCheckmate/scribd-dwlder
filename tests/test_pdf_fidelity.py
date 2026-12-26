@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import threading
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
+
+import pymupdf
+from PIL import Image
+
+from scribd_dwlder import core
+
+
+def _page(number: int = 1) -> core.Page:
+    return core.Page(
+        num=number,
+        width=900,
+        height=1200,
+        orig_width=900,
+        orig_height=1200,
+        content_url=f"https://www.scribd.com/page/{number}",
+    )
+
+
+def _write_pdf(path: Path, page_count: int, title: str | None = None) -> None:
+    document = pymupdf.open()
+    try:
+        for number in range(1, page_count + 1):
+            document.new_page(width=200, height=300).insert_text(
+                (20, 40), f"{title or path.stem} page {number}"
+            )
+        if title:
+            document.set_metadata({"title": title})
+        document.save(str(path))
+    finally:
+        document.close()
+
+
+def _write_empty_pdf(path: Path) -> None:
+    """Write a syntactically valid PDF with an empty page tree."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [] /Count 0 >>",
+    ]
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, contents in enumerate(objects, 1):
+        offsets.append(len(output))
+        output.extend(f"{number} 0 obj\n".encode())
+        output.extend(contents + b"\nendobj\n")
+    xref_offset = len(output)
+    output.extend(f"xref\n0 {len(offsets)}\n".encode())
+    output.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \n".encode())
+    output.extend(
+        f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\n"
+        f"startxref\n{xref_offset}\n%%EOF\n".encode()
+    )
+    path.write_bytes(output)
+
+
+class ImageClassificationTests(unittest.TestCase):
+    def test_only_unpositioned_full_page_single_image_bypasses_browser(self) -> None:
+        body = (
+            '<div class="newpage" style="width:900px;height:1200px">'
+            '<div class="image_layer"><img class="absimg" '
+            'src="https://html.scribd.com/page.jpg" '
+            'style="left:0;top:0;width:900px;height:1200px"></div></div>'
+        )
+        page = _page()
+        core._prepare_page_body(body, page)
+        self.assertFalse(page.is_html)
+        self.assertTrue(page.image_urls)
+
+    def test_cropped_or_mismatched_single_images_use_html_layout(self) -> None:
+        for style in (
+            "left:-100px;top:0;width:900px;height:1200px",
+            "left:0;top:20px;width:900px;height:1200px",
+            "left:0;top:0;width:400px;height:1200px",
+            "left:0;top:0;transform:scale(2)",
+        ):
+            with self.subTest(style=style):
+                body = (
+                    '<div class="newpage"><img '
+                    f'src="https://html.scribd.com/page.jpg" style="{style}"></div>'
+                )
+                page = _page()
+                core._prepare_page_body(body, page)
+                self.assertTrue(page.is_html)
+
+    def test_plain_text_and_inline_images_are_not_treated_as_direct_images(self) -> None:
+        for body in (
+            '<div class="newpage">Visible text</div>',
+            '<div class="newpage"><img src="data:image/png;base64,iVBORw0KGgo="></div>',
+        ):
+            with self.subTest(body=body):
+                page = _page()
+                core._prepare_page_body(body, page)
+                self.assertTrue(page.is_html)
+
+
+class PdfFidelityTests(unittest.TestCase):
+    def test_transparent_fallback_image_is_composited_over_white(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            source = root / "alpha.png"
+            Image.new("RGBA", (20, 20), (255, 0, 0, 0)).save(source)
+            output = root / "result.pdf"
+            page = _page()
+            page.local_images = [source.name]
+            original_insert = pymupdf.Page.insert_image
+            calls = 0
+
+            def fail_first_insert(instance, *args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    raise ValueError("simulated unsupported image")
+                return original_insert(instance, *args, **kwargs)
+
+            with mock.patch.object(
+                pymupdf.Page, "insert_image", autospec=True, side_effect=fail_first_insert
+            ):
+                core._assemble_pdf(
+                    output,
+                    [page],
+                    {},
+                    root,
+                    "Transparent image",
+                    threading.Event(),
+                    lambda *_args: None,
+                )
+
+            self.assertGreaterEqual(calls, 2)
+            with Image.open(root / "converted_1.png") as converted:
+                self.assertEqual(converted.mode, "RGB")
+                self.assertEqual(converted.getpixel((0, 0)), (255, 255, 255))
+            with pymupdf.open(output) as document:
+                self.assertEqual(document.page_count, 1)
+
+    def test_empty_merge_inputs_do_not_create_invalid_bookmarks(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = root / "first.pdf"
+            empty = root / "empty.pdf"
+            second = root / "second.pdf"
+            output = root / "merged.pdf"
+            _write_pdf(first, 1, "First")
+            _write_empty_pdf(empty)
+            _write_pdf(second, 2, "Second")
+
+            core.merge_pdfs([first, empty, second], output)
+
+            with pymupdf.open(output) as merged:
+                self.assertEqual(merged.page_count, 3)
+                self.assertEqual(
+                    merged.get_toc(simple=True),
+                    [[1, "First", 1], [1, "Second", 2]],
+                )
+
+    def test_merge_of_only_empty_pdfs_fails_without_output(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = root / "first.pdf"
+            second = root / "second.pdf"
+            output = root / "merged.pdf"
+            _write_empty_pdf(first)
+            _write_empty_pdf(second)
+
+            with self.assertRaises(core.DownloadError):
+                core.merge_pdfs([first, second], output)
+            self.assertFalse(output.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

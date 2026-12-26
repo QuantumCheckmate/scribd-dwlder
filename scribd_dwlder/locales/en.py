@@ -61,6 +61,7 @@ TRANSLATIONS = {
     "merge.need_two": "Select at least two PDFs to merge.",
     "merge.missing": "Cannot merge — file not found:\n{path}",
     "merge.failed": "Could not merge the PDFs: {error}",
+    "merge.empty": "Cannot merge PDFs that contain no pages.",
     "pdf.source_alias": "The output PDF must be different from every source PDF.",
     "merge.saved_log": "Merged {count} PDFs into {path}.",
     "doc.contacting_log": "Contacting Scribd: {url}",

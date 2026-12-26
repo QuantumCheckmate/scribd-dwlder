@@ -67,6 +67,7 @@ TRANSLATIONS = {
     "merge.need_two": "Wählen Sie mindestens zwei PDFs zum Zusammenführen aus.",
     "merge.missing": "Zusammenführen nicht möglich — Datei nicht gefunden:\n{path}",
     "merge.failed": "Die PDFs konnten nicht zusammengeführt werden: {error}",
+    "merge.empty": "PDFs ohne Seiten können nicht zusammengeführt werden.",
     "pdf.source_alias": "Die Ausgabe-PDF muss sich von jeder Quell-PDF unterscheiden.",
     "merge.saved_log": "{count} PDFs zusammengeführt in {path}.",
     "doc.contacting_log": "Kontaktiere Scribd: {url}",

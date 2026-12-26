@@ -66,6 +66,7 @@ TRANSLATIONS = {
     "merge.need_two": "Sélectionnez au moins deux PDF à fusionner.",
     "merge.missing": "Impossible de fusionner — fichier introuvable :\n{path}",
     "merge.failed": "Impossible de fusionner les PDF : {error}",
+    "merge.empty": "Impossible de fusionner des PDF ne contenant aucune page.",
     "pdf.source_alias": "Le PDF de sortie doit être différent de chaque PDF source.",
     "merge.saved_log": "{count} PDF fusionnés dans {path}.",
     "doc.contacting_log": "Connexion à Scribd : {url}",

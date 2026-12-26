@@ -792,6 +792,45 @@ def _page_has_visible_content(body: str) -> bool:
     )
 
 
+def _is_full_page_image(body: str, page: Page) -> bool:
+    """Whether a single image can be embedded without discarding CSS layout."""
+    image_tags = _IMG_TAG_RE.findall(body)
+    if len(image_tags) != 1:
+        return False
+
+    for match in re.finditer(r"<[^>]+>", body):
+        tag = match.group(0)
+        style_match = re.search(
+            r"\bstyle\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag, re.I
+        )
+        style = (style_match.group(1) or style_match.group(2) or "") if style_match else ""
+        if re.search(
+            r"(?:transform|clip-path|clip|object-fit|object-position)\s*:", style, re.I
+        ):
+            return False
+        for prop in ("left", "top"):
+            value_match = re.search(rf"(?<![\w-]){prop}\s*:\s*([^;]+)", style, re.I)
+            if value_match:
+                value = value_match.group(1).strip().lower()
+                if value not in {"0", "0px", "0%", "auto"}:
+                    return False
+
+    tag = image_tags[0]
+    style_match = re.search(
+        r"\bstyle\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag, re.I
+    )
+    style = (style_match.group(1) or style_match.group(2) or "") if style_match else ""
+    for prop, expected in (("width", page.width), ("height", page.height)):
+        css_match = re.search(rf"(?<![\w-]){prop}\s*:\s*([0-9.]+)px", style, re.I)
+        attr_match = re.search(
+            rf"\s{prop}\s*=\s*[\"']?([0-9.]+)", tag, re.I
+        )
+        value = css_match or attr_match
+        if value and abs(float(value.group(1)) - expected) > 1:
+            return False
+    return True
+
+
 def _prepare_page_body(body: str, page: Page) -> None:
     body = _sanitize_page_html(body)
     if not body or not _page_has_visible_content(body):
@@ -826,11 +865,13 @@ def _prepare_page_body(body: str, page: Page) -> None:
     page.image_urls = extract_image_urls(body)
     has_text = ("text_layer" in body) or bool(page.font_ids)
     img_tag_count = len(_IMG_TAG_RE.findall(body))
-    page.is_html = (
-        has_text
-        or img_tag_count > 1
-        or (img_tag_count > 0 and not page.image_urls)  # e.g. inline data: image
+    direct_image = (
+        not has_text
+        and img_tag_count == 1
+        and bool(page.image_urls)
+        and _is_full_page_image(body, page)
     )
+    page.is_html = not direct_image
 
 
 # ---------------------------------------------------------------------------
@@ -1692,11 +1733,19 @@ def _assemble_pdf(
                         # MuPDF cannot read WebP; convert it with Pillow if the
                         # full-quality JPEG host was unavailable.
                         try:
-                            from PIL import Image
+                            from PIL import Image, ImageOps
 
                             converted = temp_dir / f"converted_{page_info.num}.png"
                             with Image.open(image_path) as img:
-                                img.convert("RGB").save(converted, "PNG")
+                                img = ImageOps.exif_transpose(img)
+                                if img.mode in {"RGBA", "LA"} or "transparency" in img.info:
+                                    rgba = img.convert("RGBA")
+                                    background = Image.new("RGBA", rgba.size, "white")
+                                    background.alpha_composite(rgba)
+                                    img = background.convert("RGB")
+                                else:
+                                    img = img.convert("RGB")
+                                img.save(converted, "PNG")
                             page.insert_image(
                                 page.rect,
                                 filename=str(converted),
@@ -2258,9 +2307,12 @@ def merge_pdfs(
             offset = 0
             for source_path in sources:
                 with pymupdf.open(str(source_path)) as source_doc:
+                    source_page_count = source_doc.page_count
+                    if source_page_count == 0:
+                        continue
                     start_page = offset + 1
                     merged.insert_pdf(source_doc)
-                    offset += source_doc.page_count
+                    offset += source_page_count
                     source_meta = dict(source_doc.metadata or {})
                     raw_title = source_meta.get("title")
                     doc_title = (
@@ -2293,6 +2345,8 @@ def merge_pdfs(
                                 target_page,
                             ]
                         )
+            if merged.page_count == 0:
+                raise DownloadError(t("merge.empty"))
             merged.set_metadata({"title": title or out_path.stem})
             if toc:
                 merged.set_toc(toc)
