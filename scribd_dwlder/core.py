@@ -73,6 +73,8 @@ BROWSER_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 SCRIBD_REFERER = "https://www.scribd.com/"
+HTTP_CONNECT_TIMEOUT_LIMIT = 15.0
+HTTP_READ_POLL_SECONDS = 1.0
 
 ProgressCallback = Callable[[float, str], None]
 LogCallback = Callable[[str], None]
@@ -456,7 +458,10 @@ def _http_get(
         _require_safe_asset_url(current)
         response = _http().get(
             current,
-            timeout=timeout,
+            timeout=(
+                min(float(timeout), HTTP_CONNECT_TIMEOUT_LIMIT),
+                min(float(timeout), HTTP_READ_POLL_SECONDS),
+            ),
             headers=headers,
             allow_redirects=False,
             stream=True,

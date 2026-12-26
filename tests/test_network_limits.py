@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import requests
@@ -199,6 +200,48 @@ class ResponseLimitTests(unittest.TestCase):
                     page, threading.Event(), retries=3, timeout=1
                 )
         get.assert_called_once()
+
+    def test_real_stalled_socket_observes_deadline_and_cancellation(self) -> None:
+        class StalledHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "1000000")
+                self.end_headers()
+                self.wfile.write(b"first")
+                self.wfile.flush()
+                time.sleep(3)
+
+            def log_message(self, *_args):
+                pass
+
+        for mode in ("deadline", "cancel"):
+            with self.subTest(mode=mode):
+                server = ThreadingHTTPServer(("127.0.0.1", 0), StalledHandler)
+                server.daemon_threads = True
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                cancel = threading.Event()
+                timeout = 0.2 if mode == "deadline" else 10
+                started = time.monotonic()
+                try:
+                    with mock.patch.object(core, "_require_safe_asset_url"):
+                        response = core._http_get(
+                            f"http://127.0.0.1:{server.server_port}/",
+                            cancel,
+                            timeout=timeout,
+                        )
+                    if mode == "cancel":
+                        threading.Timer(0.1, cancel.set).start()
+                        expected = core.CancelledError
+                    else:
+                        expected = requests.Timeout
+                    with self.assertRaises(expected):
+                        core._read_response_bytes(response, cancel, 1000)
+                    self.assertLess(time.monotonic() - started, 2.0)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=2)
 
     def test_invalid_limit_is_rejected(self) -> None:
         response = StreamResponse([])
