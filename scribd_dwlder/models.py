@@ -69,8 +69,22 @@ class DownloadOptions:
     max_response_bytes: int = 128 * 1024 * 1024
 
     def __post_init__(self) -> None:
-        if int(self.max_response_bytes) < 1:
-            raise ValueError("max_response_bytes must be positive")
+        for name in (
+            "workers",
+            "batch_size",
+            "retries",
+            "timeout",
+            "max_parallel",
+            "render_timeout",
+            "max_response_bytes",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer")
+        if self.browser_path is not None and not isinstance(self.browser_path, str):
+            raise ValueError("browser_path must be a string or None")
+        if not isinstance(self.keep_temp, bool):
+            raise ValueError("keep_temp must be a boolean")
 
 
 @dataclass
