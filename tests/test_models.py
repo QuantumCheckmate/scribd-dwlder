@@ -192,6 +192,12 @@ def test_download_options_defaults():
     )
 
 
+def test_download_options_rejects_invalid_response_limit_before_io():
+    for value in (0, -1):
+        with pytest.raises(ValueError, match="max_response_bytes"):
+            models.DownloadOptions(max_response_bytes=value)
+
+
 def test_download_job_defaults_to_the_shared_directory_and_title_file_name():
     job = models.DownloadJob("123")
 

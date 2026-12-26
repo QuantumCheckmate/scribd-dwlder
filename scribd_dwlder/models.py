@@ -68,6 +68,10 @@ class DownloadOptions:
     # Maximum decompressed size allowed for one document/page/image/font asset.
     max_response_bytes: int = 128 * 1024 * 1024
 
+    def __post_init__(self) -> None:
+        if int(self.max_response_bytes) < 1:
+            raise ValueError("max_response_bytes must be positive")
+
 
 @dataclass
 class DownloadResult:
