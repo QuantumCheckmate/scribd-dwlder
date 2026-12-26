@@ -172,6 +172,11 @@ class CliTests(unittest.TestCase):
             (["--lang", "ro", "--lang", "fr", "--help"], "fr"),
             (["-l", "de", "--lang=ro", "--help"], "ro"),
             (["--lang=fr", "-l", "de", "--help"], "de"),
+            (["-lfr", "--help"], "fr"),
+            (["-l=de", "--help"], "de"),
+            (["--la", "ro", "--help"], "ro"),
+            (["--l=fr", "--help"], "fr"),
+            (["--lang", "ro", "--", "--lang", "fr"], "ro"),
         )
         for argv, expected in cases:
             with self.subTest(argv=argv):
@@ -183,6 +188,24 @@ class CliTests(unittest.TestCase):
             cli.main(["--lang", "ro", "--lang", "fr", "--help"])
         self.assertEqual(raised.exception.code, 0)
         self.assertIn("Téléchargez des documents Scribd publics", stdout.getvalue())
+
+    def test_argparse_language_forms_control_help_localization(self) -> None:
+        cases = (
+            ["-lfr", "--help"],
+            ["-l=fr", "--help"],
+            ["--l=fr", "--help"],
+            ["--la", "fr", "--help"],
+            ["--lan=fr", "--help"],
+        )
+        for argv in cases:
+            with self.subTest(argv=argv):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout), self.assertRaises(SystemExit) as raised:
+                    cli.main(argv)
+                self.assertEqual(raised.exception.code, 0)
+                self.assertIn(
+                    "Téléchargez des documents Scribd publics", stdout.getvalue()
+                )
 
     def test_argparse_translation_patch_is_restored(self) -> None:
         self.assertIsNot(argparse._, cli._argparse_gettext)

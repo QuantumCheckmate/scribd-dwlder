@@ -340,17 +340,24 @@ def _apply_output_actions(
 
 
 def _peek_language(argv: list[str]) -> str:
-    """Find the last --lang before argparse builds localized output."""
+    """Find the last language option before argparse builds localized output."""
     language = DEFAULT_LANGUAGE
+    long_options = {"--l", "--la", "--lan", "--lang"}
     for index, value in enumerate(argv):
         if value == "--":
             break
         candidate: str | None = None
-        if value in ("--lang", "-l"):
+        option, separator, attached = value.partition("=")
+        if option in long_options:
+            if separator:
+                candidate = attached
+            elif index + 1 < len(argv):
+                candidate = argv[index + 1]
+        elif value == "-l":
             if index + 1 < len(argv):
                 candidate = argv[index + 1]
-        elif value.startswith("--lang="):
-            candidate = value.split("=", 1)[1]
+        elif value.startswith("-l") and not value.startswith("--"):
+            candidate = value[2:].removeprefix("=")
         if candidate is not None:
             try:
                 language = normalize_language(candidate)
