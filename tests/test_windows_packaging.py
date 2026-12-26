@@ -144,6 +144,8 @@ class WindowsNativeNoticeTests(unittest.TestCase):
         root = ROOT / "packaging" / "windows" / "notices"
         sources = json.loads((root / "sources.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(sources), 29)
+        attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("packaging/windows/notices/** text eol=lf", attributes)
         for relative, provenance in sources.items():
             with self.subTest(relative=relative):
                 self.assertEqual(BUILD.sha256_file(root / relative), provenance["sha256"])

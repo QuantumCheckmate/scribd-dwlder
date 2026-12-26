@@ -1,0 +1,2 @@
+# Native notice hashes cover the exact upstream bytes, including LF endings.
+packaging/windows/notices/** text eol=lf
