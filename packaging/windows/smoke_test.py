@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import ctypes
 import os
 import subprocess
@@ -15,8 +16,6 @@ from scribd_dwlder.core import APP_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE_DIR = ROOT / "dist" / "windows" / "ScribdPDFDownloader"
-CLI = BUNDLE_DIR / "ScribdDownloaderCLI.exe"
-GUI = BUNDLE_DIR / "ScribdPDFDownloader.exe"
 
 
 def _isolated_environment(base: Path) -> dict[str, str]:
@@ -63,10 +62,12 @@ def _close_gui(process: subprocess.Popen[bytes], handle: int) -> None:
         raise RuntimeError(f"Packaged GUI exited with code {process.returncode}.")
 
 
-def smoke_test() -> None:
+def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
+    cli = bundle_dir / "ScribdDownloaderCLI.exe"
+    gui = bundle_dir / "ScribdPDFDownloader.exe"
     if not sys.platform.startswith("win"):
         raise RuntimeError("Packaged Windows smoke tests require Windows.")
-    for executable in (CLI, GUI):
+    for executable in (cli, gui):
         if not executable.is_file():
             raise RuntimeError(f"Packaged executable not found: {executable}")
 
@@ -74,7 +75,7 @@ def smoke_test() -> None:
         base = Path(temporary)
         environment = _isolated_environment(base)
         result = subprocess.run(
-            [str(CLI), "--version"],
+            [str(cli), "--version"],
             cwd=base,
             env=environment,
             capture_output=True,
@@ -91,7 +92,7 @@ def smoke_test() -> None:
         print(result.stdout.strip())
 
         process = subprocess.Popen(
-            [str(GUI)],
+            [str(gui)],
             cwd=base,
             env=environment,
             stdout=subprocess.DEVNULL,
@@ -124,4 +125,12 @@ def smoke_test() -> None:
 
 
 if __name__ == "__main__":
-    smoke_test()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--bundle",
+        type=Path,
+        default=BUNDLE_DIR,
+        help="Program folder or an extracted release folder to test.",
+    )
+    arguments = parser.parse_args()
+    smoke_test(arguments.bundle)

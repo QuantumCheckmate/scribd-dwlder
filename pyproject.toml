@@ -1,12 +1,13 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "scribd-pdf-downloader"
 description = "Download public Scribd documents as high-quality PDF files"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dynamic = ["version"]
 dependencies = [
@@ -28,6 +29,10 @@ packaging = [
 
 [project.scripts]
 scribd-downloader = "scribd_dwlder.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/QuantumCheckmate/scribd-dwlder"
+Releases = "https://github.com/QuantumCheckmate/scribd-dwlder/releases"
 
 [tool.setuptools.dynamic]
 version = { attr = "scribd_dwlder.__version__" }

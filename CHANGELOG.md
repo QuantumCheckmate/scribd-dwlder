@@ -3,10 +3,14 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-26
 
 ### Added
 
+- Windows x64 folder-based GUI distribution, companion CLI executable, license
+  collection, SHA-256 checksums, packaged smoke tests, and tag-driven GitHub
+  Release automation; the Python and VBScript workflows remain supported.
+- GNU AGPL-3.0 licensing and corresponding-source/third-party notices.
 - Installable `scribd-downloader` console command, packaging metadata, bounded
   dependency constraints, development tooling, and Windows/Ubuntu CI.
 - Offline regression tests for parsing, persistence, PDF operations, HTML/CSS

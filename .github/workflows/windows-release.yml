@@ -109,6 +109,15 @@ jobs:
             (Resolve-Path (Join-Path dist/windows $metadata.archive)).Path
             (Resolve-Path (Join-Path dist/windows $metadata.checksum)).Path
           )
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --title "Scribd PDF Downloader $tag" --notes-file dist/windows/RELEASE_NOTES.md
+          $releaseExists = $true
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) { $releaseExists = $false }
+          if ($releaseExists) {
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "Scribd PDF Downloader $tag" --notes-file dist/windows/RELEASE_NOTES.md
+          } else {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --title "Scribd PDF Downloader $tag" --notes-file dist/windows/RELEASE_NOTES.md
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json name,url,assets

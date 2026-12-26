@@ -22,13 +22,16 @@ The application has no server, account database, telemetry service, or backgroun
 | `scribd_dwlder/i18n.py`, `scribd_dwlder/locales/` | Runtime language selection, English fallback, and translated catalogs. |
 | `scribd_dwlder/tempclean.py` | Best-effort cleanup with Windows read-only/DACL handling and reparse-point protection. |
 | `pyproject.toml` | Setuptools packaging, console entry point, dependencies, and test configuration. |
-| `tests/`, `.github/workflows/tests.yml` | Network-free regression tests and Windows/Ubuntu CI. |
+| `packaging/windows/` | PyInstaller GUI/CLI specs, runtime notices, archive builder, and packaged-application smoke tests. |
+| `tests/`, `.github/workflows/` | Network-free regression tests plus cross-platform CI and tested Windows release automation. |
 
 ## High-level data flow
 
 ```mermaid
 flowchart TD
     VBS["VBScript / run.py"] --> GUI["Tkinter GUI"]
+    WINDOWS["Packaged Windows GUI"] --> GUI
+    WINDOWSCLI["Packaged Windows CLI"] --> CLI
     MODULE["python -m scribd_dwlder"] --> CLI["CLI"]
     INSTALLED["scribd-downloader"] --> CLI
 
@@ -134,6 +137,27 @@ The application supports English, Romanian, French, and German. Locale catalogs 
 - `Pillow`: fallback conversion for image formats PyMuPDF cannot insert directly.
 - Tkinter/Tcl-Tk: GUI and normal startup dialogs.
 - Edge, Chrome, or Chromium: selectable-text page rendering.
+
+## Windows distribution
+
+`packaging/windows/build.py` freezes the existing entry points with PyInstaller:
+`run.py` becomes a folder-based, windowless GUI executable and `cli_entry.py`
+becomes a console CLI executable in the same release folder. No separate frozen
+application logic is maintained. Native runtime files, Tcl/Tk data, certificate
+data, and `curl_cffi` libraries are collected by the PyInstaller hooks/specs.
+
+The release ZIP has one top-level program folder and includes documentation,
+build provenance, the AGPL license, third-party notices, and available runtime
+license texts. A detached SHA-256 file accompanies it. Settings, browser
+profiles, temporary files, and PDF output continue to use the same user and
+temporary directories as the source workflow; none is redirected into the
+program folder.
+
+Windows CI builds on AMD64 Python, runs the ordinary offline tests and Ruff,
+launches both frozen applications with isolated AppData paths, verifies the GUI
+window and clean settings-writing shutdown, and validates the archive hash.
+Only matching `vMAJOR.MINOR.PATCH` tags can publish the tested artifact to
+GitHub Releases. Corresponding source archives are attached by GitHub.
 
 ## Testing strategy
 
