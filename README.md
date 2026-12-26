@@ -3,8 +3,9 @@
 A simple GUI (and command-line) tool that saves public Scribd documents as
 high-quality PDF files, including several documents at once.
 
-- Works with `https://www.scribd.com/doc/…`, `https://www.scribd.com/document/…`
-  and locale links such as `https://ro.scribd.com/document/…`.
+- Works with `https://www.scribd.com/doc/…`, `https://www.scribd.com/document/…`,
+  `read` and `embeds` links, and locale links such as
+  `https://ro.scribd.com/document/…`. Bare numeric document IDs are accepted.
 - Downloads multiple documents simultaneously, all into one shared folder or
   with a separate folder for each document anywhere on the PC.
 - Downloads the whole queue, selected items, or one item at a time; one folder
@@ -18,22 +19,41 @@ high-quality PDF files, including several documents at once.
 - Text-based pages are rendered with your installed Microsoft Edge or Google
   Chrome, so text stays sharp and selectable and embedded fonts are preserved.
 - Scanned/image-only pages are placed directly into the PDF at full quality
-  (no screenshotting, no recompression).
+  when the source is a validated full-page image (original JPEG bytes, without
+  recompression). If PyMuPDF cannot insert a format such as WebP, Pillow
+  converts it losslessly to PNG and preserves transparency over a white page.
 - Mixed documents (scans with a text layer, photo pages, tables, white text on
   dark images, etc.) are supported.
 
+For component, concurrency, security, and persistence details, see
+[ARCHITECTURE.md](ARCHITECTURE.md). Contribution and test instructions are in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Requirements
 
-- Python 3.10+ (tested with Python 3.12 on Windows)
+- Python 3.10+ (tested with Python 3.12 on Windows), including Tkinter/Tcl-Tk
+  for the GUI. On minimal Linux installations, install the distribution's
+  `python3-tk` package; on Windows, enable `tcl/tk and IDLE` in the Python
+  installer.
 - [curl_cffi](https://pypi.org/project/curl-cffi/), [PyMuPDF](https://pypi.org/project/PyMuPDF/), `requests` and `Pillow`
-- Microsoft Edge or Google Chrome (preinstalled on Windows) for documents with
-  a text layer. Image-only documents do not need a browser.
+- Microsoft Edge (normally preinstalled on Windows), Google Chrome, or Chromium
+  for documents with a text layer or images that need HTML layout. Validated
+  image-only documents do not need a browser.
 
-Install the Python packages:
+Install the Python packages for a source checkout:
 
 ```powershell
 pip install -r requirements.txt
 ```
+
+Alternatively, install the package and its `scribd-downloader` console command:
+
+```powershell
+python -m pip install .
+```
+
+For development, use `python -m pip install -e ".[dev]"` and the instructions in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Using the GUI
 
@@ -44,8 +64,11 @@ console window) or run:
 pythonw run.py
 ```
 
-If you prefer to use `python run.py` from a terminal, that works too and shows
-startup errors in the terminal.
+If you prefer to use `python run.py` from a terminal, that works too. Startup
+errors are normally shown in a dialog; if a dialog cannot be created, the
+launcher falls back to stderr where available. Missing Tkinter has specific
+installation guidance, and the Windows launcher has a native error-dialog
+fallback for `pythonw`.
 
 1. Paste one or more Scribd links into **Document links** (one per line or
    separated by spaces). **Paste** reads links from your clipboard, and
@@ -103,16 +126,19 @@ top-right corner to toggle between dark and light appearance at any time,
 including while downloads are running.
 
 Use the **Language** selector in the top-right corner to switch between
-English, Română, Français and Deutsch at any time. All labels, buttons, status
-messages, dialogs and the Activity panel are translated, and English is the
-default.
+English, Română, Français and Deutsch at any time. Controls and new status
+messages use the selected language. Existing Activity history remains in the
+language used when each message was generated, so switching during a run can
+produce a mixed-language log. English is the default.
 
 Your language, theme, shared save folder, window size, advanced download
-options and the queue (including per-item folders, file names and failed items)
-are saved when you close the window (in
+options and the complete queue (including per-item folders, file names and
+failed items) are saved when you close the window (in
 `%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and restored the next
-time you launch the app. Items that were still running when the window closed
-are restored as queued so you can start them again.
+time you launch the app. `SCRIBD_CONFIG_PATH` can override the settings file.
+Items that were still running when the window closed are restored as queued.
+If settings cannot be written, the application reports the error instead of
+closing silently with unsaved queue changes.
 
 Click **Load links…** to import Scribd links from a `.txt` file into the
 **Document links** box (you can then review or edit them before clicking
@@ -134,6 +160,9 @@ some of its pages; enter ranges such as `1-3,5,8-` (inclusive, open-ended
 ranges allowed).
 
 ## Using the command line
+
+The examples use the source-tree module command. After `python -m pip install .`,
+replace `python -m scribd_dwlder` with `scribd-downloader` if desired.
 
 ```powershell
 # one document
@@ -166,8 +195,9 @@ python -m scribd_dwlder "URL1" "URL2" "URL3" -o "D:\Books" `
 # interface language (en = English, ro = Romanian, fr = French, de = German)
 python -m scribd_dwlder --lang ro "URL1" -o "D:\Books"
 
-# options
+# options and version
 python -m scribd_dwlder --help
+python -m scribd_dwlder --version
 ```
 
 With several URLs, documents download simultaneously — two at a time by
@@ -182,21 +212,48 @@ document ids are accepted too. A failure on one document does not stop the
 rest; the final results list shows which succeeded and why any failed.
 
 Other useful options: `--lang {en,ro,fr,de}` (interface language, default `en`;
-short form `-l`), `--browser PATH` (choose Edge/Chrome explicitly),
+short form `-l`), `--browser PATH` (choose Edge/Chrome/Chromium explicitly),
 `--workers N` (concurrent page/image downloads per document, default 8),
 `--batch-size N` (pages per browser render pass, default 20), `--keep-temp`
-(keep temporary files for debugging), `--quiet`.
+(keep temporary files for debugging), `--quiet`. Numeric worker, parallelism,
+and batch-size options must be positive integers.
+
+Exit statuses are `0` for success, `1` for a download or post-action failure,
+`2` for an unexpected error or argument error (argparse may also use `2` for
+usage errors), and `130` for cancellation.
 
 Optional post-download actions: `--pages "RANGE"` also exports the selected
 pages of every downloaded document as a new `<name> (pages).pdf` file next to
 the original (`1-3,5,8-` means pages 1–3, page 5 and page 8 to the end);
 `--merge FILE` merges the downloaded PDFs in URL order into `FILE`, adding a
 bookmark per document and nesting each source PDF's existing table of contents.
-If both are given, the page-range exports are merged. Existing original PDFs
-are kept either way.
+At least two successful PDFs are required, and a known one-URL merge is
+rejected before downloading. Existing non-source merge/export targets are
+replaced only after successful completion; outputs that alias any source PDF
+are rejected. Original downloaded PDFs are kept. If both actions are given, the
+page-range exports are merged.
+
+On a legacy Windows code page, terminal output replaces unsupported characters.
+For complete localized messages and Unicode paths, use a UTF-8 terminal or set
+`PYTHONIOENCODING=utf-8` before running the CLI.
 
 Startup errors shown by the launcher/`run.py` can be localized by setting the
 `SCRIBD_LANG` environment variable to `en`, `ro`, `fr` or `de` (default `en`).
+
+## Development and testing
+
+Install development dependencies and run the deterministic, network-free test
+suite and basic lint checks:
+
+```powershell
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m ruff check .
+```
+
+CI runs the same checks on Windows and Ubuntu with Python 3.10 and 3.12. Live
+Scribd downloads and visual browser/PDF checks remain manual integration tests;
+see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Troubleshooting
 
