@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_SDIST_FILES = (
     "run.py",
+    ".gitattributes",
     "Scribd Downloader.vbs",
     "requirements.txt",
     "constraints.txt",
