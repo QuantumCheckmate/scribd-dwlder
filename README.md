@@ -16,8 +16,9 @@ high-quality PDF files, including several documents at once.
   custom output name for any document (and a one-click return to the default).
 - Available in English (default), Romanian, French and German, with a language
   selector in the GUI and `--lang` in the command line.
-- Text-based pages are rendered with your installed Microsoft Edge or Google
-  Chrome, so text stays sharp and selectable and embedded fonts are preserved.
+- Text-based pages are rendered with your installed Microsoft Edge, Google
+  Chrome, or Chromium, so text stays sharp and selectable and embedded fonts
+  are preserved.
 - Scanned/image-only pages are placed directly into the PDF at full quality
   when the source is a validated full-page image (original JPEG bytes, without
   recompression). If PyMuPDF cannot insert a format such as WebP, Pillow
