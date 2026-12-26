@@ -101,20 +101,22 @@ def is_safe_scribd_url(url: str, *, allow_relative: bool = False) -> bool:
         return True
     if value.startswith("//"):
         value = "https:" + value
-    parsed = urlsplit(value)
-    if not parsed.scheme:
-        return allow_relative and not value.startswith(("\\", "../", "/../"))
-    if parsed.scheme not in {"http", "https"}:
-        return False
-    if parsed.username or parsed.password:
-        return False
     try:
+        parsed = urlsplit(value)
+        scheme = parsed.scheme
+        if parsed.username or parsed.password:
+            return False
         port = parsed.port
+        hostname = parsed.hostname
     except ValueError:
+        return False
+    if not scheme:
+        return allow_relative and not value.startswith(("\\", "../", "/../"))
+    if scheme not in {"http", "https"}:
         return False
     if port not in {None, 80, 443}:
         return False
-    return _allowed_host(parsed.hostname)
+    return _allowed_host(hostname)
 
 
 def _clean_css(style: str) -> str:
