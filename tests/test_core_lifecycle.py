@@ -52,7 +52,7 @@ def test_cancelled_page_pool_waits_and_cancels_queued_network(tmp_path):
     network_calls = []
     events = []
 
-    def fetch_page(page, item_cancel, retries, timeout, max_bytes):
+    def fetch_page(page, item_cancel, retries, timeout, max_bytes, budget=None):
         # A queued future can win the race with cancel_futures; it must still
         # observe cancellation before doing network work.
         core._check_cancel(item_cancel)
@@ -109,13 +109,13 @@ def test_cancelled_image_pool_waits_and_cancels_queued_network(tmp_path):
     network_calls = []
     events = []
 
-    def fetch_page(page, item_cancel, retries, timeout, max_bytes):
+    def fetch_page(page, item_cancel, retries, timeout, max_bytes, budget=None):
         return (
             '<div class="newpage"><img '
             f'src="https://html.scribd.com/image-{page.num}.jpg"></div>'
         )
 
-    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes):
+    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes, budget=None):
         core._check_cancel(item_cancel)
         network_calls.append(url)
         worker_started.set()
@@ -348,10 +348,14 @@ def test_document_page_and_response_limits_fail_before_rendering(tmp_path):
             "123", tmp_path, options=core.DownloadOptions(max_pages=1)
         )
 
+    def over_budget_page(*_args, budget=None, **_kwargs):
+        budget.charge(100)
+        return "<span>Too much</span>"
+
     with (
         mock.patch.object(core, "_fetch_document_html", _fetch_html),
         mock.patch.object(core, "parse_document_html", _parse_pages([_page(1)])),
-        mock.patch.object(core, "_fetch_page_body", return_value="<span>Too much</span>"),
+        mock.patch.object(core, "_fetch_page_body", side_effect=over_budget_page),
         pytest.raises(core.DownloadError, match="downloaded-data"),
     ):
         core.download_document(
@@ -375,6 +379,7 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
             tmp_path,
             options=core.DownloadOptions(retries=7, timeout=9, render_timeout=17),
         )
+    assert isinstance(seen.pop("budget"), core._ByteBudget)
     assert seen == {
         "retries": 7,
         "timeout": 9,

@@ -117,6 +117,34 @@ class ResponseLimitTests(unittest.TestCase):
         self.assertTrue(session.get.call_args.kwargs["stream"])
         self.assertIsNotNone(response._scribd_deadline)
 
+    def test_shared_document_budget_is_charged_while_streaming(self) -> None:
+        response = StreamResponse([b"123456", b"789012"])
+        budget = core._ByteBudget(10, "doc.response_budget")
+        with self.assertRaises(core.DownloadError):
+            core._read_response_bytes(response, threading.Event(), 100, budget=budget)
+        self.assertEqual(budget.used, 6)
+        self.assertTrue(response.closed)
+
+    def test_font_group_uses_shared_budget_before_returning_css(self) -> None:
+        response = StreamResponse(
+            [b"@font-face{font-family:x;src:url(data:font/ttf;base64,AA==);}"]
+        )
+        response.status_code = 200
+        budget = core._ByteBudget(5, "doc.response_budget")
+        with mock.patch.object(core, "_http_get", return_value=response):
+            with self.assertRaises(core.DownloadError):
+                core._fetch_font_group(
+                    ["f1"],
+                    "assets",
+                    "https://html.scribdassets.com",
+                    threading.Event(),
+                    lambda _message: None,
+                    retries=1,
+                    timeout=1,
+                    budget=budget,
+                )
+        self.assertEqual(budget.used, 0)
+
     def test_page_fetch_rejects_oversized_body(self) -> None:
         page = core.Page(
             num=1,
