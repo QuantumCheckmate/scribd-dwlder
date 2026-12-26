@@ -52,3 +52,6 @@ jobs:
         run: |
           python -m scribd_dwlder --version
           scribd-downloader --version
+
+      - name: Build and validate wheel and sdist
+        run: python packaging/check_distributions.py
