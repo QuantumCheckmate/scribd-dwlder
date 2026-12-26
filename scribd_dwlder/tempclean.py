@@ -123,6 +123,25 @@ if os.name == "nt":
 
 
     def _rmtree_win(path: str) -> None:
+        def real_entries_bottom_up() -> list[tuple[str, list[str], list[str]]]:
+            entries: list[tuple[str, list[str], list[str]]] = []
+            for dirpath, dirnames, filenames in os.walk(
+                path, topdown=True, followlinks=False
+            ):
+                real_dirs: list[str] = []
+                for name in dirnames:
+                    full = os.path.join(dirpath, name)
+                    if _is_reparse_point(full):
+                        _remove_reparse_point(full, directory=True)
+                    else:
+                        real_dirs.append(name)
+                dirnames[:] = real_dirs
+                entries.append((dirpath, filenames, real_dirs))
+            return entries
+
+        # Do not let shutil's first pass descend into a junction/symlink.
+        real_entries_bottom_up()
+
         def on_error(func, failed_path, _exc_info):
             if _is_reparse_point(failed_path):
                 # The shutil operation (unlink/rmdir) removes the link itself.
@@ -155,8 +174,11 @@ if os.name == "nt":
             return
 
         # Some files may have been skipped because their parent directory
-        # was visited first.  Fix permissions bottom-up and retry.
-        for dirpath, dirnames, filenames in os.walk(path, topdown=False):
+        # was visited first. Prune links before descent, then fix permissions
+        # on the remaining real entries bottom-up and retry.
+        entries = real_entries_bottom_up()
+
+        for dirpath, filenames, real_dirs in reversed(entries):
             for name in filenames:
                 full = os.path.join(dirpath, name)
                 if _is_reparse_point(full):
@@ -168,11 +190,8 @@ if os.name == "nt":
                     os.unlink(full)
                 except OSError:
                     pass
-            for name in dirnames:
+            for name in real_dirs:
                 full = os.path.join(dirpath, name)
-                if _is_reparse_point(full):
-                    _remove_reparse_point(full, directory=True)
-                    continue
                 _make_writable(full)
                 _reset_dacl(full)
                 try:

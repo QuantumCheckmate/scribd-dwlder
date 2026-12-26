@@ -1,5 +1,6 @@
 import os
 import stat
+import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -109,13 +110,9 @@ class WindowsCleanupTests(unittest.TestCase):
             reset_dacl.call_args_list,
             [mock.call(real_file), mock.call(real_directory)],
         )
-        self.assertEqual(
-            remove_link.call_args_list,
-            [
-                mock.call(file_link, directory=False),
-                mock.call(directory_link, directory=True),
-            ],
-        )
+        remove_calls = remove_link.call_args_list
+        self.assertIn(mock.call(file_link, directory=False), remove_calls)
+        self.assertIn(mock.call(directory_link, directory=True), remove_calls)
         unlink.assert_called_once_with(real_file)
         self.assertEqual(
             rmdir.call_args_list,
@@ -201,6 +198,35 @@ class RealSymlinkTests(unittest.TestCase):
             self.assertFalse(os.path.lexists(link))
             with open(sentinel, encoding="utf-8") as stream:
                 self.assertEqual(stream.read(), "keep")
+
+
+@unittest.skipUnless(os.name == "nt", "Windows junctions are required")
+class RealJunctionCleanupTests(unittest.TestCase):
+    def test_junction_target_survives_preflight_and_retry_walks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = os.path.join(temporary, "root")
+            target = os.path.join(temporary, "target")
+            os.mkdir(root)
+            os.mkdir(target)
+            sentinel = os.path.join(target, "keep.txt")
+            with open(sentinel, "w", encoding="utf-8") as stream:
+                stream.write("keep")
+            link = os.path.join(root, "junction")
+            result = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", link, target],
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode:
+                self.skipTest(f"junctions are not available: {result.stderr}")
+            try:
+                tempclean.rmtree_force(root)
+                self.assertFalse(os.path.lexists(link))
+                with open(sentinel, encoding="utf-8") as stream:
+                    self.assertEqual(stream.read(), "keep")
+            finally:
+                if os.path.lexists(link):
+                    os.rmdir(link)
 
 
 if __name__ == "__main__":
