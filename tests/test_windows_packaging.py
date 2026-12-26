@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import importlib.util
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD_PATH = ROOT / "packaging" / "windows" / "build.py"
+SPEC = importlib.util.spec_from_file_location("windows_release_build", BUILD_PATH)
+assert SPEC is not None and SPEC.loader is not None
+BUILD = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BUILD)
+
+
+class WindowsArchiveTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.base = Path(self.temporary.name)
+        self.bundle = self.base / BUILD.BUNDLE_NAME
+        (self.bundle / "_internal").mkdir(parents=True)
+        for name in (
+            BUILD.GUI_EXECUTABLE,
+            BUILD.CLI_EXECUTABLE,
+            "README-Windows.txt",
+            "THIRD_PARTY_NOTICES.md",
+            "LICENSE",
+            "BUILD-INFO.json",
+        ):
+            (self.bundle / name).write_bytes(name.encode("ascii"))
+        (self.bundle / "_internal" / "runtime.dat").write_bytes(b"runtime")
+
+    def test_archive_has_one_top_level_folder_and_detached_checksum(self) -> None:
+        archive, checksum = BUILD.create_release_archive(
+            self.bundle, self.base / "dist", "1.2.3"
+        )
+
+        self.assertEqual(
+            archive.name, "ScribdPDFDownloader-v1.2.3-Windows-x64.zip"
+        )
+        self.assertEqual(checksum.name, archive.name + ".sha256")
+        self.assertEqual(
+            checksum.read_text(encoding="ascii"),
+            f"{BUILD.sha256_file(archive)}  {archive.name}\n",
+        )
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertEqual(
+                set(zipped.namelist()),
+                {
+                    f"{BUILD.BUNDLE_NAME}/{BUILD.GUI_EXECUTABLE}",
+                    f"{BUILD.BUNDLE_NAME}/{BUILD.CLI_EXECUTABLE}",
+                    f"{BUILD.BUNDLE_NAME}/README-Windows.txt",
+                    f"{BUILD.BUNDLE_NAME}/THIRD_PARTY_NOTICES.md",
+                    f"{BUILD.BUNDLE_NAME}/LICENSE",
+                    f"{BUILD.BUNDLE_NAME}/BUILD-INFO.json",
+                    f"{BUILD.BUNDLE_NAME}/_internal/runtime.dat",
+                },
+            )
+
+    def test_incomplete_bundle_cannot_be_archived(self) -> None:
+        (self.bundle / BUILD.CLI_EXECUTABLE).unlink()
+
+        with self.assertRaisesRegex(RuntimeError, "ScribdDownloaderCLI.exe"):
+            BUILD.validate_bundle(self.bundle)
+
+
+class WindowsPackagingConfigurationTests(unittest.TestCase):
+    def test_gui_and_cli_have_distinct_build_modes(self) -> None:
+        gui = (ROOT / "packaging" / "windows" / "gui.spec").read_text(
+            encoding="utf-8"
+        )
+        cli = (ROOT / "packaging" / "windows" / "cli.spec").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn('name="ScribdPDFDownloader"', gui)
+        self.assertIn("console=False", gui)
+        self.assertIn("COLLECT", gui)
+        self.assertIn('name="ScribdDownloaderCLI"', cli)
+        self.assertIn("console=True", cli)
+        self.assertNotIn("COLLECT", cli)
+
+    def test_script_workflow_remains_available(self) -> None:
+        self.assertTrue((ROOT / "run.py").is_file())
+        self.assertTrue((ROOT / "Scribd Downloader.vbs").is_file())
+        self.assertIn(
+            'scribd-downloader = "scribd_dwlder.cli:main"',
+            (ROOT / "pyproject.toml").read_text(encoding="utf-8"),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "scribd-pdf-downloader"
 description = "Download public Scribd documents as high-quality PDF files"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dynamic = ["version"]
 dependencies = [
@@ -20,6 +21,9 @@ dev = [
     "pytest>=8,<10",
     "coverage>=7,<8",
     "ruff>=0.17,<1",
+]
+packaging = [
+    "pyinstaller>=6.10,<7",
 ]
 
 [project.scripts]
