@@ -22,6 +22,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Install Tk runtime on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -41,3 +47,8 @@ jobs:
 
       - name: Run tests
         run: python -m pytest
+
+      - name: Smoke test installed CLI
+        run: |
+          python -m scribd_dwlder --version
+          scribd-downloader --version
