@@ -378,7 +378,7 @@ def test_browser_stderr_uses_bounded_temp_file_not_pipe(tmp_path):
 
     with (
         mock.patch.object(core.subprocess, "Popen", popen),
-        mock.patch.object(core, "_attach_kill_job", return_value=None),
+        mock.patch.object(core, "_attach_kill_job", return_value=None, create=True),
     ):
         returncode, stderr = core._run_browser_print(
             tmp_path / "input.html",

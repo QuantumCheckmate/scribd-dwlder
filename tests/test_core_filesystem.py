@@ -180,7 +180,10 @@ class CoreFilesystemTests(unittest.TestCase):
                 )
 
             self.assertEqual(winner.read_bytes(), foreign_bytes)
-            self.assertEqual(result.path, root / "Collision (2).pdf")
+            self.assertEqual(
+                result.path.resolve(),
+                (root / "Collision (2).pdf").resolve(),
+            )
             with pymupdf.open(result.path) as downloaded:
                 self.assertEqual(downloaded.page_count, 1)
 
