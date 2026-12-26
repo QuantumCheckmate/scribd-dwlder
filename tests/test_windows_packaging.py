@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import tempfile
 import unittest
 import zipfile
@@ -20,6 +21,12 @@ SMOKE_SPEC = importlib.util.spec_from_file_location(
 assert SMOKE_SPEC is not None and SMOKE_SPEC.loader is not None
 SMOKE = importlib.util.module_from_spec(SMOKE_SPEC)
 SMOKE_SPEC.loader.exec_module(SMOKE)
+VALIDATE_SPEC = importlib.util.spec_from_file_location(
+    "windows_release_validate", ROOT / "packaging" / "windows" / "validate_release.py"
+)
+assert VALIDATE_SPEC is not None and VALIDATE_SPEC.loader is not None
+VALIDATE = importlib.util.module_from_spec(VALIDATE_SPEC)
+VALIDATE_SPEC.loader.exec_module(VALIDATE)
 
 
 class WindowsArchiveTests(unittest.TestCase):
@@ -68,6 +75,35 @@ class WindowsArchiveTests(unittest.TestCase):
                     f"{BUILD.BUNDLE_NAME}/_internal/runtime.dat",
                 },
             )
+
+    def test_release_validator_rechecks_hash_crc_layout_and_tag(self) -> None:
+        (self.bundle / "BUILD-INFO.json").write_text(
+            json.dumps({"version": "1.2.3"}), encoding="utf-8"
+        )
+        archive, checksum = BUILD.create_release_archive(
+            self.bundle, self.base / "dist", "1.2.3"
+        )
+        (self.base / "dist" / "release-metadata.json").write_text(
+            json.dumps(
+                {
+                    "version": "1.2.3",
+                    "tag": "v1.2.3",
+                    "archive": archive.name,
+                    "checksum": checksum.name,
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            VALIDATE.validate_release(self.base / "dist", "v1.2.3"), "1.2.3"
+        )
+        with self.assertRaisesRegex(RuntimeError, "tag"):
+            VALIDATE.validate_release(self.base / "dist", "v9.9.9")
+
+        with archive.open("ab") as output:
+            output.write(b"modified after upload")
+        with self.assertRaisesRegex(RuntimeError, "checksum"):
+            VALIDATE.validate_release(self.base / "dist", "v1.2.3")
 
     def test_incomplete_bundle_cannot_be_archived(self) -> None:
         (self.bundle / BUILD.CLI_EXECUTABLE).unlink()
