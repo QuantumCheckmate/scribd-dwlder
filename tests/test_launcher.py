@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import builtins
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import run
@@ -72,6 +78,46 @@ class LauncherTests(unittest.TestCase):
 
         self.assertIn(r"C:\Python312\python.exe", message)
         self.assertIn("-m pip install -r requirements.txt", message)
+
+    @unittest.skipUnless(sys.platform.startswith("win"), "requires cscript on Windows")
+    def test_vbs_launches_sibling_of_health_checked_interpreter(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            interpreter_dir = root / "mixed installation"
+            interpreter_dir.mkdir()
+            fake_console = interpreter_dir / "python.exe"
+            fake_windowless = interpreter_dir / "pythonw.exe"
+            os.link(sys.executable, fake_console)
+            os.link(Path(sys.executable).with_name("pythonw.exe"), fake_windowless)
+            (interpreter_dir / "python.cmd").write_text(
+                f"@echo off\r\necho {fake_console}\r\nexit /b 0\r\n",
+                encoding="ascii",
+            )
+            marker = root / "launched.txt"
+            (root / "run.py").write_text(
+                "from pathlib import Path\n"
+                f"Path({str(marker)!r}).write_text('ok', encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            launcher = root / "Scribd Downloader.vbs"
+            shutil.copyfile(Path(__file__).parents[1] / launcher.name, launcher)
+            environment = os.environ.copy()
+            environment["PATH"] = str(interpreter_dir) + os.pathsep + environment["PATH"]
+
+            result = subprocess.run(
+                ["cscript", "//nologo", str(launcher)],
+                cwd=root,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            deadline = time.monotonic() + 15
+            while not marker.exists() and time.monotonic() < deadline:
+                time.sleep(0.1)
+            self.assertEqual(marker.read_text(encoding="utf-8"), "ok")
 
     def test_tk_failure_uses_native_windows_fallback_before_stderr(self) -> None:
         with (
