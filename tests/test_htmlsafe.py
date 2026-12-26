@@ -35,7 +35,7 @@ class HtmlSafetyTests(unittest.TestCase):
 
     def test_remote_css_and_dangerous_properties_are_removed(self) -> None:
         source = (
-            '<div style="position:absolute;left:10px;'
+            '<div style="position:absolute;left:10px;background-color:#f0f0f0;'
             'background-image:url(https://evil.test/a);width:100px;'
             'behavior:url(x);top:20px">text</div>'
             '<style>@import "https://evil.test/x.css";</style>'
@@ -47,7 +47,8 @@ class HtmlSafetyTests(unittest.TestCase):
         self.assertIn("left:10px", cleaned)
         self.assertIn("width:100px", cleaned)
         self.assertIn("top:20px", cleaned)
-        self.assertNotIn("background", cleaned)
+        self.assertIn("background-color:#f0f0f0", cleaned)
+        self.assertNotIn("background-image", cleaned)
         self.assertNotIn("behavior", cleaned)
         self.assertNotIn("@import", cleaned)
         self.assertNotIn("evil.test", cleaned)

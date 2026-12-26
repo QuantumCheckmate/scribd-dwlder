@@ -44,7 +44,7 @@ _TAG_ATTRIBUTES = {
 # Only passive layout/typography properties are retained. In particular,
 # background-image, content, behavior, and custom properties are not allowed.
 _ALLOWED_CSS_PROPERTIES = {
-    "azimuth", "border", "border-bottom", "border-bottom-color",
+    "azimuth", "background-color", "border", "border-bottom", "border-bottom-color",
     "border-bottom-left-radius", "border-bottom-right-radius",
     "border-bottom-style", "border-bottom-width", "border-collapse",
     "border-color", "border-left", "border-left-color", "border-left-style",
