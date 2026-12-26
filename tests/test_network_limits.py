@@ -98,6 +98,44 @@ class ResponseLimitTests(unittest.TestCase):
                 )
         self.assertTrue(response.closed)
 
+    def test_oversized_response_is_not_retried(self) -> None:
+        page = core.Page(
+            num=1,
+            width=100,
+            height=200,
+            orig_width=100,
+            orig_height=200,
+            content_url="https://www.scribd.com/page/1",
+        )
+        first = StreamResponse([b"x" * 20])
+        second = StreamResponse([b"unused"])
+        with mock.patch.object(core, "_http_get", side_effect=[first, second]) as get:
+            with self.assertRaises(core.DownloadError):
+                core._fetch_page_body(
+                    page, threading.Event(), retries=3, timeout=1, max_bytes=10
+                )
+        get.assert_called_once()
+        self.assertTrue(first.closed)
+        self.assertFalse(second.closed)
+
+    def test_unsafe_asset_failure_is_not_retried(self) -> None:
+        page = core.Page(
+            num=1,
+            width=100,
+            height=200,
+            orig_width=100,
+            orig_height=200,
+            content_url="https://www.scribd.com/page/1",
+        )
+        with mock.patch.object(
+            core, "_http_get", side_effect=core.DownloadError("unsafe")
+        ) as get:
+            with self.assertRaises(core.DownloadError):
+                core._fetch_page_body(
+                    page, threading.Event(), retries=3, timeout=1
+                )
+        get.assert_called_once()
+
     def test_invalid_limit_is_rejected(self) -> None:
         response = StreamResponse([])
         with self.assertRaises(ValueError):

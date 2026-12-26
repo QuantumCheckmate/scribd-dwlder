@@ -504,6 +504,8 @@ def _fetch_document_html(
                         last_error = t("fetch.http", status=response.status_code)
                 except CancelledError:
                     raise
+                except DownloadError:
+                    raise
                 except Exception as exc:  # network / TLS errors
                     last_error = t("fetch.network", error=exc)
                 if attempt < attempt_count:
@@ -576,6 +578,8 @@ def _fetch_page_body(
                 if response.status_code in (401, 403, 404, 410):
                     break
         except CancelledError:
+            raise
+        except DownloadError:
             raise
         except Exception as exc:
             last_error = str(exc)
@@ -717,6 +721,8 @@ def download_image(
                 if response.status_code in (401, 403, 404, 410):
                     break
             except CancelledError:
+                raise
+            except DownloadError:
                 raise
             except Exception as exc:
                 last_error = str(exc)
@@ -908,6 +914,8 @@ def _fetch_font_group(
             if response.status_code in (400, 404, 414):
                 break
         except CancelledError:
+            raise
+        except DownloadError:
             raise
         except Exception as exc:
             last_error = str(exc)
