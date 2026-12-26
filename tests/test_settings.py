@@ -97,6 +97,24 @@ def test_stale_revision_is_rejected_without_overwriting_newer_settings(config_pa
     assert settings.load_settings() == {"instance": "second"}
 
 
+def test_oversized_write_is_rejected_without_replacing_existing_file(config_path):
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text('{"old": true}', encoding="utf-8")
+    assert settings.save_settings({"queue": "x" * settings.MAX_SETTINGS_BYTES}) is False
+    assert config_path.read_text(encoding="utf-8") == '{"old": true}'
+
+
+def test_unreadable_existing_file_is_not_silently_replaced_by_defaults(config_path):
+    config_path.parent.mkdir(parents=True)
+    original = b" " * (settings.MAX_SETTINGS_BYTES + 1)
+    config_path.write_bytes(original)
+    loaded, revision = settings.load_settings_with_revision()
+    assert loaded == {}
+    with pytest.raises(settings.SettingsConflictError):
+        settings.save_settings({"queue": []}, expected_revision=revision)
+    assert config_path.read_bytes() == original
+
+
 def test_save_preserves_previous_file_as_atomic_backup(config_path):
     config_path.parent.mkdir(parents=True)
     config_path.write_text('{"old": true}', encoding="utf-8")

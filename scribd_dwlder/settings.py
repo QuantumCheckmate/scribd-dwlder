@@ -54,20 +54,22 @@ class SettingsConflictError(RuntimeError):
     """The settings file changed after the caller loaded its revision."""
 
 
-def _read_settings(path: Path) -> tuple[dict[str, Any], str]:
+def _read_settings(path: Path) -> tuple[dict[str, Any], str, bool]:
     try:
         with open(path, "rb") as fh:
             raw = fh.read(MAX_SETTINGS_BYTES + 1)
+            revision = hashlib.sha256(raw)
+            for block in iter(lambda: fh.read(1024 * 1024), b""):
+                revision.update(block)
     except OSError:
-        return {}, ""
-    revision = hashlib.sha256(raw).hexdigest()
+        return {}, "", False
     try:
         if len(raw) > MAX_SETTINGS_BYTES:
-            return {}, revision
+            return {}, revision.hexdigest(), False
         data = json.loads(raw.decode("utf-8"))
     except (ValueError, TypeError, RecursionError):
-        return {}, revision
-    return (data if isinstance(data, dict) else {}), revision
+        return {}, revision.hexdigest(), False
+    return (data if isinstance(data, dict) else {}), revision.hexdigest(), True
 
 
 def load_settings() -> dict[str, Any]:
@@ -77,14 +79,8 @@ def load_settings() -> dict[str, Any]:
 
 def load_settings_with_revision() -> tuple[dict[str, Any], str]:
     """Load settings and the revision used for optimistic concurrency checks."""
-    return _read_settings(settings_path())
-
-
-def _settings_revision(path: Path) -> str:
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError:
-        return ""
+    data, revision, _valid = _read_settings(settings_path())
+    return data, revision
 
 
 @contextmanager
@@ -162,11 +158,15 @@ def save_settings(
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with _settings_lock(path):
-            if (
-                expected_revision is not None
-                and _settings_revision(path) != expected_revision
-            ):
-                raise SettingsConflictError("Settings changed in another application instance")
+            if expected_revision is not None:
+                _current, current_revision, valid = _read_settings(path)
+                if current_revision != expected_revision or (path.exists() and not valid):
+                    raise SettingsConflictError(
+                        "Settings changed or are unreadable in another application instance"
+                    )
+            serialized = json.dumps(data, indent=2, ensure_ascii=False)
+            if len(serialized.encode("utf-8")) > MAX_SETTINGS_BYTES:
+                raise ValueError("Settings exceed the supported file-size limit")
             fd, temp_name = tempfile.mkstemp(
                 prefix=path.name + ".",
                 suffix=".tmp",
@@ -174,7 +174,7 @@ def save_settings(
             )
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    json.dump(data, fh, indent=2, ensure_ascii=False)
+                    fh.write(serialized)
                     fh.flush()
                     os.fsync(fh.fileno())
                 try:
