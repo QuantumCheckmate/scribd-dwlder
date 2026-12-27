@@ -99,7 +99,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the backup host supplies missing fonts, working fonts are retained once, and the logs distinguish successful recovery from true fallback.
 
-### [ ] C07 · fix · Measure and write the same settings bytes [M3]
+### [x] C07 · fix · Measure and write the same settings bytes [M3]
 
 1. Serialize JSON once, encode UTF-8 once, check the exact byte length against MAX_SETTINGS_BYTES and write those same bytes in binary mode. Preserve atomic replacement, file and directory synchronization, locking, revision checks and the previous-file backup.
 2. In test_settings.py generate records through QueueState.to_records. Test sizes one byte below, exactly at and one byte above 4 MiB, with Unicode and many newlines. Verify actual file size, byte-for-byte contents, returned revision and round-trip record count on Windows and POSIX.

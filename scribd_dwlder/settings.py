@@ -164,8 +164,8 @@ def save_settings(
                     raise SettingsConflictError(
                         "Settings changed or are unreadable in another application instance"
                     )
-            serialized = json.dumps(data, indent=2, ensure_ascii=False)
-            if len(serialized.encode("utf-8")) > MAX_SETTINGS_BYTES:
+            serialized = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+            if len(serialized) > MAX_SETTINGS_BYTES:
                 raise ValueError("Settings exceed the supported file-size limit")
             fd, temp_name = tempfile.mkstemp(
                 prefix=path.name + ".",
@@ -173,7 +173,7 @@ def save_settings(
                 dir=str(path.parent),
             )
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                with os.fdopen(fd, "wb") as fh:
                     fh.write(serialized)
                     fh.flush()
                     os.fsync(fh.fileno())

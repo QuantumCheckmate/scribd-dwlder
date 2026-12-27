@@ -358,3 +358,5 @@ published with every executable GitHub Release.
 The downloader checks consecutive page numbers and rejects conflicting page records. A missing final page is detectable only when the source declares a reliable page count.
 
 Downloaded and inline raster images must decode successfully and contain at most 64 million pixels each. A required image that fails validation after the available alternatives stops the document.
+
+If an older Windows queue file exceeds 4 MiB, copy it and its .bak file to a safe location before accepting any overwrite. Recover from a readable backup or remove redundant whitespace from a copy of valid JSON before restoring it with the application closed.

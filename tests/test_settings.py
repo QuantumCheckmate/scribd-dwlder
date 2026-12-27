@@ -220,3 +220,25 @@ def test_linux_default_path_honors_xdg_config_home(tmp_path, monkeypatch):
     assert settings.settings_path() == (
         tmp_path / "xdg" / "scribd-pdf-downloader" / settings.SETTINGS_FILENAME
     )
+
+
+def test_large_windows_queue_round_trip_and_exact_limit(config_path):
+    import hashlib
+    from scribd_dwlder.gui_state import QueueState
+
+    queue = QueueState()
+    for number in range(14629):
+        queue.add(f"https://www.scribd.com/document/{number + 10000}")
+    data = {"queue": queue.to_records(), "padding": "ș"}
+    encoded = json.dumps(data, ensure_ascii=False, indent=2).encode()
+    data["padding"] += "x" * (settings.MAX_SETTINGS_BYTES - len(encoded) - 1)
+    for offset in [-1, 0, 1]:
+        assert settings.save_settings(data) == (offset <= 0)
+        actual = config_path.read_bytes()
+        assert len(actual) == settings.MAX_SETTINGS_BYTES + min(0, offset)
+        saved, revision = settings.load_settings_with_revision()
+        assert revision == hashlib.sha256(actual).hexdigest()
+        assert len(saved["queue"]) == 14629
+        if offset <= 0:
+            assert saved == data
+        data["padding"] += "x"
