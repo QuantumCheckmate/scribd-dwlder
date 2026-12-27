@@ -1,12 +1,22 @@
-## v1.2.3 Queue and PDF tools
+## v1.3.0 Compatibility and maintainability
 
-- Keep queue actions accessible on short displays and preserve completed work when closing during a download.
-- Match new GUI links by document ID. Existing duplicate rows keep their names and destinations.
-- Preserve rotated and cropped PDF links and promote surviving bookmarks when a parent is omitted. PyMuPDF 1.24.14 or newer is required.
-- Reserve the requested merge filename before naming page exports. Automatic exports receive unique names. An explicit merge replaces an existing non-source destination only after success.
-- Verify scan and searchable text output in both the built and extracted Windows applications.
+- Existing commands, Python 3.10 support, download defaults, queue format and output naming are unchanged. The GUI still starts through run.py, the VBS launcher or python -m scribd_dwlder.gui.
+- Windows package checks now verify both themes, the native notice files and offline PDF output. Unknown nested libraries fail packaging.
 
-See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.2.3/CHANGELOG.md) for details. Offline fixtures cover the release checks. Live site compatibility remains unverified.
+### Internal changes
+
+- Keep the public scribd_dwlder, scribd_dwlder.core and scribd_dwlder.gui entry points. Private helpers moved into modules for parsing, transfers, assets, rendering, storage, PDF operations and scheduling. The GUI separates controls, themes and worker events from window lifetime.
+- Check public call signatures, callback types, branch coverage, installed imports and generated PDFs during development.
+
+### Upgrade and rollback
+
+1. Finish active work and close the app. Copy settings.json and keep the previous installation. Existing PDFs need no conversion.
+2. Extract the complete Windows ZIP into a new folder or install the new source package in a separate environment. Start it and check the saved queue, language and destinations. No settings migration is required.
+3. To roll back, close 1.3.0 and reopen v1.2.3. Use the saved settings copy if needed. Set SCRIBD_CONFIG_PATH to a copy to test recovery without touching current settings.
+
+Windows may retain browser cache files after profile reuse. Automated checks use generated documents. Live site compatibility remains unverified.
+
+See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.3.0/CHANGELOG.md) for details.
 
 ## Windows installation
 

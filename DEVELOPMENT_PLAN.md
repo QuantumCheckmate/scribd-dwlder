@@ -1,10 +1,10 @@
 # Scribd PDF Downloader development plan
 
-Baseline **1.2.1** at **c7b0f55** on main. This is a proposed sequence of commits. All checkboxes start open. The numbers describe order, not existing Git commits. A checkpoint means a maintainer can publish after verification. Nothing in this plan creates a tag or a release.
+The review began at **1.2.1** on main (c7b0f55). C01 through C41 track the implementation commits. See [progress](PROGRESS.md) for the current milestone and [validation](VALIDATION.md) for the tests, workflow runs, published versions and remaining limitations.
 
 ## How to use this plan
 
-Start with C01. Make one independently testable change per numbered commit, using the heading as its suggested subject. Work in order unless the dependency map permits a separate branch. Keep test fixtures in the same commit as the behavior they protect. First demonstrate the failure on the parent locally, then commit the fix with a passing regression. Use the release checklist at the end for each version.
+The findings map to numbered commits below. Each step gives the original instructions and its acceptance criteria. The release runbook is a reusable checklist for each candidate. The evidence table at the end records the outcomes separately.
 
 | Milestone | Commits | Outcome | Publish when |
 |---|---|---|---|
@@ -12,11 +12,11 @@ Start with C01. Make one independently testable change per numbered commit, usin
 | 1.2.3 | C13–C22 | Correct GUI, navigation, export and merge behavior | All 13 findings have passing regressions and the packaged application can produce a PDF offline |
 | 1.3.0 | C23–C41 | Separate responsibilities while preserving public behavior | Compatibility, distribution, performance and platform checks pass after the moves |
 
-The extra patch release separates urgent correctness work from layout and navigation changes. If C13–C22 are ready before the first tag, combine the patch releases, omit C12, and use the next unused patch version in C22. Never reuse a published version. Keep the structural work separate even if the two patches ship together.
+The two patch releases separate urgent correctness fixes from layout and navigation changes. The architecture work uses 1.2.3 as its comparison baseline.
 
 ### Evidence and coverage of the review
 
-The original Windows run used Python 3.12.10. All 369 tests and 135 subtests passed with Windows filesystem link support. Ruff, the wheel, extracted source distribution, installed CLI and real local browser checks passed. The initial sandboxed coverage run reported 69% with two permission failures and one skip. Measure again on a fully passing run before setting any threshold. Live Scribd compatibility, a fresh frozen build, Linux and macOS were unverified in that review.
+The original Windows run used Python 3.12.10. All 369 tests and 135 subtests passed with Windows filesystem link support. Ruff, the wheel, extracted source distribution, installed CLI and real local browser checks passed. The initial sandboxed coverage run reported 69% with two permission failures and one skip. C01 repeated the baseline successfully. C38 established a separate 58% floor on Ubuntu with Python 3.12. Live Scribd compatibility, a fresh frozen build, Linux and macOS were unverified in that review.
 
 File positions below refer to the baseline. Search by symbol after moving code. The descriptions distinguish observations from proposed changes.
 
@@ -413,7 +413,7 @@ scribd_dwlder/
 
 **Done when** all shipped forms produce equivalent fixture results, unneeded development tools are absent and no source-tree path is required at runtime.
 
-### [ ] C41 · release · Prepare 1.3.0 and run checkpoint C
+### [x] C41 · release · Prepare 1.3.0 and run checkpoint C
 
 1. Update the version, changelog and release notes. List observable changes and compatibility guarantees separately from internal module moves. Mention retained import paths and any intentional limitations. Include the migration and rollback instructions below.
 2. Run the full common checklist against the exact candidate. Compare the public contract suite, C39 results and C40 artifact checks against the previous patch. Verify an upgrade and a return to the previous version with copied settings.
@@ -423,11 +423,12 @@ scribd_dwlder/
 
 ### Local checks for each commit
 
-Run the focused tests named by the commit first. Then use the repository's full contributor checks in a development environment. The distribution check builds and installs in temporary environments, which can require access to build dependencies. The tests themselves should use offline fixtures.
+Run the focused tests named by the commit first. Then use the repository's full contributor checks in a development environment with the dev and typing extras installed. The distribution check builds and installs in temporary environments, which can require access to build dependencies. The tests themselves should use offline fixtures.
 
 ~~~powershell
 python -m pytest
 python -m ruff check .
+python -m mypy
 python packaging/check_distributions.py
 python -m coverage run -m pytest
 python -m coverage report
@@ -475,15 +476,15 @@ python packaging/windows/validate_release.py --directory dist/windows --tag $met
 
 ### Triggering GitHub publication
 
-This is a future maintainer action. Pushing a matching version tag can publish immediately after its Windows checks. Ordinary pushes to main build a candidate. A manual run against a branch is suitable for additional verification. Avoid running against an existing release tag because the current publish logic can replace existing assets.
+Pushing a matching version tag can publish immediately after its Windows checks. Ordinary pushes to main build a candidate. A manual run against a branch is suitable for additional verification. Avoid running against an existing release tag because the current publish logic can replace existing assets.
 
 1. Fetch tags and the remote main branch. Check for a clean working tree, confirm the intended tag is unused locally and remotely, and compare the exact reviewed SHA with origin/main. Stop if any value differs or a check fails. Do not tag a moving branch by name.
-2. Select the version for the current checkpoint. The example below uses the first patch version. Run the read-only checks first and inspect the results before executing the separate publication commands.
+2. Select the version for the current checkpoint. Replace the example with an unused release version. Run the read-only checks first and inspect the results before executing the separate publication commands.
 
 ~~~powershell
 git fetch origin --tags
 git status --short --branch
-$version = '1.2.2'
+$version = '<unused-version>'
 $tag = "v$version"
 $revision = git rev-parse HEAD
 git rev-parse origin/main
@@ -511,14 +512,12 @@ git push origin "refs/tags/$tag"
 - **After a bad release**, document the affected versions and symptoms, direct users to the last verified release and preserve local PDFs and settings. Back up settings before trying an older build. Test recovery with a copy and publish a corrective patch with a regression for the failure.
 - **For the architecture work**, bisect by extraction commit using the public compatibility suite and offline fixture. Revert in reverse dependency order if needed. Keep the prior patch branch available for urgent fixes while the refactor is in progress.
 
-### Evidence to record at each checkpoint
+### Evidence by checkpoint
 
-| Field | A · 1.2.2 | B · 1.2.3 | C · 1.3.0 |
-|---|---|---|---|
-| Candidate SHA and reviewed changes | Pending | Pending | Pending |
-| Test totals, skips, Ruff and branch coverage | Pending | Pending | Pending |
-| Platform matrix, real browser and Tk | Pending | Pending | Pending |
-| Source, wheel, Windows folder and extracted ZIP | Pending | Pending | Pending |
-| Manual checks and known limitations | Pending | Pending | Pending |
-| Publication decision and workflow links | Pending | Pending | Pending |
-| Verified tag, release URL and SHA-256 | Pending | Pending | Pending |
+| Checkpoint | Scope | Windows tests + subtests | Skips | Branch-aware coverage | Evidence |
+|---|---|---:|---:|---:|---|
+| A | C01 to C12 | 379 + 135 | 0 | 70% | [1.2.2 results](VALIDATION.md#checkpoint-a--122) |
+| B | C13 to C22 | 390 + 142 | 0 | 71% | [1.2.3 results](VALIDATION.md#checkpoint-b--123) |
+| C | C23 to C41 | 408 + 142 | 0 | 73% | [1.3.0 results](VALIDATION.md#checkpoint-c--130) |
+
+The linked notes distinguish local Windows results from platform-specific CI checks. Each publication record includes the exact candidate commit, workflows, release and verified checksum. See also the [performance comparison](VALIDATION.md#refactor-performance-comparison).

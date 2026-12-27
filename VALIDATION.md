@@ -66,3 +66,11 @@ BENCHMARK_REUSE_PROFILE=1 exercises the warm sequence. Only use it on a
 disposable host. Windows denied removal of some reused browser cache files on
 both versions despite process exit. The script fails explicitly on incomplete
 cleanup. Timings above were collected in a diagnostic run reporting those paths.
+
+## Checkpoint C · 1.3.0
+
+Windows x64 with Python 3.12.10 passed 408 tests and 142 subtests without skips at 73% branch-aware coverage. Real Edge and Tk were required. Ruff and mypy passed. The extracted source repeated the same test totals. The installed wheel, public imports and CLI passed outside the checkout, including a temporary path containing spaces and a non-ASCII character. The [C40 platform matrix](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52170685860) and [Windows rehearsal](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52170713964) passed before the version bump.
+
+Automated launch checks opened and closed the GUI through run.py, python -m scribd_dwlder.gui and the VBS launcher. All preserved an isolated queue and theme. Copies of settings written by v1.2.1, v1.2.2 and v1.2.3 retained Unicode destinations and custom names. Interrupted items returned to Pending. Failed and cancelled items retained their status. After a language change and shutdown, all three older readers loaded the saved queue and new language.
+
+The comparison above covers generated documents and local transports. Windows retained some reused browser cache files on both revisions. Fresh test profiles cleaned up. No authorized live document, physical multi-monitor setup or manual visual PDF review was available. Automated checks cover PDF geometry, pixels, text, navigation and simulated display sizes.

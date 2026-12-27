@@ -3,6 +3,26 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-12-27
+
+### Changed
+
+- Existing commands, Python 3.10 support, download defaults, queue format and output naming are unchanged. The GUI still starts through run.py, the VBS launcher or python -m scribd_dwlder.gui.
+- Windows package checks now verify both themes, the native notice files and offline PDF output. Unknown nested libraries fail packaging.
+
+### Internal changes
+
+- Keep the public scribd_dwlder, scribd_dwlder.core and scribd_dwlder.gui entry points. Private helpers moved into modules for parsing, transfers, assets, rendering, storage, PDF operations and scheduling. The GUI separates controls, themes and worker events from window lifetime.
+- Check public call signatures, callback types, branch coverage, installed imports and generated PDFs during development.
+
+### Upgrade and rollback
+
+1. Finish active work and close the app. Copy settings.json and keep the previous installation. Existing PDFs need no conversion.
+2. Extract the complete Windows ZIP into a new folder or install the new source package in a separate environment. Start it and check the saved queue, language and destinations. No settings migration is required.
+3. To roll back, close 1.3.0 and reopen v1.2.3. Use the saved settings copy if needed. Set SCRIBD_CONFIG_PATH to a copy to test recovery without touching current settings.
+
+Windows may retain browser cache files after profile reuse. Automated checks use generated documents. Live site compatibility remains unverified.
+
 ## [1.2.3] - 2026-12-27
 
 ### Fixed
