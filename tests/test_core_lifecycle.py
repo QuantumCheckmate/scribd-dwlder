@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import assets, core, network, parsing, pdf, renderer
+from scribd_dwlder import assets, batch, core, filesystem, network, parsing, pdf, renderer
 
 
 def _page(number: int) -> core.Page:
@@ -565,3 +565,63 @@ def test_scheduler_ignores_late_item_callbacks(tmp_path):
     before = reports.copy()
     delayed[0](2, "late")
     assert reports == before
+
+
+def test_combined_cancel_observes_one_and_signals_both():
+    first, second = threading.Event(), threading.Event()
+    view = batch._CombinedCancel(first, second)
+    assert not view.is_set()
+    second.set()
+    assert view.is_set() and not first.is_set()
+    view.set()
+    assert first.is_set() and second.is_set()
+
+
+def test_render_split_retains_debug_files_and_charges_both_attempts(tmp_path):
+    budget = network._ByteBudget(100_000, "doc.temp_budget")
+
+    def print_batch(html, destination, *_args, **_kwargs):
+        destination.write_bytes(b"0" * 600)
+        return 0, ""
+
+    with (
+        mock.patch.object(renderer, "_run_browser_print", side_effect=print_batch) as printer,
+        mock.patch.object(pdf, "_pdf_page_count", side_effect=[1, 1, 0]),
+        pytest.raises(core.DownloadError),
+    ):
+        renderer._render_group(
+            [_page(1), _page(2)], "split", tmp_path, "browser", tmp_path / "profile",
+            threading.Event(), core.DownloadOptions(keep_temp=True), budget,
+        )
+    assert printer.call_count == 3
+    assert len(list(tmp_path.glob("*.pdf"))) == 3
+    assert budget.used == sum(path.stat().st_size for path in tmp_path.iterdir())
+
+
+def test_publication_link_failure_preserves_owned_and_existing_data(tmp_path):
+    part, target = tmp_path / "owned.part", tmp_path / "existing.pdf"
+    part.write_bytes(b"new")
+    target.write_bytes(b"old")
+    with (
+        mock.patch.object(filesystem.os, "link", side_effect=OSError("no links")),
+        mock.patch.object(filesystem.os, "rename", side_effect=FileExistsError),
+    ):
+        if filesystem.os.name == "nt":
+            assert not filesystem._publish_download_no_replace(part, target)
+        else:
+            with pytest.raises(OSError, match="no links"):
+                filesystem._publish_download_no_replace(part, target)
+    assert part.read_bytes() == b"new" and target.read_bytes() == b"old"
+
+
+def test_transport_failure_after_cancellation_resets_pending_request():
+    cancel = threading.Event()
+
+    def abort(*args, **kwargs):
+        cancel.set()
+        raise OSError("interrupted")
+
+    with mock.patch.object(network, "_http") as session, pytest.raises(core.CancelledError):
+        session.return_value.get.side_effect = abort
+        network._http_get("https://www.scribd.com/123", cancel, timeout=10)
+    assert network._thread_local.pending is None

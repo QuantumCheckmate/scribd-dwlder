@@ -37,6 +37,13 @@ changes before committing. The launcher's interpreter diagnostic is intentional.
 
 The test suite must remain deterministic and network-free. Use temporary directories, recorded HTML/JSONP fixtures, fake HTTP responses, and mocked browser processes. Do not make live Scribd downloads a prerequisite for CI. `tests/test_browser_integration.py` is the exception to browser mocking: it uses a local Chromium executable and static fixtures without external requests. Set `SCRIBD_REQUIRED_BROWSER=1` in release jobs so a missing browser fails rather than skips that coverage.
 
+Ubuntu 3.12 runs the display-free suite with branch coverage and reports missing
+lines and branches. The initial floor is 58% rounded to the nearest whole percent
+(coverage.py precision 0), observed in Actions runs 52165501844, 52166054518 and
+52166499571 with 14 conditional skips each. Review the skip list separately.
+Raise the floor after repeatable improvement on this same job. Required Linux
+Tk and Windows browser checks run separately and cannot be replaced by skips.
+
 For real widget coverage, run `python -m pytest tests/test_gui_widgets.py` with
 a display. These tests isolate settings and suppress clipboard access. On
 headless Linux a virtual display can be supplied with `xvfb-run -a`.

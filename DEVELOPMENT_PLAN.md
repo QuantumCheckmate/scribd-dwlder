@@ -389,7 +389,7 @@ scribd_dwlder/
 
 **Done when** mismatched callbacks or result types fail the focused check, while CLI and GUI startup still work with only runtime dependencies.
 
-### [ ] C38 · ci · Turn coverage reports into a reproducible regression check
+### [x] C38 · ci · Turn coverage reports into a reproducible regression check
 
 1. Compare fully passing coverage runs on the same CI platform and Python version. Capture branch detail and missing lines, especially the GUI controller, cancellation, storage failures, renderer splitting, transport fallback and publication exceptions.
 2. Add meaningful missing branch cases before setting a floor. Derive the starting threshold from the repeatable passing baseline, document the rounding convention and raise it as coverage improves. Report conditional skips separately. Do not turn the original incomplete 69% run into a pass criterion.

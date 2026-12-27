@@ -55,6 +55,24 @@ class GuiReliabilityTests(unittest.TestCase):
         app._poll_after_id = "old-poll"
         return app
 
+    def test_progress_clamps_and_late_updates_leave_terminal_rows_untouched(self):
+        app = self.make_gui()
+        task = gui_state.QueueTask(1, "123")
+        app.task_by_id = {1: task}
+        app._refresh_task_row = mock.Mock()
+        app._handle_item_status(1, "started")
+        self.assertEqual(task.status, "Running")
+        app._handle_item_progress(1, -5, "begin")
+        self.assertEqual(task.progress, 0)
+        app._handle_item_progress(1, 101, "end")
+        self.assertEqual(task.progress, 100)
+        task.status = "Done"
+        for key in (1, 99):
+            app._handle_item_status(key, "late")
+            app._handle_item_progress(key, 30, "late")
+        self.assertEqual((task.status, task.message, task.progress), ("Done", "end", 100))
+        self.assertEqual(app._refresh_task_row.call_count, 3)
+
     def test_terminal_close_cannot_reschedule_or_dispatch_again(self):
         app = self.make_gui()
         app._destroyed = False
