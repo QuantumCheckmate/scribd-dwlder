@@ -163,7 +163,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** at 1000 × 688 a user can select a row, change its destination, start a download, cancel it and reach the activity log without enlarging the desktop.
 
-### [ ] C15 · test · Exercise real Tk geometry, scaling and localization [M6]
+### [x] C15 · test · Exercise real Tk geometry, scaling and localization [M6]
 
 1. Expand test_gui_widgets.py using isolated settings and suppressed clipboard access. Map the window on an available test display, allow layout to settle and measure the visible row rectangle and control bounds. A widget existing in the object tree does not prove it can be used.
 2. Cover short, normal and wide windows, the four languages, both themes and the Advanced panel. Use representative combinations in CI and a manual Windows pass at 100%, 125% and 150% display scaling. Verify focus traversal and the activity scrollbar.
