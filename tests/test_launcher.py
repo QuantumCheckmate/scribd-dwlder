@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import builtins
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,19 @@ import run
 
 
 class LauncherTests(unittest.TestCase):
+    def test_vbs_probe_requires_runtime_imports(self) -> None:
+        launcher = Path(__file__).parents[1] / "Scribd Downloader.vbs"
+        probe = re.search(r'^checkCode = "([^"\n]+)"', launcher.read_text(), re.M)[1]
+        installed = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
+        if installed.returncode == 0:
+            self.assertEqual(Path(installed.stdout.strip()), Path(sys.executable))
+        missing = subprocess.run(
+            [sys.executable, "-S", "-c", probe], capture_output=True, text=True,
+        )
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("ModuleNotFoundError", missing.stderr)
+        self.assertEqual(Path(missing.stdout.strip()), Path(sys.executable))
+
     def test_unsupported_python_is_reported_before_gui_import(self) -> None:
         with (
             mock.patch.object(run.sys, "version_info", (3, 9, 18)),

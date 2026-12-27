@@ -111,8 +111,8 @@ shell.CurrentDirectory = scriptDir
 Dim consoleCommands, launcherArgs
 Dim checkCode, checkCommand, returnCode, candidate, firstFound, notFound
 Dim healthyCandidate, started, process, interpreterPath, firstPath, healthyPath
-consoleCommands = Array("python", "py", "python")
-launcherArgs = Array("", " -3", "")
+consoleCommands = Array("python", "py")
+launcherArgs = Array("", " -3")
 healthyCandidate = -1
 firstFound = -1
 firstPath = ""
@@ -121,11 +121,11 @@ started = False
 
 ' Check the actual environment before launching. The newest Python is not
 ' necessarily the one where the user installed the dependencies.
-checkCode = "import sys; print(sys.executable); sys.exit(sys.version_info < (3, 10)); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
+checkCode = "import sys; print(sys.executable); sys.version_info >= (3, 10) or sys.exit(1); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
 
 On Error Resume Next
 
-For candidate = 0 To 2
+For candidate = 0 To UBound(consoleCommands)
     Err.Clear
     checkCommand = consoleCommands(candidate) & launcherArgs(candidate) & " -c """ & checkCode & """"
     Set process = shell.Exec(checkCommand)
@@ -136,14 +136,16 @@ For candidate = 0 To 2
         Loop
         returnCode = process.ExitCode
         interpreterPath = Trim(Replace(Replace(process.StdOut.ReadAll(), vbCr, ""), vbLf, ""))
-        If firstFound < 0 Then
-            firstFound = candidate
-            firstPath = interpreterPath
-        End If
-        If returnCode = 0 And fso.FileExists(interpreterPath) Then
-            healthyCandidate = candidate
-            healthyPath = interpreterPath
-            Exit For
+        If fso.FileExists(interpreterPath) Then
+            If firstFound < 0 Then
+                firstFound = candidate
+                firstPath = interpreterPath
+            End If
+            If returnCode = 0 Then
+                healthyCandidate = candidate
+                healthyPath = interpreterPath
+                Exit For
+            End If
         End If
     End If
 Next
