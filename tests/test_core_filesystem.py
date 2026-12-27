@@ -83,6 +83,9 @@ class CoreFilesystemTests(unittest.TestCase):
             foreign_part = root / "Same title.pdf.part"
             foreign_part.write_bytes(b"keep me")
             both_assembling = threading.Barrier(2)
+            template = root / "template.pdf"
+            _write_pdf(template)
+            content = template.read_bytes()
 
             def fake_fetch(url, doc_id, log, cancel, **kwargs):
                 return "", url
@@ -100,11 +103,14 @@ class CoreFilesystemTests(unittest.TestCase):
 
             def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress, budget):
                 both_assembling.wait(timeout=10)
-                _write_pdf(path)
+                path.write_bytes(content)
 
             with (
                 mock.patch.object(core, "_fetch_document_html", fake_fetch),
                 mock.patch.object(core, "parse_document_html", fake_parse),
+                mock.patch.object(core, "find_browser", return_value="mock-browser"),
+                mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
+                mock.patch.object(core, "_render_group", return_value={}),
                 mock.patch.object(
                     core,
                     "_fetch_page_body",
@@ -168,6 +174,9 @@ class CoreFilesystemTests(unittest.TestCase):
             with (
                 mock.patch.object(core, "_fetch_document_html", fake_fetch),
                 mock.patch.object(core, "parse_document_html", fake_parse),
+                mock.patch.object(core, "find_browser", return_value="mock-browser"),
+                mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
+                mock.patch.object(core, "_render_group", return_value={}),
                 mock.patch.object(
                     core,
                     "_fetch_page_body",
