@@ -8,7 +8,7 @@ import threading
 import tkinter as tk
 import traceback
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import filedialog, messagebox, simpledialog
 
 from ..core import (
     APP_NAME,
@@ -18,7 +18,9 @@ from ..core import (
     DownloadJob,
     DownloadOptions,
     download_documents,
+    extract_pdf_pages,
     extract_scribd_links,
+    merge_pdfs,
     normalize_scribd_url,
 )
 from ..gui_state import (
@@ -1022,3 +1024,78 @@ class QueueController:
             self._append_log(details.strip(), "muted")
         self._set_status_text(message)
         messagebox.showerror(APP_NAME, message, parent=self.root)
+
+
+    def _merge_selected(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        missing = self._first_missing_selected_pdf()
+        if missing is not None:
+            self._show_missing_pdf(missing)
+            return
+        paths = self._selected_done_pdfs()
+        if len(paths) < 2:
+            messagebox.showwarning(
+                APP_NAME,
+                t("gui.merge_need_two"),
+                parent=self.root,
+            )
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root,
+            title=t("gui.merge_selected"),
+            initialdir=str(paths[0].parent),
+            initialfile=t("gui.merge_default_name"),
+            defaultextension=".pdf",
+            filetypes=[
+                (t("gui.filetype_pdf"), "*.pdf"),
+                (t("gui.filetype_all"), "*.*"),
+            ],
+        )
+        if not chosen:
+            return
+        self._start_pdf_operation(
+            "merge",
+            lambda: merge_pdfs(paths, chosen),
+            {"count": len(paths)},
+        )
+
+
+    def _export_pages(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        missing = self._first_missing_selected_pdf()
+        if missing is not None:
+            self._show_missing_pdf(missing)
+            return
+        paths = self._selected_done_pdfs()
+        if len(paths) != 1:
+            return
+        source = paths[0]
+        spec = simpledialog.askstring(
+            t("gui.pages_dialog_title"),
+            t("gui.pages_prompt"),
+            initialvalue="1-",
+            parent=self.root,
+        )
+        if spec is None or not spec.strip():
+            return
+        spec = spec.strip()
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root,
+            title=t("gui.export_pages"),
+            initialdir=str(source.parent),
+            initialfile=t("pages.export_name", stem=source.stem),
+            defaultextension=".pdf",
+            filetypes=[
+                (t("gui.filetype_pdf"), "*.pdf"),
+                (t("gui.filetype_all"), "*.*"),
+            ],
+        )
+        if not chosen:
+            return
+        self._start_pdf_operation(
+            "pages",
+            lambda: extract_pdf_pages(source, chosen, spec),
+            {"spec": spec},
+        )

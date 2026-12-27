@@ -365,7 +365,7 @@ scribd_dwlder/
 
 **Done when** the controller tests run without a display and widget tests cover the remaining bindings and main-thread interactions.
 
-### [ ] C35 · refactor · Limit the application shell to lifecycle and settings
+### [x] C35 · refactor · Limit the application shell to lifecycle and settings
 
 1. Keep Tk initialization, DPI handling, view/controller assembly, preferences, event polling, dialogs and shutdown in application.py. Keep storage paths, revisions, locks and atomic writes in settings.py. Explicitly assign ownership of the polling timer and final close.
 2. Test restoration of old settings, invalid themes, missing PDFs, failed or cancelled items, large queues, conflicting saves from two instances and user-declined overwrite. Preserve the last successful output and custom destinations when appropriate.

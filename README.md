@@ -367,3 +367,8 @@ On short screens, scroll the workspace to reach Advanced and the log. The action
 bar stays visible. Adding another URL for the same document ID skips the new
 entry. Existing duplicate rows in saved queues retain their individual settings.
 When exporting pages, retained child bookmarks move up if a parent was removed.
+
+Language changes refresh controls, queue labels and GUI messages stored with
+translation keys. Text already received from a worker stays in its original
+language. The next launch restores the saved language. Closing during work waits
+for the final queue update. Declining a settings overwrite leaves the window open.

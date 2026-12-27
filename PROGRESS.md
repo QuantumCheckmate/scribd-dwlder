@@ -1,10 +1,10 @@
 # Development progress
 
-**34 / 41 steps**  █████████████████░░░  **83%**
+**35 / 41 steps**  █████████████████░░░  **85%**
 
-Latest step · C34 · Move queue and worker coordination into a controller
+Latest step · C35 · Limit the application shell to lifecycle and settings
 
-Next · Limit the application shell to lifecycle and settings
+Next · Expand static checks in a separate change
 
 [Detailed checklist](DEVELOPMENT_PLAN.md) · [GitHub Actions](https://github.com/QuantumCheckmate/scribd-dwlder/actions) · [Published releases](https://github.com/QuantumCheckmate/scribd-dwlder/releases)
 
@@ -12,6 +12,6 @@ Next · Limit the application shell to lifecycle and settings
 |---|---|
 | 1.2.2 · Reliability | 12 / 12 |
 | 1.2.3 · GUI and PDF tools | 10 / 10 |
-| 1.3.0 · Architecture | 12 / 19 |
+| 1.3.0 · Architecture | 13 / 19 |
 
 Counts track implementation commits. Publication is verified separately after the tagged build. See [validation notes](VALIDATION.md).

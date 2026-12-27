@@ -14,7 +14,9 @@ The application has no server, account database, telemetry service, or backgroun
 | `run.py` | GUI bootstrap, Python-version checks, dependency/Tkinter diagnostics, and startup error display. |
 | `scribd_dwlder/__main__.py` | Runs the CLI through `python -m scribd_dwlder`. |
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
-| `scribd_dwlder/gui.py` | Tkinter view, queue model, run coordination, settings restoration, and asynchronous PDF actions. |
+| gui/application.py | Window lifetime, preferences, dialogs, polling timer and final close. |
+| gui/widgets.py and gui/themes.py | Responsive layout, commands, palettes, platform fonts and translated labels. |
+| gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |
 | core.py | Public compatibility imports and one document context for preparation, assets, rendering and publication. |
@@ -41,7 +43,7 @@ flowchart TD
     INSTALLED["scribd-downloader"] --> CLI
 
     GUI --> SETTINGS["Atomic JSON settings and queue"]
-    GUI --> BATCH["download_documents()"]
+    GUI --> CONTROLLER["Queue controller"] --> BATCH["download_documents()"]
     CLI --> BATCH
 
     BATCH --> SCHEDULE["batch.schedule"] --> DOCUMENT["core.download_document"]

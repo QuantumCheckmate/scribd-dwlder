@@ -16,9 +16,7 @@ from ..core import (
     APP_NAME,
     DownloadOptions,
     default_download_dir,
-    extract_pdf_pages,
     extract_scribd_links,
-    merge_pdfs,
     sanitize_filename,
 )
 from ..gui_state import (
@@ -757,79 +755,6 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 "gui.open_folder_error", tag="error", error=exc
             )
 
-    def _merge_selected(self) -> None:
-        if self.busy or self._pdf_operation_busy:
-            return
-        missing = self._first_missing_selected_pdf()
-        if missing is not None:
-            self._show_missing_pdf(missing)
-            return
-        paths = self._selected_done_pdfs()
-        if len(paths) < 2:
-            messagebox.showwarning(
-                APP_NAME,
-                t("gui.merge_need_two"),
-                parent=self.root,
-            )
-            return
-        chosen = filedialog.asksaveasfilename(
-            parent=self.root,
-            title=t("gui.merge_selected"),
-            initialdir=str(paths[0].parent),
-            initialfile=t("gui.merge_default_name"),
-            defaultextension=".pdf",
-            filetypes=[
-                (t("gui.filetype_pdf"), "*.pdf"),
-                (t("gui.filetype_all"), "*.*"),
-            ],
-        )
-        if not chosen:
-            return
-        self._start_pdf_operation(
-            "merge",
-            lambda: merge_pdfs(paths, chosen),
-            {"count": len(paths)},
-        )
-
-    def _export_pages(self) -> None:
-        if self.busy or self._pdf_operation_busy:
-            return
-        missing = self._first_missing_selected_pdf()
-        if missing is not None:
-            self._show_missing_pdf(missing)
-            return
-        paths = self._selected_done_pdfs()
-        if len(paths) != 1:
-            return
-        source = paths[0]
-        spec = simpledialog.askstring(
-            t("gui.pages_dialog_title"),
-            t("gui.pages_prompt"),
-            initialvalue="1-",
-            parent=self.root,
-        )
-        if spec is None or not spec.strip():
-            return
-        spec = spec.strip()
-        chosen = filedialog.asksaveasfilename(
-            parent=self.root,
-            title=t("gui.export_pages"),
-            initialdir=str(source.parent),
-            initialfile=t("pages.export_name", stem=source.stem),
-            defaultextension=".pdf",
-            filetypes=[
-                (t("gui.filetype_pdf"), "*.pdf"),
-                (t("gui.filetype_all"), "*.*"),
-            ],
-        )
-        if not chosen:
-            return
-        self._start_pdf_operation(
-            "pages",
-            lambda: extract_pdf_pages(source, chosen, spec),
-            {"spec": spec},
-        )
-
     def _open_pdf(self) -> None:
         target: Path | None = None
         selected = self._selected_tasks()
@@ -960,12 +885,15 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         return False
 
     def _poll_queue(self) -> None:
+        """Only the window owns the timer, including after nested modal loops."""
+        if getattr(self, "_destroyed", False):
+            return
         try:
             self._dispatch_events()
         finally:
             self._poll_after_id = None
             try:
-                if self.root.winfo_exists():
+                if not getattr(self, "_destroyed", False) and self.root.winfo_exists():
                     self._poll_after_id = self.root.after(80, self._poll_queue)
             except (tk.TclError, AttributeError):
                 pass

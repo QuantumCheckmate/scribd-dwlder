@@ -55,6 +55,16 @@ class GuiReliabilityTests(unittest.TestCase):
         app._poll_after_id = "old-poll"
         return app
 
+    def test_terminal_close_cannot_reschedule_or_dispatch_again(self):
+        app = self.make_gui()
+        app._destroyed = False
+        app._dispatch_events = mock.Mock(side_effect=lambda: setattr(app, "_destroyed", True))
+        app._poll_queue()
+        app._poll_queue()
+        app._dispatch_events.assert_called_once()
+        self.root.after.assert_not_called()
+        self.assertIsNone(app._poll_after_id)
+
     def test_worker_tags_every_batch_event_with_run_id(self) -> None:
         app = self.make_gui()
         summary = object()
