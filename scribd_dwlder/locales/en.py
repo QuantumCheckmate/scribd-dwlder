@@ -1,6 +1,7 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    'image.invalid': 'Invalid or incomplete image.',
     'doc.missing_page': 'Missing metadata for page {page}.',
     'doc.conflicting_page': 'Conflicting records for page {page}.',
     # ---- core: URL handling, errors and progress ----

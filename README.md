@@ -356,3 +356,5 @@ published with every executable GitHub Release.
 ### Document completeness
 
 The downloader checks consecutive page numbers and rejects conflicting page records. A missing final page is detectable only when the source declares a reliable page count.
+
+Downloaded and inline raster images must decode successfully and contain at most 64 million pixels each. A required image that fails validation after the available alternatives stops the document.

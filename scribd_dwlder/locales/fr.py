@@ -1,6 +1,7 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    'image.invalid': 'Image incorrecte ou incomplète.',
     'doc.missing_page': 'Métadonnées manquantes pour la page {page}.',
     'doc.conflicting_page': 'Données contradictoires pour la page {page}.',
     "url.empty": "Veuillez coller un lien de document Scribd.",

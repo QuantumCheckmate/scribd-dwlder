@@ -277,3 +277,31 @@ class PdfFidelityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_raster_validation_and_second_candidate(tmp_path):
+    import io
+    import pytest
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(buf, "JPEG")
+    valid = buf.getvalue()
+    invalid = b"<html>unavailable</html>" * 6
+    for data in (invalid, valid[:-20]):
+        with pytest.raises(ValueError):
+            core._image_ext_from_bytes(data, "image/jpeg", "scan.jpg")
+    with pytest.raises(core.DownloadError):
+        core._validate_inline_images('<img src="data:image/png;base64,AAAA">')
+    url = "https://html.scribd.com/images/test.jpg"
+    def response(data):
+        r = mock.Mock(raw=None, status_code=200, headers={})
+        r.iter_content.return_value = [data]
+        return r
+    with mock.patch.object(core, "_http_get", side_effect=[response(invalid), response(valid)]) as get:
+        name = core.download_image(url, tmp_path, threading.Event(), retries=1)
+    assert get.call_count == 2
+    assert (tmp_path / name).read_bytes() == valid
+    (tmp_path / name).write_bytes(invalid)
+    with mock.patch.object(core, "_http_get", side_effect=lambda *a, **kw: response(invalid)):
+        with pytest.raises(core.DownloadError):
+            core.download_image(url, tmp_path, threading.Event(), retries=1)

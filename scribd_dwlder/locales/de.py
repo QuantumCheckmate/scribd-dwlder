@@ -1,6 +1,7 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    'image.invalid': 'Ungültiges oder unvollständiges Bild.',
     'doc.missing_page': 'Fehlende Angaben für Seite {page}.',
     'doc.conflicting_page': 'Widersprüchliche Angaben für Seite {page}.',
     "url.empty": "Bitte füge einen Scribd-Dokumentlink ein.",

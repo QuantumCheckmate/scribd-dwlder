@@ -18,6 +18,8 @@ How it works
 
 from __future__ import annotations
 
+import base64
+import io
 import hashlib
 import html as html_mod
 import json
@@ -40,7 +42,7 @@ from concurrent.futures import (
 )
 from pathlib import Path
 from typing import Callable, Optional, Sequence
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import pymupdf
 import requests
@@ -795,29 +797,32 @@ def _image_ext_from_bytes(data: bytes, content_type: str, url: str) -> str:
     )
     if media_type == "image/avif" or avif_signature:
         raise DownloadError(t("image.unsupported_format", format="AVIF"))
-    if data.startswith(b"\xff\xd8\xff"):
-        return ".jpg"
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return ".png"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return ".gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return ".webp"
-    if data[:2] == b"BM":
-        return ".bmp"
-    ctype = (content_type or "").split(";")[0].strip().lower()
-    ctype_map = {
-        "image/jpeg": ".jpg",
-        "image/jpg": ".jpg",
-        "image/png": ".png",
-        "image/webp": ".webp",
-        "image/gif": ".gif",
-        "image/bmp": ".bmp",
-    }
-    if ctype in ctype_map:
-        return ctype_map[ctype]
-    suffix = Path(urlparse(url).path).suffix.lower()
-    return suffix if suffix in _ALLOWED_IMAGE_EXT else ".jpg"
+    from PIL import Image
+
+    extensions = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "GIF": ".gif", "BMP": ".bmp"}
+    try:
+        with Image.open(io.BytesIO(data), formats=list(extensions)) as image:
+            if image.width * image.height > 64_000_000:
+                raise ValueError("Image exceeds the pixel limit")
+            extension = extensions[image.format]
+            image.verify()
+        # verify() alone does not decode truncated JPEG scan data.
+        with Image.open(io.BytesIO(data), formats=list(extensions)) as image:
+            image.load()
+        return extension
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise ValueError(t("image.invalid")) from exc
+
+
+def _validate_inline_images(body: str) -> None:
+    for match in _IMG_TAG_RE.finditer(body):
+        src = _img_source(match[0])
+        if src.lower().startswith("data:"):
+            try:
+                payload = "".join(src.partition(",")[2].split())
+                _image_ext_from_bytes(base64.b64decode(payload, validate=True), "", "")
+            except ValueError as exc:
+                raise DownloadError(t("image.invalid")) from exc
 
 
 def _image_candidates(url: str) -> list[str]:
@@ -844,8 +849,12 @@ def download_image(
     base = "img_" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
     for ext in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"):
         existing = temp_dir / (base + ext)
-        if existing.is_file() and existing.stat().st_size > 64:
-            return existing.name
+        if existing.is_file():
+            try:
+                if _image_ext_from_bytes(existing.read_bytes(), "", url) == ext:
+                    return existing.name
+            except ValueError:
+                pass
 
     last_error = ""
     for candidate in _image_candidates(url):
@@ -863,7 +872,7 @@ def download_image(
                 data = _read_response_bytes(
                     response, cancel, max_bytes, budget=budget
                 )
-                if response.status_code == 200 and len(data) > 64:
+                if response.status_code == 200:
                     ext = _image_ext_from_bytes(
                         data, response.headers.get("content-type", ""), candidate
                     )
@@ -2188,6 +2197,7 @@ def download_document(
 
         for page in pages:
             _prepare_page_body(page.body_html, page)
+            _validate_inline_images(page.body_html)
 
         html_pages = [p for p in pages if p.is_html]
         image_pages = [p for p in pages if not p.is_html]

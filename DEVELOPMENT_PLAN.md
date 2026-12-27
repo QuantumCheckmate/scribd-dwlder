@@ -66,7 +66,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** input 1,3 cannot produce a successful two-page result. A valid out-of-order fixture yields the correct sequence and unrelated jobs finish.
 
-### [ ] C03 · fix · Verify raster assets before accepting them [H1]
+### [x] C03 · fix · Verify raster assets before accepting them [H1]
 
 1. Replace the extension fallback in _image_ext_from_bytes and the length-only acceptance in download_image with a content check. Identify supported formats from actual bytes, validate dimensions and image integrity with the existing image library, and handle unsupported or undecodable data explicitly. Do not rely on MIME type, suffix or a 64-byte cutoff.
 2. Verify both the direct scan and browser-rendered paths. Use bounded decoding appropriate to the supported formats. Preserve original JPEG bytes, alpha handling, WebP conversion and explicit AVIF behavior. Apply the same acceptance rule to reused local assets and to inline raster data before rendering.

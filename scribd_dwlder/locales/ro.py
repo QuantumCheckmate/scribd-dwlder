@@ -1,6 +1,7 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    'image.invalid': 'Imagine nevalidă sau incompletă.',
     'doc.missing_page': 'Lipsesc datele pentru pagina {page}.',
     'doc.conflicting_page': 'Date contradictorii pentru pagina {page}.',
     "url.empty": "Te rugăm să lipești un link către un document Scribd.",
