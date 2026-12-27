@@ -5,12 +5,14 @@ import tempfile
 import threading
 from pathlib import Path
 
+from scribd_dwlder import pdf
 from scribd_dwlder.cli import main
 
 
 def offline_pdf() -> bytes:
     """Exercise the frozen native stack without accepting any user input."""
     from PIL import Image
+
     from scribd_dwlder import core
 
     browser = core.find_browser()
@@ -30,7 +32,7 @@ def offline_pdf() -> bytes:
         rendered = core._render_group([page], "smoke", root, browser, root / "profile",
                                       cancel, core.DownloadOptions(render_timeout=60))
         result = root / "fixture.pdf"
-        core._assemble_pdf(result, [scan, page], rendered, root, "Offline", cancel, lambda *_: None)
+        pdf._assemble_pdf(result, [scan, page], rendered, root, "Offline", cancel, lambda *_: None)
         return result.read_bytes()
 
 

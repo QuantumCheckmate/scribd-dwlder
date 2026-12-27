@@ -309,7 +309,7 @@ scribd_dwlder/
 
 **Done when** browser-ready pages reference only accepted local or allowed inline resources and the original scan bytes remain available to assembly.
 
-### [ ] C28 · refactor · Consolidate native PDF operations
+### [x] C28 · refactor · Consolidate native PDF operations
 
 1. Move page counting, contiguous insertion, media-box cropping, direct scans, fallback conversion, metadata, range parsing, link mapping, extraction and merging into pdf.py. Keep execution and interruption policy in pdfworker.py.
 2. Pass paths, immutable values where useful and page indices across the worker boundary. Keep native documents and page handles within the worker. Use filesystem transactions from C24. Retain inexpensive pure range parsing without a worker round trip.

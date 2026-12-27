@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
+APP_NAME = "Scribd PDF Downloader"
 ProgressCallback = Callable[[float, str], None]
 LogCallback = Callable[[str], None]
 

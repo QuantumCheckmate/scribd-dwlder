@@ -11,7 +11,7 @@ from unittest import mock
 
 import pymupdf
 
-from scribd_dwlder import core, filesystem, parsing
+from scribd_dwlder import core, filesystem, parsing, pdf
 
 
 def _write_pdf(path: Path, page_count: int = 1) -> None:
@@ -34,7 +34,7 @@ class CoreFilesystemTests(unittest.TestCase):
             _write_pdf(source, page_count=2)
             original = source.read_bytes()
 
-            result = core.extract_pdf_pages(source, output, "2")
+            result = pdf.extract_pdf_pages(source, output, "2")
 
             self.assertEqual(result, output)
             self.assertEqual(source.read_bytes(), original)
@@ -53,7 +53,7 @@ class CoreFilesystemTests(unittest.TestCase):
 
             # Aliasing the last input verifies that every source is checked.
             with self.assertRaises(core.DownloadError):
-                core.merge_pdfs([first, second], second)
+                pdf.merge_pdfs([first, second], second)
 
             self.assertEqual(first.read_bytes(), first_bytes)
             self.assertEqual(second.read_bytes(), second_bytes)
@@ -69,7 +69,7 @@ class CoreFilesystemTests(unittest.TestCase):
             _write_pdf(second)
             foreign_part.write_bytes(b"another operation's partial file")
 
-            core.merge_pdfs([first, second], output)
+            pdf.merge_pdfs([first, second], output)
 
             self.assertEqual(
                 foreign_part.read_bytes(), b"another operation's partial file"
@@ -116,7 +116,7 @@ class CoreFilesystemTests(unittest.TestCase):
                     "_fetch_page_body",
                     return_value='<div class="newpage"><span>Page</span></div>',
                 ),
-                mock.patch.object(core, "_assemble_pdf", fake_assemble),
+                mock.patch.object(pdf, "_assemble_pdf", fake_assemble),
                 ThreadPoolExecutor(max_workers=2) as executor,
             ):
                 futures = [
@@ -182,7 +182,7 @@ class CoreFilesystemTests(unittest.TestCase):
                     "_fetch_page_body",
                     return_value='<div class="newpage"><span>Page</span></div>',
                 ),
-                mock.patch.object(core, "_assemble_pdf", fake_assemble),
+                mock.patch.object(pdf, "_assemble_pdf", fake_assemble),
             ):
                 result = core.download_document(
                     "123", root, options=core.DownloadOptions(workers=1)

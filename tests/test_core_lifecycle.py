@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import assets, core, network, parsing
+from scribd_dwlder import assets, core, network, parsing, pdf
 
 
 def _page(number: int) -> core.Page:
@@ -414,7 +414,7 @@ def test_render_split_discards_parent_files_and_reclaims_budget(tmp_path):
 
     with (
         mock.patch.object(core, "_run_browser_print", side_effect=print_batch),
-        mock.patch.object(core, "_pdf_page_count", return_value=1),
+        mock.patch.object(pdf, "_pdf_page_count", return_value=1),
     ):
         rendered = core._render_group(
             pages, "batch", tmp_path, "browser", tmp_path / "profile", threading.Event(),

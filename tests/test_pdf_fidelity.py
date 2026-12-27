@@ -9,7 +9,7 @@ from unittest import mock
 import pymupdf
 from PIL import Image
 
-from scribd_dwlder import assets, core, network, parsing
+from scribd_dwlder import assets, core, network, parsing, pdf as pdf_tools
 
 
 def _page(number: int = 1) -> core.Page:
@@ -176,7 +176,7 @@ class PdfFidelityTests(unittest.TestCase):
             Image.new("RGB", (40, 60), "red").save(root / "scan.jpg")
             pages[2].local_images = ["scan.jpg"]
             rendered = {1: (source, 0), 2: (source, 1), 4: (source, 2)}
-            core._assemble_pdf(root / "out.pdf", pages, rendered, root, "Test",
+            pdf_tools._assemble_pdf(root / "out.pdf", pages, rendered, root, "Test",
                                threading.Event(), lambda *_: None)
             with pymupdf.open(root / "out.pdf") as pdf:
                 self.assertEqual([p.get_text().strip() for p in pdf],
@@ -197,7 +197,7 @@ class PdfFidelityTests(unittest.TestCase):
                     })
                 pdf.set_toc([[1, "Omitted", 2], [2, "Retained", 3]])
                 pdf.save(source)
-            core.extract_pdf_pages(source, output, "3,1,3")
+            pdf_tools.extract_pdf_pages(source, output, "3,1,3")
             with pymupdf.open(output) as pdf:
                 self.assertEqual(pdf.page_count, 3)
                 self.assertEqual([link["page"] for link in pdf[1].get_links()], [0])
@@ -224,7 +224,7 @@ class PdfFidelityTests(unittest.TestCase):
             with mock.patch.object(
                 pymupdf.Page, "insert_image", autospec=True, side_effect=fail_first_insert
             ):
-                core._assemble_pdf(
+                pdf_tools._assemble_pdf(
                     output,
                     [page],
                     {},
@@ -252,7 +252,7 @@ class PdfFidelityTests(unittest.TestCase):
             _write_empty_pdf(empty)
             _write_pdf(second, 2, "Second")
 
-            core.merge_pdfs([first, empty, second], output)
+            pdf_tools.merge_pdfs([first, empty, second], output)
 
             with pymupdf.open(output) as merged:
                 self.assertEqual(merged.page_count, 3)
@@ -271,7 +271,7 @@ class PdfFidelityTests(unittest.TestCase):
             _write_empty_pdf(second)
 
             with self.assertRaises(core.DownloadError):
-                core.merge_pdfs([first, second], output)
+                pdf_tools.merge_pdfs([first, second], output)
             self.assertFalse(output.exists())
 
 
@@ -343,9 +343,9 @@ def test_interrupted_post_actions_preserve_target(tmp_path):
     _write_pdf(first, 1)
     _write_pdf(second, 1)
     target.write_bytes(b"existing")
-    for action in [lambda: core.extract_pdf_pages(first, target, "1"),
-                   lambda: core.merge_pdfs([first, second], target)]:
-        with mock.patch.object(core, "check_pdf_cancel", side_effect=core.CancelledError()), pytest.raises(core.CancelledError):
+    for action in [lambda: pdf_tools.extract_pdf_pages(first, target, "1"),
+                   lambda: pdf_tools.merge_pdfs([first, second], target)]:
+        with mock.patch.object(pdf_tools, "check_pdf_cancel", side_effect=core.CancelledError()), pytest.raises(core.CancelledError):
             action()
         assert target.read_bytes() == b"existing"
         assert not list(tmp_path.glob("*.part"))
@@ -373,7 +373,7 @@ def test_rotated_export_retains_visible_links_and_mixed_destinations(tmp_path):
         with pymupdf.open(src) as doc:
             expected = doc[0].get_links()
         for spec, index, target in (("1-3", 0, 2), ("3,1,3", 1, 0)):
-            core.extract_pdf_pages(src, dst, spec)
+            pdf_tools.extract_pdf_pages(src, dst, spec)
             with pymupdf.open(dst) as doc:
                 page = doc[index]
                 links = page.get_links()
@@ -402,7 +402,7 @@ def test_merge_promotes_bookmarks_across_skipped_ancestors(tmp_path):
         doc.save(b)
     inputs = [a, empty, b]
     original = [p.read_bytes() for p in inputs]
-    core.merge_pdfs(inputs, merged)
+    pdf_tools.merge_pdfs(inputs, merged)
     with pymupdf.open(merged) as doc:
         assert doc.get_toc() == [
             [1, "a", 1], [2, "First", 2], [3, "Child", 1], [2, "Sibling", 2],
