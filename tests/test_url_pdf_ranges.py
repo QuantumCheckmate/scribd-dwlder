@@ -76,6 +76,14 @@ Duplicate: https://www.scribd.com/document/111111/Another-title
     ]
 
 
+def test_mixed_ids_and_links_preserve_first_seen_order():
+    assert extract_scribd_links("123\nwww.scribd.com/doc/456\n789\nwww.scribd.com/doc/123") == [
+        "https://www.scribd.com/document/123",
+        "https://www.scribd.com/doc/456",
+        "https://www.scribd.com/document/789",
+    ]
+
+
 def test_extract_scribd_links_accepts_multiple_links_on_one_line():
     text = (
         "https://www.scribd.com/doc/111111/One "

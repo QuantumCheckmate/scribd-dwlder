@@ -148,30 +148,22 @@ def extract_scribd_links(text: str) -> list[str]:
     """
     raw = text or ""
     found: list[str] = []
-    spans: list[tuple[int, int]] = []
     seen_ids: set[str] = set()
-    for match in _SCRIBD_LINK_RE.finditer(raw):
-        link_text = match.group(0).rstrip(").,;]}")
-        spans.append((match.start(), match.end()))
-        try:
-            url, doc_id = normalize_scribd_url(link_text)
-        except DownloadError:
-            continue
-        if doc_id not in seen_ids:
-            seen_ids.add(doc_id)
-            found.append(url)
-    line_start = 0
-    for line in raw.splitlines(keepends=True):
-        line_end = line_start + len(line)
-        if any(a < line_end and b > line_start for a, b in spans):
-            line_start = line_end
-            continue
+    for line in raw.splitlines():
         candidate = line.strip()
         if re.fullmatch(r"\d{3,}", candidate):
             if candidate not in seen_ids:
                 seen_ids.add(candidate)
                 found.append(f"https://www.scribd.com/document/{candidate}")
-        line_start = line_end
+            continue
+        for match in _SCRIBD_LINK_RE.finditer(line):
+            try:
+                url, doc_id = normalize_scribd_url(match.group(0).rstrip(").,;]}"))
+            except DownloadError:
+                continue
+            if doc_id not in seen_ids:
+                seen_ids.add(doc_id)
+                found.append(url)
     return found
 
 

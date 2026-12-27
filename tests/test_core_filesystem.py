@@ -188,10 +188,11 @@ class CoreFilesystemTests(unittest.TestCase):
                 self.assertEqual(downloaded.page_count, 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
 def test_unicode_filename_leaves_room_for_output_suffixes():
     name = core.sanitize_filename("漢" * 120, "fallback")
     assert name == "漢" * 66
     assert len((name + " (5000).pdf").encode("utf-8")) < 255
 
+
+if __name__ == "__main__":
+    unittest.main()
