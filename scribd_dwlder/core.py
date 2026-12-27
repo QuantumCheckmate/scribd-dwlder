@@ -968,7 +968,11 @@ def _is_full_page_image(body: str, page: Page) -> bool:
             return False
         is_image = name[1] == "img"
         attrs = dict(re.findall(r'\s([a-z]+)="([^"]*)"', tag))
-        style = dict(part.split(":", 1) for part in attrs.get("style", "").split(";") if ":" in part)
+        style = {}
+        for part in attrs.get("style", "").split(";"):
+            prop, separator, value = part.partition(":")
+            if separator:
+                style[prop.strip()] = value.strip()
         for prop, value in style.items():
             if prop in dimensions and matches_dimension(value, dimensions[prop], "px"):
                 continue
@@ -1909,8 +1913,10 @@ def _assemble_pdf(
                 # set_mediabox expects raw PDF coordinates (origin bottom-left),
                 # so keep the upper part of the page: y in [H - crop_h, H].
                 box = page.mediabox
-                crop_w = min(width_pt, box.width)
-                crop_h = min(height_pt, box.height)
+                # Chromium rounds physical paper sizes. Keep the requested
+                # dimensions for sub-point differences, anchored at the top.
+                crop_w = width_pt if width_pt <= box.width + 1 else box.width
+                crop_h = height_pt if height_pt <= box.height + 1 else box.height
                 page.set_mediabox(
                     pymupdf.Rect(0, box.height - crop_h, crop_w, box.height)
                 )

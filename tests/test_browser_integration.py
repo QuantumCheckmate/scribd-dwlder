@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import os
+import gzip
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 import tempfile
 import threading
 import unittest
@@ -55,6 +59,62 @@ class BrowserIntegrationTests(unittest.TestCase):
             with pymupdf.open(pdf_path) as document:
                 self.assertEqual(document.page_count, 1)
                 self.assertIn("Offline browser integration", document[index].get_text())
+
+    def test_mixed_document_pipeline_with_real_browser_and_compressed_pages(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            image = root / "scan.jpg"
+            Image.new("RGB", (400, 300), "blue").save(image)
+            page = '<img width="400" height="300" src="https://www.scribd.com/scan.jpg">'
+            bodies = [page, page + '<p style="position:absolute;top:5px">Math caption</p>']
+
+            class Handler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    if self.path == "/scan.jpg":
+                        data = image.read_bytes()
+                    else:
+                        body = bodies[int(self.path[1:]) - 1]
+                        data = f"window.page_callback({json.dumps([body])});".encode()
+                    data = gzip.compress(data)
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+
+                def log_message(self, *_args):
+                    pass
+
+            metadata = ''.join(
+                f'docManager.addPage({{pageNum:{number}, origWidth:400, origHeight:300, '
+                f'contentUrl:"https://www.scribd.com/{number}"}});'
+                for number in (1, 2)
+            )
+            original = core._http_get
+            with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+                def local_get(url, *args, **kwargs):
+                    endpoint = f"http://127.0.0.1:{server.server_port}"
+                    return original(url.replace("https://www.scribd.com", endpoint), *args, **kwargs)
+
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    with (
+                        mock.patch.object(core, "_fetch_document_html", return_value=(metadata, "")),
+                        mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
+                        mock.patch.object(core, "_http_get", side_effect=local_get),
+                        mock.patch.object(core, "_require_safe_asset_url"),
+                    ):
+                        result = core.download_document("123", root, core.DownloadOptions(retries=1))
+                finally:
+                    server.shutdown()
+                    worker.join(timeout=2)
+            self.assertEqual((result.page_count, result.image_pages, result.text_pages), (2, 1, 1))
+            with pymupdf.open(result.path) as document:
+                self.assertTrue(document[0].get_images())
+                self.assertIn("Math caption", document[1].get_text())
+                self.assertAlmostEqual(document[1].rect.width, document[0].rect.width, places=3)
+                self.assertAlmostEqual(document[1].rect.height, document[0].rect.height, places=3)
 
     def test_real_browser_cannot_embed_local_css_image(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
