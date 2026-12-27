@@ -91,6 +91,8 @@ class BrowserIntegrationTests(unittest.TestCase):
                 for number in (1, 2)
             )
             original = core._http_get
+            existing = root / "scribd-document-123.pdf"
+            existing.write_bytes(b"previous output")
             with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
                 def local_get(url, *args, **kwargs):
                     endpoint = f"http://127.0.0.1:{server.server_port}"
@@ -109,9 +111,14 @@ class BrowserIntegrationTests(unittest.TestCase):
                 finally:
                     server.shutdown()
                     worker.join(timeout=2)
+            self.assertEqual(existing.read_bytes(), b"previous output")
+            self.assertEqual(result.path.name, "scribd-document-123 (2).pdf")
             self.assertEqual((result.page_count, result.image_pages, result.text_pages), (2, 1, 1))
             with pymupdf.open(result.path) as document:
-                self.assertTrue(document[0].get_images())
+                self.assertEqual(document[0].get_images()[0][2:4], (400, 300))
+                self.assertEqual(document[0].get_text(), "")
+                self.assertAlmostEqual(document[0].rect.width, 300)
+                self.assertAlmostEqual(document[0].rect.height, 225)
                 self.assertIn("Math caption", document[1].get_text())
                 self.assertAlmostEqual(document[1].rect.width, document[0].rect.width, places=3)
                 self.assertAlmostEqual(document[1].rect.height, document[0].rect.height, places=3)
