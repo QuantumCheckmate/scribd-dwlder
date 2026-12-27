@@ -1,10 +1,10 @@
 # Development progress
 
-**38 / 41 steps**  ███████████████████░  **93%**
+**39 / 41 steps**  ███████████████████░  **95%**
 
-Latest step · C38 · Turn coverage reports into a reproducible regression check
+Latest step · C39 · Compare the refactor against the patched baseline
 
-Next · Compare the refactor against the patched baseline
+Next · Verify every distribution after the module moves
 
 [Detailed checklist](DEVELOPMENT_PLAN.md) · [GitHub Actions](https://github.com/QuantumCheckmate/scribd-dwlder/actions) · [Published releases](https://github.com/QuantumCheckmate/scribd-dwlder/releases)
 
@@ -12,6 +12,6 @@ Next · Compare the refactor against the patched baseline
 |---|---|
 | 1.2.2 · Reliability | 12 / 12 |
 | 1.2.3 · GUI and PDF tools | 10 / 10 |
-| 1.3.0 · Architecture | 16 / 19 |
+| 1.3.0 · Architecture | 17 / 19 |
 
 Counts track implementation commits. Publication is verified separately after the tagged build. See [validation notes](VALIDATION.md).

@@ -397,7 +397,7 @@ scribd_dwlder/
 
 **Done when** CI can identify which behavior lost coverage and a missing browser or display cannot silently satisfy a required integration job.
 
-### [ ] C39 · perf · Compare the refactor against the patched baseline
+### [x] C39 · perf · Compare the refactor against the patched baseline
 
 1. Reuse C01 fixtures and rerun them on the last patch tag and the proposed 1.3.0 commit in the same environment. Include a large mixed paste, a restored queue, repeated assets, scans, text, mixed sizes, concurrent documents, and render groups of 39, 40 and 41 pages.
 2. Record median elapsed time across repeated trials, peak memory, working-directory bytes, request counts, browser launches, PDF worker concurrency and cancellation latency. Distinguish cold and warm browser profiles. Compare page content and geometry before interpreting timing differences.
