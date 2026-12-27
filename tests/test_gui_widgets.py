@@ -32,10 +32,17 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
         assert app._add_links_from_box() == 2
         app.tree.selection_set("1")
         assert app._selected_tasks() == [app.tasks[0]]
+        app._set_busy(True)
+        app._set_progress(42, "active")
+        app._append_log("worker message")
         app.set_theme("light")
         app.set_language("fr")
         app._toggle_advanced()
         root.update_idletasks()
+        assert app.tree.selection() == ("1",)
+        assert float(app.progress["value"]) == 42
+        assert "worker message" in app.log_text.get("1.0", "end")
+        app._set_busy(False)
         assert app._advanced_options().workers == 4
         assert app.tree.item("1", "values")[-2] == i18n.t("gui.queued")
         app._on_close()

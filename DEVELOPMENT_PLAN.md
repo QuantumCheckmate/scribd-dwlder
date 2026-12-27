@@ -349,7 +349,7 @@ scribd_dwlder/
 
 **Done when** the old gui.py file and new package never coexist in a shipped tree, and both installed and source entry points resolve correctly.
 
-### [ ] C33 · refactor · Extract themes and responsive widgets
+### [x] C33 · refactor · Extract themes and responsive widgets
 
 1. Move palettes, named fonts, style configuration and theme painting into gui/themes.py. Move widget construction, grid behavior, scrolling, sizing and accessibility bindings into gui/widgets.py. Keep localized widget labels refreshable.
 2. Supply commands as explicit callbacks. Keep menu enablement, task state and file operations outside widget construction. Preserve keyboard interaction, row multi-selection, busy styling, focus, short-screen behavior and the language selector.
