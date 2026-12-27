@@ -334,3 +334,17 @@ def test_real_split_font_fallback_retries_only_missing_keys():
                                       threading.Event(), warnings.append, retries=1)
         assert css.count("@font-face") == 2 and not warnings
         assert urls[-1].split("/")[-3] == ("f2" if partial else "f1,f2")
+
+
+def test_interrupted_post_actions_preserve_target(tmp_path):
+    import pytest
+    first, second, target = [tmp_path / name for name in ("a.pdf", "b.pdf", "out.pdf")]
+    _write_pdf(first, 1)
+    _write_pdf(second, 1)
+    target.write_bytes(b"existing")
+    for action in [lambda: core.extract_pdf_pages(first, target, "1"),
+                   lambda: core.merge_pdfs([first, second], target)]:
+        with mock.patch.object(core, "check_pdf_cancel", side_effect=core.CancelledError()), pytest.raises(core.CancelledError):
+            action()
+        assert target.read_bytes() == b"existing"
+        assert not list(tmp_path.glob("*.part"))

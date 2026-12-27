@@ -123,7 +123,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the cancellation test cannot recreate a .scribd-*.part file after cleanup, and a subsequent PDF job succeeds on the same worker.
 
-### [ ] C10 · fix · Apply consistent CLI interruption semantics to PDF actions [M5]
+### [x] C10 · fix · Apply consistent CLI interruption semantics to PDF actions [M5]
 
 1. Trace the single-document, batch, --pages and --merge paths through cli.main. Ensure the cancellation handler remains appropriate during post-processing. Restore the previous signal handler and finish terminal output exactly once on every exit path.
 2. Give export and merge a cancellation check before replacing a destination. Preserve a previously published file if the interrupt comes after publication. Do not start later actions after cancellation. Keep public call signatures compatible and avoid changing GUI close behavior for ongoing PDF tools.

@@ -2648,8 +2648,9 @@ def extract_pdf_pages(
                 output_doc.save(str(part_path), garbage=3, deflate=True)
             finally:
                 output_doc.close()
+        check_pdf_cancel()
         os.replace(part_path, out_path)
-    except DownloadError:
+    except (DownloadError, CancelledError):
         raise
     except Exception as exc:
         raise DownloadError(t("pages.failed", error=exc)) from exc
@@ -2661,6 +2662,7 @@ def extract_pdf_pages(
 def _copy_selected_pages(source, output, indices: list[int]) -> None:
     first_copy: dict[int, int] = {}
     for destination, index in enumerate(indices):
+        check_pdf_cancel()
         first_copy.setdefault(index, destination)
         output.insert_pdf(
             source, from_page=index, to_page=index, links=False,
@@ -2720,6 +2722,7 @@ def merge_pdfs(
             toc: list[list[object]] = []
             offset = 0
             for source_path in sources:
+                check_pdf_cancel()
                 with pymupdf.open(str(source_path)) as source_doc:
                     source_page_count = source_doc.page_count
                     if source_page_count == 0:
@@ -2767,8 +2770,9 @@ def merge_pdfs(
             merged.save(str(part_path), garbage=3, deflate=True)
         finally:
             merged.close()
+        check_pdf_cancel()
         os.replace(part_path, out_path)
-    except DownloadError:
+    except (DownloadError, CancelledError):
         raise
     except Exception as exc:
         raise DownloadError(t("merge.failed", error=exc)) from exc

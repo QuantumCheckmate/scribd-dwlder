@@ -449,3 +449,15 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_post_action_interruption_stops_later_work_and_restores_signal(tmp_path):
+    paths = [tmp_path / "one.pdf", tmp_path / "two.pdf"]
+    previous = signal.getsignal(signal.SIGINT)
+    with patch.object(cli, "extract_pdf_pages", side_effect=KeyboardInterrupt) as extract, \
+         patch.object(cli, "merge_pdfs", side_effect=KeyboardInterrupt) as merge:
+        assert cli._apply_output_actions(paths, "merged.pdf", "1") == 130
+        extract.assert_called_once()
+        merge.assert_not_called()
+        assert cli._apply_output_actions(paths, "merged.pdf", None) == 130
+    assert signal.getsignal(signal.SIGINT) == previous

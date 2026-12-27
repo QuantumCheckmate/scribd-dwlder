@@ -302,6 +302,15 @@ def _apply_output_actions(
     if not merge_target and not page_spec:
         return 0
 
+    try:
+        with _cancel_on_sigint(threading.Event()):
+            return _run_actions(paths, merge_target, page_spec)
+    except (KeyboardInterrupt, CancelledError):
+        print(t("cli.cancelled"), file=sys.stderr)
+        return 130
+
+
+def _run_actions(paths: list[Path], merge_target: str | None, page_spec: str | None) -> int:
     if merge_target and page_spec and len(paths) >= 2:
         try:
             _reject_source_aliases(Path(merge_target), paths)
@@ -618,7 +627,7 @@ def main(argv: list[str] | None = None) -> int:
             args.merge,
             args.pages,
         )
-    if summary.cancelled:
+    if summary.cancelled or action_rc == 130:
         return 130
     return 0 if summary.ok and action_rc == 0 else 1
 
