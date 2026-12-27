@@ -20,13 +20,13 @@ from .i18n import (
     t,
 )
 from .locales import en as _en_locale
+from .filesystem import _reject_source_aliases
 from .core import (
     APP_NAME,
     CancelledError,
     DownloadError,
     DownloadJob,
     DownloadOptions,
-    _reject_source_aliases,
     default_download_dir,
     download_document,
     download_documents,

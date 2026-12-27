@@ -11,7 +11,7 @@ from unittest import mock
 
 import pymupdf
 
-from scribd_dwlder import core
+from scribd_dwlder import core, filesystem
 
 
 def _write_pdf(path: Path, page_count: int = 1) -> None:
@@ -198,7 +198,7 @@ class CoreFilesystemTests(unittest.TestCase):
 
 
 def test_unicode_filename_leaves_room_for_output_suffixes():
-    name = core.sanitize_filename("漢" * 120, "fallback")
+    name = filesystem.sanitize_filename("漢" * 120, "fallback")
     assert name == "漢" * 66
     assert len((name + " (5000).pdf").encode("utf-8")) < 255
 
@@ -216,13 +216,13 @@ def test_dangling_link_is_occupied_and_reservations_advance(tmp_path):
         pytest.skip("No symlink support")
     reserved = set()
     for suffix in (2, 3):
-        path = core._unique_output_path(tmp_path, "Title", "123", reserved)
+        path = filesystem._unique_output_path(tmp_path, "Title", "123", reserved)
         try:
             assert path.name == f"Title ({suffix}).pdf"
         finally:
-            core._release_output_path(path)
+            filesystem._release_output_path(path)
     cancel = threading.Event()
     cancel.set()
     with pytest.raises(core.CancelledError):
-        core._unique_output_path(tmp_path, "Title", "123", reserved, cancel=cancel)
+        filesystem._unique_output_path(tmp_path, "Title", "123", reserved, cancel=cancel)
     assert link.is_symlink()

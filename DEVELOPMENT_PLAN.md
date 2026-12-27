@@ -277,7 +277,7 @@ scribd_dwlder/
 
 **Done when** the behavior tests run against the still-unmoved code and catch a deliberately changed public signature or missing entry point during local verification.
 
-### [ ] C24 · refactor · Centralize filesystem transactions
+### [x] C24 · refactor · Centralize filesystem transactions
 
 1. Move default directory lookup, filename sanitization, destination validation, normalization, reservations, source aliases, sibling temporary creation and publication to filesystem.py. Keep the existing lock and reservation set unique across direct and batch calls.
 2. Expose distinct operations for automatic no-overwrite publication and intentional replacement of a chosen non-source path. Centralize ownership and cleanup, including exceptions before assembly. Keep platform-specific recursive deletion in tempclean.py.

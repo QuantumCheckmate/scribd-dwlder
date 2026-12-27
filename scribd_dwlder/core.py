@@ -19,16 +19,16 @@ How it works
 from __future__ import annotations
 
 import base64
-import io
 import hashlib
 import html as html_mod
+import io
 import json
 import math
 import os
 import re
+import select
 import shutil
 import signal
-import select
 import socket
 import subprocess
 import sys
@@ -47,29 +47,32 @@ from urllib.parse import urljoin
 
 import pymupdf
 import requests
-from urllib3 import connectionpool
 from curl_cffi import requests as cffi_requests
+from urllib3 import connectionpool
 
+from . import filesystem
+from .filesystem import default_download_dir as default_download_dir
+from .filesystem import sanitize_filename as sanitize_filename
 from .htmlsafe import (
     is_safe_scribd_url,
     sanitize_font_css,
     sanitize_page_html,
 )
+from .models import _check_cancel
 from .i18n import t
+
 # The data models and exceptions live in scribd_dwlder.models.  The redundant
 # ``as`` aliases mark them as intentional re-exports so the CLI, the GUI and
 # the tests can keep importing these names from this module.
-from .models import (
-    BatchDownloadItem as BatchDownloadItem,
-    BatchDownloadSummary as BatchDownloadSummary,
-    CancelledError as CancelledError,
-    DownloadError as DownloadError,
-    DownloadJob as DownloadJob,
-    DownloadOptions as DownloadOptions,
-    DownloadResult as DownloadResult,
-    FontDef as FontDef,
-    Page as Page,
-)
+from .models import BatchDownloadItem as BatchDownloadItem
+from .models import BatchDownloadSummary as BatchDownloadSummary
+from .models import CancelledError as CancelledError
+from .models import DownloadError as DownloadError
+from .models import DownloadJob as DownloadJob
+from .models import DownloadOptions as DownloadOptions
+from .models import DownloadResult as DownloadResult
+from .models import FontDef as FontDef
+from .models import Page as Page
 from .pdfworker import check_pdf_cancel, pdf_worker
 from .tempclean import rmtree_force
 
@@ -103,10 +106,6 @@ class _CombinedCancel:
 def _noop(*_args, **_kwargs) -> None:
     pass
 
-
-# ---------------------------------------------------------------------------
-# URL handling
-# ---------------------------------------------------------------------------
 
 _SCRIBD_URL_RE = re.compile(
     r"(?:https?://)?((?:[\w-]+\.)*scribd\.com)(/(?:doc|document|read|embeds)/\d+[^\s?#]*)(?:[?#]\S*)?",
@@ -170,47 +169,6 @@ def extract_scribd_links(text: str) -> list[str]:
                 found.append(url)
     return found
 
-
-_RESERVED_WINDOWS_NAMES = {
-    "CON", "PRN", "AUX", "NUL",
-    *(f"COM{i}" for i in range(1, 10)),
-    *(f"LPT{i}" for i in range(1, 10)),
-}
-_INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-
-
-def sanitize_filename(title: str, fallback: str) -> str:
-    """Turn a document title into a safe file name (without extension)."""
-    name = html_mod.unescape(title or "").strip()
-    name = re.sub(r"(?i)\.pdf\s*$", "", name)
-    name = _INVALID_FILENAME_CHARS.sub(" ", name)
-    name = re.sub(r"\s+", " ", name).strip(" .")
-    if not name:
-        name = fallback
-    if name.split(".")[0].upper() in _RESERVED_WINDOWS_NAMES:
-        name = "_" + name
-    if len(name) > 120:
-        name = name[:120].rstrip(" .")
-    # Leave room for collision and temporary suffixes on byte-limited filesystems.
-    name = name.encode("utf-8")[:200].decode("utf-8", errors="ignore").rstrip(" .")
-    return name or fallback
-
-
-def default_download_dir() -> str:
-    """Best default output folder for this machine."""
-    home = Path.home()
-    for candidate in (home / "Downloads", home / "Documents"):
-        try:
-            if candidate.is_dir():
-                return str(candidate)
-        except OSError:
-            pass
-    return str(home)
-
-
-# ---------------------------------------------------------------------------
-# Document page parsing
-# ---------------------------------------------------------------------------
 
 _ADD_PAGE_RE = re.compile(r"docManager\.addPage\(\s*\{(.*?)\}\s*\);", re.S)
 _ADD_FONT_RE = re.compile(
@@ -357,10 +315,6 @@ def parse_document_html(
     )
 
 
-# ---------------------------------------------------------------------------
-# HTTP helpers
-# ---------------------------------------------------------------------------
-
 _thread_local = threading.local()
 
 
@@ -441,11 +395,6 @@ def _http() -> requests.Session:
         )
         _thread_local.session = session
     return session
-
-
-def _check_cancel(cancel: threading.Event) -> None:
-    if cancel.is_set():
-        raise CancelledError()
 
 
 def _require_safe_asset_url(url: str) -> None:
@@ -793,10 +742,6 @@ def _fetch_page_body(
     )
 
 
-# ---------------------------------------------------------------------------
-# Image extraction / downloading
-# ---------------------------------------------------------------------------
-
 _IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
 _ATTR_ORIG_RE = re.compile(r'(?<![\w-])orig\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
 _ATTR_SRC_RE = re.compile(r'(?<![\w-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
@@ -1000,10 +945,6 @@ def rewrite_images(body_html: str, downloaded: dict[str, str]) -> str:
     return _IMG_TAG_RE.sub(repl, body_html)
 
 
-# ---------------------------------------------------------------------------
-# Page HTML preparation
-# ---------------------------------------------------------------------------
-
 _NEWPAGE_OPEN_RE = re.compile(r"<div\b[^>]*\bclass\s*=\s*[\"'][^\"']*\bnewpage\b[^>]*>", re.I)
 
 
@@ -1115,10 +1056,6 @@ def _prepare_page_body(body: str, page: Page) -> None:
     )
     page.is_html = not direct_image
 
-
-# ---------------------------------------------------------------------------
-# Fonts and CSS used by the headless browser renderer
-# ---------------------------------------------------------------------------
 
 def _fetch_font_group(
     keys: list[str],
@@ -1299,10 +1236,6 @@ def _build_base_css() -> str:
         )
     return "\n".join(rules)
 
-
-# ---------------------------------------------------------------------------
-# Browser detection / headless rendering
-# ---------------------------------------------------------------------------
 
 def _browser_candidates(explicit: Optional[str] = None):
     if explicit:
@@ -1832,140 +1765,6 @@ def _render_group(
     )
 
 
-# ---------------------------------------------------------------------------
-# PDF assembly
-# ---------------------------------------------------------------------------
-
-_OUTPUT_NAME_LOCK = threading.Lock()
-_ACTIVE_OUTPUT_NAMES: set[str] = set()
-
-
-def _output_name_key(path: Path) -> str:
-    return os.path.normcase(str(path))
-
-
-def _release_output_path(path: Path) -> None:
-    """Release this process's reservation for a download output path."""
-    with _OUTPUT_NAME_LOCK:
-        _ACTIVE_OUTPUT_NAMES.discard(_output_name_key(path))
-
-
-def _unique_output_path(
-    output_dir: Path,
-    title: str,
-    doc_id: str,
-    reserved_names: Optional[set[str]] = None,
-    output_name: Optional[str] = None,
-    cancel: threading.Event | None = None,
-) -> Path:
-    """Pick a non-existing PDF path, reserving it for parallel downloads.
-
-    By default the document title is used.  When ``output_name`` is given,
-    that user-chosen name is sanitized and used instead.
-    """
-    if reserved_names is None:
-        reserved_names = set()
-    default_name = sanitize_filename(title, f"scribd-document-{doc_id}")
-    if output_name is not None and str(output_name).strip():
-        name = sanitize_filename(str(output_name), default_name)
-    else:
-        name = default_name
-    with _OUTPUT_NAME_LOCK:
-        candidate = output_dir / f"{name}.pdf"
-        counter = 2
-        while (
-            os.path.lexists(candidate)
-            or _output_name_key(candidate) in reserved_names
-            or _output_name_key(candidate) in _ACTIVE_OUTPUT_NAMES
-        ):
-            if cancel is not None:
-                _check_cancel(cancel)
-            candidate = output_dir / f"{name} ({counter}).pdf"
-            counter += 1
-        key = _output_name_key(candidate)
-        reserved_names.add(key)
-        # Keep the reservation until the completed temporary PDF is published.
-        # A shared set supplied by a batch cannot protect separate direct calls.
-        _ACTIVE_OUTPUT_NAMES.add(key)
-        return candidate
-
-
-def _create_sibling_temp(output_path: Path) -> Path:
-    """Exclusively create a unique temporary file beside ``output_path``."""
-    fd, name = tempfile.mkstemp(
-        dir=str(output_path.parent),
-        prefix=".scribd-",
-        suffix=".part",
-    )
-    os.close(fd)
-    return Path(name)
-
-
-def _cleanup_owned_temp(path: Optional[Path]) -> None:
-    """Remove only a temporary path created by this operation."""
-    if path is None:
-        return
-    try:
-        path.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError:
-        pass
-
-
-def _paths_alias(first: Path, second: Path) -> bool:
-    """Return whether two paths name the same file, including hard links."""
-    try:
-        if os.path.normcase(str(first.resolve(strict=False))) == os.path.normcase(
-            str(second.resolve(strict=False))
-        ):
-            return True
-    except (OSError, RuntimeError):
-        pass
-    try:
-        return first.samefile(second)
-    except (OSError, ValueError):
-        return False
-
-
-def _reject_source_aliases(
-    output_path: Path,
-    sources: Sequence[Path],
-    temp_path: Optional[Path] = None,
-) -> None:
-    """Do not let an output or its temporary file replace any source PDF."""
-    targets = [output_path] if temp_path is None else [output_path, temp_path]
-    if any(_paths_alias(source, target) for source in sources for target in targets):
-        raise DownloadError(t("pdf.source_alias"))
-
-
-def _publish_download_no_replace(temp_path: Path, final_path: Path) -> bool:
-    """Atomically publish a complete download without clobbering a new file.
-
-    A hard link gives an atomic create-if-absent operation on the same filesystem.
-    Windows rename is a no-replace fallback for filesystems without hard links.
-    ``False`` means another file won the destination name.
-    """
-    try:
-        os.link(temp_path, final_path)
-    except FileExistsError:
-        return False
-    except OSError:
-        if os.name != "nt":
-            raise
-        try:
-            os.rename(temp_path, final_path)
-        except FileExistsError:
-            return False
-        return True
-    try:
-        temp_path.unlink()
-    except OSError:
-        # The complete final link already exists; cleanup remains best-effort.
-        pass
-    return True
-
-
 @pdf_worker
 def _assemble_pdf(
     final_path: Path,
@@ -2079,10 +1878,6 @@ def _assemble_pdf(
         except Exception:
             pass
 
-
-# ---------------------------------------------------------------------------
-# Main entry point
-# ---------------------------------------------------------------------------
 
 _BASE_CSS = _build_base_css()
 
@@ -2463,10 +2258,10 @@ def download_document(
         _check_cancel(cancel)
         if reserved_names is None:
             reserved_names = set()
-        final_path = _unique_output_path(
+        final_path = filesystem._unique_output_path(
             out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
         )
-        part_path = _create_sibling_temp(final_path)
+        part_path = filesystem._create_sibling_temp(final_path)
         progress(94.0, t("doc.assembling_progress"))
         try:
             _assemble_pdf(
@@ -2483,17 +2278,17 @@ def download_document(
                 sum(path.stat().st_size for path in temp_dir.rglob("*") if path.is_file())
             )
             _check_cancel(cancel)
-            while not _publish_download_no_replace(part_path, final_path):
+            while not filesystem._publish_download_no_replace(part_path, final_path):
                 # Another process may have selected the same name while this
                 # download was running.  Keep its file and take the next suffix.
-                _release_output_path(final_path)
+                filesystem._release_output_path(final_path)
                 final_path = None
                 _check_cancel(cancel)
-                final_path = _unique_output_path(
+                final_path = filesystem._unique_output_path(
                     out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
                 )
         finally:
-            _cleanup_owned_temp(part_path)
+            filesystem._cleanup_owned_temp(part_path)
 
         elapsed = time.monotonic() - started
         try:
@@ -2523,9 +2318,9 @@ def download_document(
         if executor is not None:
             _shutdown_executor(executor)
             executor = None
-        _cleanup_owned_temp(part_path)
+        filesystem._cleanup_owned_temp(part_path)
         if final_path is not None:
-            _release_output_path(final_path)
+            filesystem._release_output_path(final_path)
         if profile_lock is not None:
             profile_lock.release()
         # Remove a private fallback profile if one was created.
@@ -2550,11 +2345,6 @@ def download_document(
                 rmtree_force(temp_dir)
             if temp_dir.exists():
                 log(t("doc.locked_files", path=temp_dir))
-
-
-# ---------------------------------------------------------------------------
-# PDF merge and page-range export
-# ---------------------------------------------------------------------------
 
 
 def parse_page_ranges(spec: str, page_count: int) -> list[int]:
@@ -2642,9 +2432,9 @@ def _export_pages(source, output_path, page_spec, title, reserved=None) -> Path:
             raise DownloadError(t("pages.missing", path=source_path))
         out_path.parent.mkdir(parents=True, exist_ok=True)
         if reserved is None:
-            _reject_source_aliases(out_path, [source_path])
-        part_path = _create_sibling_temp(out_path)
-        _reject_source_aliases(part_path, [source_path])
+            filesystem._reject_source_aliases(out_path, [source_path])
+        part_path = filesystem._create_sibling_temp(out_path)
+        filesystem._reject_source_aliases(part_path, [source_path])
         with pymupdf.open(str(source_path)) as source_doc:
             indices = parse_page_ranges(page_spec, source_doc.page_count)
             output_doc = pymupdf.open()
@@ -2662,16 +2452,15 @@ def _export_pages(source, output_path, page_spec, title, reserved=None) -> Path:
                 output_doc.close()
         check_pdf_cancel()
         if reserved is None:
-            _reject_source_aliases(out_path, [source_path])
-            os.replace(part_path, out_path)
+            filesystem.publish_replacement(part_path, out_path, [source_path])
         else:
             base = out_path
             number = 1
             while True:
                 check_pdf_cancel()
                 if (not os.path.lexists(out_path)
-                        and not any(_paths_alias(out_path, p) for p in reserved)
-                        and _publish_download_no_replace(part_path, out_path)):
+                        and not any(filesystem._paths_alias(out_path, p) for p in reserved)
+                        and filesystem._publish_download_no_replace(part_path, out_path)):
                     break
                 number += 1
                 out_path = base.with_name(f"{base.stem} ({number}){base.suffix}")
@@ -2680,7 +2469,7 @@ def _export_pages(source, output_path, page_spec, title, reserved=None) -> Path:
     except Exception as exc:
         raise DownloadError(t("pages.failed", error=exc)) from exc
     finally:
-        _cleanup_owned_temp(part_path)
+        filesystem._cleanup_owned_temp(part_path)
     return out_path
 
 
@@ -2751,9 +2540,9 @@ def merge_pdfs(
 
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        _reject_source_aliases(out_path, sources)
-        part_path = _create_sibling_temp(out_path)
-        _reject_source_aliases(out_path, sources, part_path)
+        filesystem._reject_source_aliases(out_path, sources)
+        part_path = filesystem._create_sibling_temp(out_path)
+        filesystem._reject_source_aliases(out_path, sources, part_path)
         merged = pymupdf.open()
         try:
             toc: list[list[object]] = []
@@ -2809,19 +2598,15 @@ def merge_pdfs(
         finally:
             merged.close()
         check_pdf_cancel()
-        os.replace(part_path, out_path)
+        filesystem.publish_replacement(part_path, out_path, sources)
     except (DownloadError, CancelledError):
         raise
     except Exception as exc:
         raise DownloadError(t("merge.failed", error=exc)) from exc
     finally:
-        _cleanup_owned_temp(part_path)
+        filesystem._cleanup_owned_temp(part_path)
     return out_path
 
-
-# ---------------------------------------------------------------------------
-# Multiple documents
-# ---------------------------------------------------------------------------
 
 def _coerce_jobs(
     jobs: Sequence[
@@ -2844,20 +2629,6 @@ def _coerce_jobs(
             url, out = job  # type: ignore[misc]
             result.append(DownloadJob(url, out))
     return result
-
-
-def _check_output_dir(output_dir: str | os.PathLike) -> Path:
-    out_dir = Path(output_dir).expanduser()
-    try:
-        out_dir = out_dir.resolve()
-        out_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        raise DownloadError(
-            t("doc.output_error", path=out_dir, error=exc)
-        ) from exc
-    if not out_dir.is_dir():
-        raise DownloadError(t("doc.output_not_folder", path=out_dir))
-    return out_dir
 
 
 def download_documents(
@@ -2920,11 +2691,11 @@ def download_documents(
     prepared: list[tuple[int, str, Path, Optional[str]]] = []
     errors: dict[int, str] = {}
     default_dir_text = (
-        os.fspath(output_dir) if output_dir is not None else default_download_dir()
+        os.fspath(output_dir) if output_dir is not None else filesystem.default_download_dir()
     )
     resolved_default: Optional[Path] = None
     try:
-        resolved_default = _check_output_dir(default_dir_text)
+        resolved_default = filesystem._check_output_dir(default_dir_text)
     except DownloadError:
         resolved_default = None
 
@@ -2944,7 +2715,7 @@ def download_documents(
             if job.output_dir is None and resolved_default is not None:
                 target = resolved_default
             else:
-                target = _check_output_dir(target_text)
+                target = filesystem._check_output_dir(target_text)
         except DownloadError as exc:
             errors[index] = str(exc)
             status(index, t("batch.invalid_folder"))

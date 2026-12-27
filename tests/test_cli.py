@@ -12,7 +12,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from scribd_dwlder import cli
+from scribd_dwlder import cli, filesystem
 from scribd_dwlder.i18n import get_language, set_language
 
 
@@ -465,7 +465,8 @@ def test_post_action_interruption_stops_later_work_and_restores_signal(tmp_path)
 
 def test_reserved_merge_name_and_late_export_collision(tmp_path, monkeypatch):
     import pymupdf
-    from scribd_dwlder import core, i18n
+
+    from scribd_dwlder import i18n
 
     monkeypatch.chdir(tmp_path)
     sources = [tmp_path / "1.pdf", tmp_path / "2.pdf"]
@@ -474,7 +475,7 @@ def test_reserved_merge_name_and_late_export_collision(tmp_path, monkeypatch):
             pdf.new_page().insert_text((50, 50), path.name)
             pdf.save(path)
     before = [p.read_bytes() for p in sources]
-    publish = core._publish_download_no_replace
+    publish = filesystem._publish_download_no_replace
     previous = i18n.get_language()
     try:
         for lang in ("en", "ro", "fr", "de"):
@@ -490,7 +491,7 @@ def test_reserved_merge_name_and_late_export_collision(tmp_path, monkeypatch):
                     late.append(output)
                 return publish(part, output)
 
-            with patch.object(core, "_publish_download_no_replace", side_effect=collide):
+            with patch.object(filesystem, "_publish_download_no_replace", side_effect=collide):
                 assert cli._apply_output_actions(sources, str(target), "1") == 0
             assert second.read_bytes() == b"already present"
             assert late[0].read_bytes() == b"late arrival"

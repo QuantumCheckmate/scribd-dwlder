@@ -10,6 +10,7 @@ re-exports every name defined here, so existing
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -157,3 +158,8 @@ class BatchDownloadSummary:
     @property
     def ok(self) -> bool:
         return not self.failed and not self.cancelled and not self.cancelled_items
+
+
+def _check_cancel(cancel: threading.Event) -> None:
+    if cancel.is_set():
+        raise CancelledError()
