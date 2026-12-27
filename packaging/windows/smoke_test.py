@@ -73,6 +73,34 @@ def _bundle_version(bundle_dir: Path) -> str:
     return version.strip()
 
 
+def _verify_pdf(payload: bytes) -> None:
+    import pymupdf
+
+    with pymupdf.open(stream=payload, filetype="pdf") as doc:
+        if len(doc) != 2:
+            raise RuntimeError("Expected a scan followed by a text page")
+        scan, text = doc[0], doc[1]
+        images = scan.get_images()
+        if (not images or images[0][2:4] != (320, 240) or scan.get_text()
+                or scan.get_pixmap().pixel(120, 90)[2] < 220
+                or scan.get_pixmap().pixel(120, 90)[0] > 40):
+            raise RuntimeError("Frozen scan is missing or invalid")
+        if "Offline PDF marker" not in text.get_text():
+            raise RuntimeError("Frozen browser text is missing")
+        if scan.rect != pymupdf.Rect(0, 0, 240, 180) or text.rect != pymupdf.Rect(0, 0, 300, 225):
+            raise RuntimeError("Incorrect PDF dimensions")
+
+
+def _check_frozen_pdf(cli, base, environment):
+    result = subprocess.run([str(cli), "--offline-pdf-smoke"], cwd=base, env=environment,
+                            capture_output=True, timeout=120)
+    if result.returncode or not result.stdout.startswith(b"%PDF"):
+        raise RuntimeError(f"Frozen offline PDF failed ({result.returncode}): "
+                           + result.stderr[-3000:].decode(errors="replace"))
+    _verify_pdf(result.stdout)
+    print("Frozen scan and browser PDF verified.")
+
+
 def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
     cli = bundle_dir / "ScribdDownloaderCLI.exe"
     gui = bundle_dir / "ScribdPDFDownloader.exe"
@@ -124,6 +152,7 @@ def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
                 )
         print("Packaged CLI help and argument validation passed without network access.")
 
+        _check_frozen_pdf(cli, base, environment)
         process = subprocess.Popen(
             [str(gui)],
             cwd=base,

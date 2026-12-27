@@ -253,3 +253,15 @@ class WindowsPackagingConfigurationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_offline_pdf_diagnostic_uses_generated_content(tmp_path):
+    import runpy
+    import pytest
+    from scribd_dwlder import core
+
+    if not core.find_browser():
+        pytest.skip("No Chromium on test host")
+    entry = runpy.run_path(str(ROOT / "packaging/windows/cli_entry.py"))
+    with mock.patch.object(core, "_http_get", side_effect=AssertionError("unexpected HTTP")):
+        SMOKE._verify_pdf(entry["offline_pdf"]())

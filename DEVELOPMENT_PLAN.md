@@ -203,7 +203,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the example yields two distinct extracts plus the merged file in the requested location, both original files are unchanged, and the CLI reports only paths actually written.
 
-### [ ] C20 · test · Exercise PDF creation inside the frozen Windows application
+### [x] C20 · test · Exercise PDF creation inside the frozen Windows application
 
 1. Extend packaging/windows/smoke_test.py beyond startup, --version, help and invalid arguments. Generate a tiny licensed or synthetic scan and text fixture in an isolated location. Exercise the actual packaged entry point with an offline self-test path that uses the normal rendering and assembly functions and accepts no remote fixture addresses.
 2. Prefer a narrowly scoped diagnostic that generates its own fixed fixture and writes only to an operation-owned temporary directory. Keep ordinary user arguments, host restrictions and installed application startup unchanged. If a separate test harness is used, demonstrate that it loads the same frozen modules and native libraries as the release binary.
