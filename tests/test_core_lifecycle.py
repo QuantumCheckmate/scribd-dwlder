@@ -548,3 +548,20 @@ def test_profile_contention_releases_owned_directories(tmp_path, monkeypatch):
         assert not second.exists() and shared.is_dir()
     with renderer.profile_lease() as again:
         assert again == shared
+
+
+def test_scheduler_ignores_late_item_callbacks(tmp_path):
+    from scribd_dwlder import batch
+
+    reports = []
+    delayed = []
+
+    def download(url, destination, **kwargs):
+        delayed.append(kwargs["progress"])
+        return _result(destination / "out.pdf")
+
+    result = batch.schedule(download, ["123"], tmp_path, progress=lambda *args: reports.append(args))
+    assert result.ok and reports[-1][2] == 100
+    before = reports.copy()
+    delayed[0](2, "late")
+    assert reports == before

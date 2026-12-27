@@ -325,7 +325,7 @@ scribd_dwlder/
 
 **Done when** a failed print releases the lease and helper processes, scans need no browser, and two overlapping documents can render independently.
 
-### [ ] C30 · refactor · Separate scheduling and progress from downloads
+### [x] C30 · refactor · Separate scheduling and progress from downloads
 
 1. Move job coercion, validation, per-item cancellation, pause, bounded submission, summary ordering and progress aggregation into batch.py. Pass the single-document operation explicitly from core.py. Place a shared bounded iterator in a neutral helper only if both callers need it.
 2. Keep callback computation thread-safe. Deliver callbacks outside internal locks, preserve 1-based job indices and terminal accounting, and prevent late events from changing a completed item. A paused batch must let active jobs finish and honor cancellation of queued jobs.

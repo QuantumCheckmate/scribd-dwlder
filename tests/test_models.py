@@ -10,7 +10,7 @@ from unittest import mock
 import pytest
 
 import scribd_dwlder
-from scribd_dwlder import core, models
+from scribd_dwlder import batch, core, models
 
 REEXPORTED_NAMES = (
     "DownloadError",
@@ -341,7 +341,7 @@ def test_coerce_jobs_keeps_instances_and_wraps_urls_and_tuples(tmp_path: Path):
     existing = models.DownloadJob("111", tmp_path, "named")
     jobs = [existing, "222", ("333", tmp_path), ("444", tmp_path, "custom"), ("555", None)]
 
-    coerced = core._coerce_jobs(jobs)
+    coerced = batch._coerce_jobs(jobs)
 
     assert coerced is not jobs
     assert coerced == [

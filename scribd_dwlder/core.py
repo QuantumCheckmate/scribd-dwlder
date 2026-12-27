@@ -22,7 +22,6 @@ import os
 import tempfile
 import threading
 import time
-import traceback
 from concurrent.futures import (
     FIRST_COMPLETED,
     ThreadPoolExecutor,
@@ -31,7 +30,7 @@ from concurrent.futures import (
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
-from . import assets, filesystem, network, parsing, pdf, renderer
+from . import assets, batch, filesystem, network, parsing, pdf, renderer
 from .assets import download_image as download_image
 from .assets import fetch_font_css as fetch_font_css
 from .assets import rewrite_images as rewrite_images
@@ -72,24 +71,6 @@ from .pdf import merge_pdfs as merge_pdfs
 from .pdf import parse_page_ranges as parse_page_ranges
 from .renderer import find_browser as find_browser
 from .tempclean import rmtree_force
-
-
-class _CombinedCancel:
-    """Cancel view that is signalled by any of several events."""
-
-    def __init__(self, *events: threading.Event) -> None:
-        self._events = events
-
-    def is_set(self) -> bool:
-        return any(event.is_set() for event in self._events)
-
-    def set(self) -> None:
-        for event in self._events:
-            event.set()
-
-
-def _noop(*_args, **_kwargs) -> None:
-    pass
 
 
 def _fetch_document_html(
@@ -252,8 +233,8 @@ def download_document(
     (the document title); ``None`` or an empty value uses the default.
     """
     options = options or DownloadOptions()
-    progress = progress or _noop
-    log = log or _noop
+    progress = progress or batch._noop
+    log = log or batch._noop
     cancel = cancel_event or threading.Event()
     started = time.monotonic()
     response_budget = network._ByteBudget(options.max_document_bytes, "doc.response_budget")
@@ -472,7 +453,7 @@ def download_document(
             )
             with renderer.profile_lease() as profile_dir:
                 rendered_pages = 0
-                for batch_index, batch in enumerate(batches, 1):
+                for batch_index, group in enumerate(batches, 1):
                     _check_cancel(cancel)
                     progress(
                         58.0 + 34.0 * rendered_pages / len(html_pages),
@@ -483,7 +464,7 @@ def download_document(
                         ),
                     )
                     rendered_map = renderer._render_group(
-                        batch,
+                        group,
                         f"b{batch_index:03d}",
                         temp_dir,
                         browser,
@@ -494,7 +475,7 @@ def download_document(
                     )
                     _check_cancel(cancel)
                     rendered.update(rendered_map)
-                    rendered_pages += len(batch)
+                    rendered_pages += len(group)
                     progress(
                         58.0 + 34.0 * rendered_pages / len(html_pages),
                         t(
@@ -585,29 +566,6 @@ def download_document(
                 log(t("doc.locked_files", path=temp_dir))
 
 
-def _coerce_jobs(
-    jobs: Sequence[
-        DownloadJob
-        | str
-        | tuple[str, Optional[str | os.PathLike]]
-        | tuple[str, Optional[str | os.PathLike], Optional[str]]
-    ],
-) -> list[DownloadJob]:
-    result: list[DownloadJob] = []
-    for job in jobs:
-        if isinstance(job, DownloadJob):
-            result.append(job)
-        elif isinstance(job, str):
-            result.append(DownloadJob(job))
-        elif len(job) >= 3:
-            url, out, name = job[0], job[1], job[2]  # type: ignore[misc]
-            result.append(DownloadJob(url, out, name))
-        else:
-            url, out = job  # type: ignore[misc]
-            result.append(DownloadJob(url, out))
-    return result
-
-
 def download_documents(
     jobs: Sequence[
         DownloadJob
@@ -650,313 +608,7 @@ def download_documents(
     - ``log(index, message)`` - log line for document ``index`` (1-based)
     - ``status(index, message)`` - latest status line of document ``index``
     """
-    options = options or DownloadOptions()
-    progress = progress or _noop
-    log = log or _noop
-    status = status or _noop
-    item_progress = item_progress or _noop
-    cancel = cancel_event or threading.Event()
-    item_cancels = item_cancel_events or {}
-    started = time.monotonic()
-
-    normalized_jobs = _coerce_jobs(jobs)
-    total_jobs = len(normalized_jobs)
-    if total_jobs == 0:
-        raise DownloadError(t("batch.empty"))
-
-    # Validate URLs and output folders before starting any worker.
-    prepared: list[tuple[int, str, Path, Optional[str]]] = []
-    errors: dict[int, str] = {}
-    default_dir_text = (
-        os.fspath(output_dir) if output_dir is not None else filesystem.default_download_dir()
+    return batch.schedule(
+        download_document, jobs, output_dir, options, progress, log, status,
+        item_progress, cancel_event, pause_event, item_cancel_events,
     )
-    resolved_default: Optional[Path] = None
-    try:
-        resolved_default = filesystem._check_output_dir(default_dir_text)
-    except DownloadError:
-        resolved_default = None
-
-    for index, job in enumerate(normalized_jobs, 1):
-        try:
-            url, _doc_id = parsing.normalize_scribd_url(job.url)
-        except DownloadError as exc:
-            errors[index] = str(exc)
-            status(index, t("batch.invalid_link"))
-            continue
-        target_text = (
-            os.fspath(job.output_dir)
-            if job.output_dir is not None
-            else default_dir_text
-        )
-        try:
-            if job.output_dir is None and resolved_default is not None:
-                target = resolved_default
-            else:
-                target = filesystem._check_output_dir(target_text)
-        except DownloadError as exc:
-            errors[index] = str(exc)
-            status(index, t("batch.invalid_folder"))
-            continue
-        prepared.append((index, url, target, job.output_name))
-
-    items: dict[int, BatchDownloadItem] = {}
-    for index, job in enumerate(normalized_jobs, 1):
-        target_text = (
-            os.fspath(job.output_dir)
-            if job.output_dir is not None
-            else default_dir_text
-        )
-        if index in errors:
-            # If the URL itself is invalid the folder may still be valid; show
-            # a useful path in the result.
-            items[index] = BatchDownloadItem(
-                url=job.url, output_dir=target_text, error=errors[index]
-            )
-        else:
-            items[index] = BatchDownloadItem(url=job.url, output_dir=target_text)
-            if job.output_dir is None and resolved_default is not None:
-                items[index].output_dir = str(resolved_default)
-
-    if not prepared:
-        summary = BatchDownloadSummary(
-            items=[items[i] for i in range(1, total_jobs + 1)],
-            elapsed=time.monotonic() - started,
-            cancelled=False,
-        )
-        return summary
-
-    percents: dict[int, float] = {i: 0.0 for i in range(1, total_jobs + 1)}
-    terminal: set[int] = set(errors)
-    active: set[int] = set()
-    last_status: dict[int, str] = {}
-    last_item_emit: dict[int, tuple[float, int]] = {}
-    state_lock = threading.Lock()
-    reserved_names: set[str] = set()
-    last_progress_emit = [0.0, -1]  # [monotonic timestamp, overall int percent]
-
-    def report_progress(
-        index: int,
-        percent: float,
-        message: str,
-        *,
-        is_terminal: bool = False,
-    ) -> None:
-        now = time.monotonic()
-        clamped = max(0.0, min(100.0, float(percent)))
-        with state_lock:
-            if index in terminal and not is_terminal:
-                return
-            percents[index] = clamped
-            if is_terminal:
-                active.discard(index)
-                terminal.add(index)
-            # Every item has one fixed share.  Terminal items count as complete;
-            # only active items contribute a fractional in-progress share.
-            overall = 100.0 * (
-                len(terminal)
-                + sum(percents[i] / 100.0 for i in active if i not in terminal)
-            ) / total_jobs
-            changed_status = bool(message) and last_status.get(index) != message
-            if changed_status:
-                last_status[index] = message
-            overall_int = int(overall)
-            emit_progress = (
-                is_terminal
-                or overall_int != last_progress_emit[1]
-                or message == t("batch.done")
-                or now - last_progress_emit[0] >= 0.15
-            )
-            if emit_progress:
-                last_progress_emit[0] = now
-                last_progress_emit[1] = overall_int
-            prev_time, prev_int = last_item_emit.get(index, (-1.0, -1))
-            emit_item = bool(message) and (
-                message == t("batch.done")
-                or int(clamped) != prev_int
-                or now - prev_time >= 0.2
-            )
-            if emit_item:
-                last_item_emit[index] = (now, int(clamped))
-        if emit_item:
-            item_progress(index, clamped, message)
-        if changed_status:
-            status(index, message)
-        if emit_progress:
-            progress(index, total_jobs, overall, message)
-
-    def mark_active(index: int) -> None:
-        with state_lock:
-            if index not in terminal:
-                active.add(index)
-
-    def finish_progress(index: int, message: Optional[str] = None) -> None:
-        with state_lock:
-            current = percents[index]
-            status_message = (
-                message if message is not None else last_status.get(index, "")
-            )
-        report_progress(index, current, status_message, is_terminal=True)
-
-    def run_one(
-        index: int,
-        url: str,
-        target: Path,
-        output_name: Optional[str],
-        item_cancel: Optional[threading.Event] = None,
-    ) -> BatchDownloadItem:
-        if item_cancel is not None and item_cancel.is_set():
-            finish_progress(index)
-            return BatchDownloadItem(
-                url=url, output_dir=str(target), cancelled=True
-            )
-        doc_cancel = (
-            _CombinedCancel(cancel, item_cancel)
-            if item_cancel is not None
-            else cancel
-        )
-        try:
-            def doc_progress(percent: float, message: str) -> None:
-                report_progress(index, percent, message)
-
-            def doc_log(message: str) -> None:
-                log(index, message)
-
-            result = download_document(
-                url,
-                target,
-                options=options,
-                progress=doc_progress,
-                log=doc_log,
-                cancel_event=doc_cancel,
-                reserved_names=reserved_names,
-                output_name=output_name,
-            )
-            report_progress(index, 100.0, t("batch.done"), is_terminal=True)
-            return BatchDownloadItem(
-                url=url, output_dir=str(target), result=result
-            )
-        except CancelledError:
-            finish_progress(index)
-            return BatchDownloadItem(url=url, output_dir=str(target), cancelled=True)
-        except DownloadError as exc:
-            finish_progress(index)
-            log(index, t("batch.error_log", error=exc))
-            return BatchDownloadItem(url=url, output_dir=str(target), error=str(exc))
-        except Exception as exc:  # unexpected
-            finish_progress(index)
-            details = traceback.format_exc()
-            log(index, t("batch.unexpected_log", error=exc, details=details))
-            return BatchDownloadItem(
-                url=url,
-                output_dir=str(target),
-                error=t("batch.unexpected_error", error=exc),
-            )
-
-    workers = max(1, min(int(options.max_parallel), len(prepared)))
-    executor = ThreadPoolExecutor(max_workers=workers)
-    futures: dict = {}
-    next_pos = 0
-    try:
-        while next_pos < len(prepared) or futures:
-            if cancel.is_set():
-                break
-            if pause_event is None or not pause_event.is_set():
-                while len(futures) < workers and next_pos < len(prepared):
-                    index, url, target, output_name = prepared[next_pos]
-                    next_pos += 1
-                    if cancel.is_set():
-                        next_pos -= 1
-                        break
-                    item_event = item_cancels.get(index)
-                    if item_event is not None and item_event.is_set():
-                        finish_progress(index)
-                        items[index] = BatchDownloadItem(
-                            url=url,
-                            output_dir=str(target),
-                            cancelled=True,
-                        )
-                        continue
-                    log(index, t("batch.starting_log", url=url))
-                    status(index, t("batch.starting_status"))
-                    mark_active(index)
-                    future = executor.submit(
-                        run_one,
-                        index,
-                        url,
-                        target,
-                        output_name,
-                        item_event,
-                    )
-                    futures[future] = index
-            if not futures:
-                if cancel.is_set() or next_pos >= len(prepared):
-                    break
-                # Skip queued items that were cancelled individually while
-                # paused.  If nothing else is waiting, the batch can finish
-                # without needing a resume.
-                remaining_live = False
-                while next_pos < len(prepared):
-                    index, url, target, _output_name = prepared[next_pos]
-                    item_event = item_cancels.get(index)
-                    if item_event is None or not item_event.is_set():
-                        remaining_live = True
-                        break
-                    next_pos += 1
-                    finish_progress(index)
-                    items[index] = BatchDownloadItem(
-                        url=url,
-                        output_dir=str(target),
-                        cancelled=True,
-                    )
-                if not remaining_live:
-                    continue
-                # Paused with no active download: wait for resume or cancel.
-                time.sleep(0.05)
-                continue
-            done, _ = wait(
-                futures.keys(),
-                timeout=0.1,
-                return_when=FIRST_COMPLETED,
-            )
-            for future in done:
-                index = futures.pop(future)
-                try:
-                    items[index] = future.result()
-                except Exception as exc:
-                    finish_progress(index)
-                    items[index] = BatchDownloadItem(
-                        url=normalized_jobs[index - 1].url,
-                        output_dir=items[index].output_dir,
-                        error=t("batch.unexpected_error", error=exc),
-                    )
-    finally:
-        _shutdown_executor(executor)
-
-    # On global cancellation the scheduling loop stops consuming results, but
-    # shutdown above has nevertheless waited for every submitted worker.
-    # Collect their outcomes before marking only unsubmitted/cancelled work.
-    for future, index in futures.items():
-        if future.cancelled():
-            continue
-        try:
-            items[index] = future.result()
-        except Exception as exc:
-            finish_progress(index)
-            items[index] = BatchDownloadItem(
-                url=normalized_jobs[index - 1].url,
-                output_dir=items[index].output_dir,
-                error=t("batch.unexpected_error", error=exc),
-            )
-
-    if cancel.is_set():
-        for idx, item in items.items():
-            if item.result is None and item.error is None and not item.cancelled:
-                item.cancelled = True
-                finish_progress(idx)
-
-    summary = BatchDownloadSummary(
-        items=[items[i] for i in range(1, total_jobs + 1)],
-        elapsed=time.monotonic() - started,
-        cancelled=cancel.is_set(),
-    )
-    return summary

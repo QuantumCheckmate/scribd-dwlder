@@ -1,10 +1,10 @@
 # Development progress
 
-**29 / 41 steps**  ██████████████░░░░░░  **71%**
+**30 / 41 steps**  ███████████████░░░░░  **73%**
 
-Latest step · C29 · Encapsulate the Chromium lifecycle
+Latest step · C30 · Separate scheduling and progress from downloads
 
-Next · Separate scheduling and progress from downloads
+Next · Reduce core to public orchestration
 
 [Detailed checklist](DEVELOPMENT_PLAN.md) · [GitHub Actions](https://github.com/QuantumCheckmate/scribd-dwlder/actions) · [Published releases](https://github.com/QuantumCheckmate/scribd-dwlder/releases)
 
@@ -12,6 +12,6 @@ Next · Separate scheduling and progress from downloads
 |---|---|
 | 1.2.2 · Reliability | 12 / 12 |
 | 1.2.3 · GUI and PDF tools | 10 / 10 |
-| 1.3.0 · Architecture | 7 / 19 |
+| 1.3.0 · Architecture | 8 / 19 |
 
 Counts track implementation commits. Publication is verified separately after the tagged build. See [validation notes](VALIDATION.md).
