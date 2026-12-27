@@ -215,10 +215,6 @@ class ScribdDownloaderGUI:
         self.item_cancel_events: dict[int, threading.Event] = {}
 
         self.theme_name = DEFAULT_THEME
-        self._language_codes = {
-            name: code for code, name in LANGUAGES.items()
-        }
-        self._themed: list[tuple[tk.Widget, str, str]] = []
         self._log_entries: list[tuple[str, object, tuple[str, ...]]] = []
         self._status_spec = lambda: t("gui.ready_status")
 
@@ -227,7 +223,7 @@ class ScribdDownloaderGUI:
         )
         saved_theme = self._saved_settings.get("theme")
         self.theme_name = (
-            saved_theme if saved_theme in THEMES else DEFAULT_THEME
+            saved_theme if isinstance(saved_theme, str) and saved_theme in THEMES else DEFAULT_THEME
         )
         saved_language = DEFAULT_LANGUAGE
         try:
