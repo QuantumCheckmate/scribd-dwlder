@@ -93,7 +93,7 @@ Function StartInterpreter(ByVal interpreter)
     Else
         command = """" & interpreter & """ """ & runPy & """"
     End If
-    Err.Clear
+    On Error Resume Next
     shell.Run command, 0, False
     StartInterpreter = (Err.Number = 0)
 End Function
@@ -109,58 +109,63 @@ End If
 shell.CurrentDirectory = scriptDir
 
 Dim consoleCommands, launcherArgs
-Dim checkCode, checkCommand, returnCode, candidate, firstFound, notFound
-Dim healthyCandidate, started, process, interpreterPath, firstPath, healthyPath
+Dim checkCode, candidate, started, interpreterPath, firstPath, healthyPath
 consoleCommands = Array("python", "py")
 launcherArgs = Array("", " -3")
-healthyCandidate = -1
-firstFound = -1
 firstPath = ""
 healthyPath = ""
 started = False
 
 ' Check the actual environment before launching. The newest Python is not
 ' necessarily the one where the user installed the dependencies.
-checkCode = "import sys; print(sys.executable); sys.version_info >= (3, 10) or sys.exit(1); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
+checkCode = "import sys; from pathlib import Path; Path(sys.argv[1]).write_text(sys.executable, encoding='utf-16'); sys.version_info >= (3, 10) or sys.exit(1); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
 
-On Error Resume Next
+Function ProbeInterpreter(ByVal executable, ByRef interpreter)
+    Dim probeFile, output, command, returnCode
+    interpreter = ""
+    ProbeInterpreter = False
 
-For candidate = 0 To UBound(consoleCommands)
-    Err.Clear
-    checkCommand = consoleCommands(candidate) & launcherArgs(candidate) & " -c """ & checkCode & """"
-    Set process = shell.Exec(checkCommand)
-    notFound = (Err.Number <> 0)
-    If Not notFound Then
-        Do While process.Status = 0
-            WScript.Sleep 25
-        Loop
-        returnCode = process.ExitCode
-        interpreterPath = Trim(Replace(Replace(process.StdOut.ReadAll(), vbCr, ""), vbLf, ""))
-        If fso.FileExists(interpreterPath) Then
-            If firstFound < 0 Then
-                firstFound = candidate
-                firstPath = interpreterPath
-            End If
-            If returnCode = 0 Then
-                healthyCandidate = candidate
-                healthyPath = interpreterPath
-                Exit For
+    ' Run can hide the console. Use a temporary file to retrieve sys.executable.
+    On Error Resume Next
+    probeFile = fso.BuildPath(fso.GetSpecialFolder(2), fso.GetTempName())
+    Set output = fso.CreateTextFile(probeFile, False)
+    If Err.Number <> 0 Then Exit Function
+    output.Close
+
+    command = executable & " -c """ & checkCode & """ """ & probeFile & """"
+    returnCode = shell.Run(command, 0, True)
+    If Err.Number = 0 Then
+        If fso.GetFile(probeFile).Size > 0 Then
+            Set output = fso.OpenTextFile(probeFile, 1, False, -1)
+            If Err.Number = 0 Then
+                interpreter = output.ReadAll()
+                output.Close
             End If
         End If
     End If
+    fso.DeleteFile probeFile
+    ProbeInterpreter = (returnCode = 0 And fso.FileExists(interpreter))
+End Function
+
+For candidate = 0 To UBound(consoleCommands)
+    If ProbeInterpreter(consoleCommands(candidate) & launcherArgs(candidate), interpreterPath) Then
+        healthyPath = interpreterPath
+        Exit For
+    End If
+    If firstPath = "" And fso.FileExists(interpreterPath) Then
+        firstPath = interpreterPath
+    End If
 Next
 
-If healthyCandidate >= 0 Then
+If healthyPath <> "" Then
     started = StartInterpreter(healthyPath)
 End If
 
 ' If every installed interpreter is missing something, launch the first
 ' available one so run.py can show the precise package/Tkinter/version error.
-If Not started And firstFound >= 0 And fso.FileExists(firstPath) Then
+If Not started And firstPath <> "" Then
     started = StartInterpreter(firstPath)
 End If
-
-On Error GoTo 0
 
 If Not started Then
     MsgBox PythonMissingMessage(scriptLang), vbCritical, "Scribd PDF Downloader"

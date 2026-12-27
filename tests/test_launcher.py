@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import venv
 from pathlib import Path
 from unittest import mock
 
@@ -19,15 +20,14 @@ class LauncherTests(unittest.TestCase):
     def test_vbs_probe_requires_runtime_imports(self) -> None:
         launcher = Path(__file__).parents[1] / "Scribd Downloader.vbs"
         probe = re.search(r'^checkCode = "([^"\n]+)"', launcher.read_text(), re.M)[1]
-        installed = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
-        if installed.returncode == 0:
-            self.assertEqual(Path(installed.stdout.strip()), Path(sys.executable))
-        missing = subprocess.run(
-            [sys.executable, "-S", "-c", probe], capture_output=True, text=True,
-        )
-        self.assertNotEqual(missing.returncode, 0)
-        self.assertIn("ModuleNotFoundError", missing.stderr)
-        self.assertEqual(Path(missing.stdout.strip()), Path(sys.executable))
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "interpreter.txt"
+            missing = subprocess.run(
+                [sys.executable, "-S", "-c", probe, str(output)], capture_output=True, text=True,
+            )
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("ModuleNotFoundError", missing.stderr)
+            self.assertEqual(Path(output.read_text(encoding="utf-16")), Path(sys.executable))
 
     def test_unsupported_python_is_reported_before_gui_import(self) -> None:
         with (
@@ -93,33 +93,44 @@ class LauncherTests(unittest.TestCase):
         self.assertIn(r"C:\Python312\python.exe", message)
         self.assertIn("-m pip install -r requirements.txt", message)
 
-    @unittest.skipUnless(sys.platform.startswith("win"), "requires cscript on Windows")
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows Script Host")
     def test_vbs_launches_sibling_of_health_checked_interpreter(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            interpreter_dir = root / "mixed installation"
-            interpreter_dir.mkdir()
-            fake_console = interpreter_dir / "python.exe"
-            fake_windowless = interpreter_dir / "pythonw.exe"
-            os.link(sys.executable, fake_console)
-            os.link(Path(sys.executable).with_name("pythonw.exe"), fake_windowless)
-            (interpreter_dir / "python.cmd").write_text(
-                f"@echo off\r\necho {fake_console}\r\nexit /b 0\r\n",
-                encoding="ascii",
+            installation = root / "Python d'essai é"
+            venv.create(installation, with_pip=False)
+            interpreter_dir = installation / "Scripts"
+            # Isolate interpreter selection from the host's installed dependencies.
+            (root / "sitecustomize.py").write_text(
+                "import ctypes, sys, types\n"
+                "from pathlib import Path\n"
+                "if sys.argv[0] == '-c':\n"
+                "    console = ctypes.windll.kernel32.GetConsoleWindow\n"
+                "    console.restype = ctypes.c_void_p\n"
+                "    is_visible = ctypes.windll.user32.IsWindowVisible\n"
+                "    is_visible.argtypes = (ctypes.c_void_p,)\n"
+                "    visible = is_visible(console())\n"
+                "    Path('probe.txt').write_text(str(visible), encoding='utf-8')\n"
+                "for name in ('tkinter', 'curl_cffi', 'pymupdf', 'requests', 'PIL'):\n"
+                "    sys.modules[name] = types.ModuleType(name)\n",
+                encoding="utf-8",
             )
             marker = root / "launched.txt"
             (root / "run.py").write_text(
-                "import os\nfrom pathlib import Path\n"
-                f"Path({str(marker)!r}).write_text(str(os.getpid()), encoding='utf-8')\n",
+                "import os, sys\nfrom pathlib import Path\n"
+                "Path('launched.tmp').write_text(\n"
+                "    f'{os.getpid()}\\n{os.getppid()}\\n{sys.executable}', encoding='utf-8')\n"
+                "Path('launched.tmp').rename('launched.txt')\n",
                 encoding="utf-8",
             )
             launcher = root / "Scribd Downloader.vbs"
             shutil.copyfile(Path(__file__).parents[1] / launcher.name, launcher)
             environment = os.environ.copy()
             environment["PATH"] = str(interpreter_dir) + os.pathsep + environment["PATH"]
+            environment["PYTHONPATH"] = str(root)
 
             result = subprocess.run(
-                ["cscript", "//nologo", str(launcher)],
+                ["wscript", "//b", str(launcher)],
                 cwd=root,
                 env=environment,
                 capture_output=True,
@@ -131,14 +142,26 @@ class LauncherTests(unittest.TestCase):
             deadline = time.monotonic() + 15
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.1)
-            pid = int(marker.read_text(encoding="utf-8"))
-            import ctypes
+            self.assertTrue(marker.exists(), "the launcher did not start run.py")
+            pid, parent_pid, launched_interpreter = marker.read_text(encoding="utf-8").splitlines()
+            # Windows venv executables can keep a redirector running until Python exits.
+            from ctypes import WinDLL, wintypes
 
-            kernel32 = ctypes.windll.kernel32
-            handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
-            if handle:
-                self.assertEqual(kernel32.WaitForSingleObject(handle, 15000), 0)
-                kernel32.CloseHandle(handle)
+            kernel32 = WinDLL("kernel32")
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+            kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+            for process_id in (pid, parent_pid):
+                handle = kernel32.OpenProcess(0x00100000, False, int(process_id))  # SYNCHRONIZE
+                if handle:
+                    try:
+                        self.assertEqual(kernel32.WaitForSingleObject(handle, 15000), 0)
+                    finally:
+                        kernel32.CloseHandle(handle)
+            self.assertEqual((root / "probe.txt").read_text(encoding="utf-8"), "0")
+            self.assertEqual(
+                Path(launched_interpreter), interpreter_dir / "pythonw.exe",
+            )
 
     def test_tk_failure_uses_native_windows_fallback_before_stderr(self) -> None:
         with (
