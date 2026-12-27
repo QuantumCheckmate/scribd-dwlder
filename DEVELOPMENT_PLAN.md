@@ -155,7 +155,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** each confirmed close saves and destroys at most once. No idle window is stranded with _closing set, and a different run cannot be cancelled by an old dialog.
 
-### [ ] C14 · fix · Keep queue actions reachable on short screens [M6]
+### [x] C14 · fix · Keep queue actions reachable on short screens [M6]
 
 1. Calculate the usable window area once for startup, saved geometry and the Advanced toggle. Clamp both size and position, including the title bar and taskbar allowance. Avoid enforcing 940 px as a lower bound on a 768 px screen.
 2. Reserve room for the table heading and at least one selectable row. Let the activity panel collapse or scroll. Wrap or stack tool rows when labels do not fit. Provide a scrollable container if essential controls still exceed the available area. Preserve selection, keyboard focus and access to cancel and pause.

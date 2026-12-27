@@ -149,7 +149,7 @@ DEFAULT_WORKERS = 8
 DEFAULT_BATCH_SIZE = DownloadOptions.batch_size
 DEFAULT_NAME_LABEL = "Default (document title)"
 MIN_WINDOW_WIDTH = 840
-MIN_WINDOW_HEIGHT = 940
+MIN_WINDOW_HEIGHT = 560
 DEFAULT_WINDOW_WIDTH = 1000
 DEFAULT_WINDOW_HEIGHT = 1000
 
@@ -303,6 +303,8 @@ class ScribdDownloaderGUI:
         self._retranslate()
         self.shared_folder_var.trace_add("write", self._on_shared_folder_changed)
         self._restore_queue(self._saved_settings.get("queue"))
+        if self.tasks:
+            self.root.after_idle(self._show_queue)
         self._prefill_from_clipboard()
         self._update_queue_controls()
         self._update_footer_buttons()
@@ -485,6 +487,7 @@ class ScribdDownloaderGUI:
         for task in self.tasks:
             self._refresh_task_row(task)
         self._render_log_entries()
+        self.root.after_idle(self._arrange_workspace)
         self._update_queue_controls()
         self._update_footer_buttons()
 
@@ -866,8 +869,8 @@ class ScribdDownloaderGUI:
         self.root.configure(bg=self._palette()["bg"])
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
-        available_w = max(640, screen_w - 80)
-        available_h = max(600, screen_h - 80)
+        available_w = max(1, screen_w - 40)
+        available_h = max(1, screen_h - 80)
         min_width = min(MIN_WINDOW_WIDTH, available_w)
         min_height = min(MIN_WINDOW_HEIGHT, available_h)
         self.root.minsize(min_width, min_height)
@@ -890,20 +893,32 @@ class ScribdDownloaderGUI:
                 saved_h = int(window.get("height", height))
             except (TypeError, ValueError):
                 saved_w = saved_h = 0
-            if saved_w >= MIN_WINDOW_WIDTH and saved_h >= MIN_WINDOW_HEIGHT:
+            if saved_w > 0 and saved_h > 0:
                 width, height = saved_w, saved_h
         width = min(max(width, min_width), available_w)
         height = min(max(height, min_height), available_h)
         x = max(0, (screen_w - width) // 2)
-        y = max(0, (screen_h - height) // 3)
+        y = max(0, (available_h - height) // 3)
         self.root.geometry(f"{width}x{height}+{x}+{y}")
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _build_ui(self) -> None:
-        outer = ttk.Frame(self.root, padding=(24, 20, 24, 18))
-        outer.grid(row=0, column=0, sticky="nsew")
+        # Keep transfer and PDF actions stationary while the workspace scrolls.
         self.root.grid_rowconfigure(0, weight=1)
         self.root.grid_columnconfigure(0, weight=1)
+        view = self.workspace_view = tk.Canvas(self.root, highlightthickness=0, bd=0)
+        view.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(self.root, command=view.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        sideways = ttk.Scrollbar(self.root, orient="horizontal", command=view.xview)
+        sideways.grid(row=1, column=0, sticky="ew")
+        sideways.grid_remove()
+        view.configure(yscrollcommand=scroll.set, xscrollcommand=sideways.set)
+        outer = ttk.Frame(view, padding=(12, 10))
+        item = view.create_window(0, 0, window=outer, anchor="nw")
+        dock = ttk.Frame(self.root, padding=(12, 0, 12, 8))
+        dock.grid(row=2, column=0, columnspan=2, sticky="ew")
+        dock.grid_columnconfigure(0, weight=1)
         outer.grid_columnconfigure(0, weight=1)
         outer.grid_rowconfigure(2, weight=3)  # download queue
         outer.grid_rowconfigure(4, weight=2)  # activity log
@@ -1278,7 +1293,7 @@ class ScribdDownloaderGUI:
             columns=("num", "link", "folder", "filename", "status", "progress"),
             show="headings",
             selectmode="extended",
-            height=5,
+            height=3,
             style="Queue.Treeview",
         )
         self.tree.heading("num", text="#")
@@ -1308,8 +1323,8 @@ class ScribdDownloaderGUI:
             self.tree.bind("<Button-2>", self._on_tree_right_click)
 
         # Download controls, overall progress, and current status.
-        transfer_card, transfer = self._make_card(outer, padding=(16, 14))
-        transfer_card.grid(row=3, column=0, sticky="ew", pady=(12, 0))
+        transfer_card, transfer = self._make_card(dock, padding=(12, 8))
+        transfer_card.grid(row=0, column=0, sticky="ew", pady=(4, 0))
         transfer.grid_columnconfigure(0, weight=1)
         action_row = self._card_frame(transfer)
         action_row.grid(row=0, column=0, sticky="ew")
@@ -1442,8 +1457,8 @@ class ScribdDownloaderGUI:
         self.log_scroll.grid(row=0, column=1, sticky="ns")
 
         # Finished-PDF actions and usage hint.
-        footer = ttk.Frame(outer)
-        footer.grid(row=5, column=0, sticky="ew", pady=(12, 0))
+        footer = ttk.Frame(dock)
+        footer.grid(row=1, column=0, sticky="ew", pady=(6, 0))
         footer.grid_columnconfigure(2, weight=1)
         self.open_pdf_btn = ttk.Button(
             footer, text=t("gui.open_pdf"), width=12, command=self._open_pdf
@@ -1470,7 +1485,73 @@ class ScribdDownloaderGUI:
         )
         self.footer_hint_label.grid(row=0, column=3, sticky="e")
 
+        def arrange(_event=None):
+            width = view.winfo_width()
+            needed = selection_tools.winfo_reqwidth() + maintenance_tools.winfo_reqwidth() + 84
+            stacked = needed > width
+            if int(maintenance_tools.grid_info()["row"]) != int(stacked):
+                maintenance_tools.grid_configure(
+                    row=int(stacked), column=int(not stacked), sticky="w" if stacked else "e",
+                    padx=0 if stacked else (12, 0), pady=(5, 0) if stacked else 0,
+                )
+            full_width = max(width, outer.winfo_reqwidth())
+            full_height = max(view.winfo_height(), outer.winfo_reqheight())
+            view.itemconfigure(item, width=full_width, height=full_height)
+            view.configure(scrollregion=(0, 0, full_width, full_height))
+            if full_width > width:
+                sideways.grid()
+            else:
+                sideways.grid_remove()
+            buttons = (self.download_btn, self.download_selected_btn, self.cancel_btn,
+                       self.pause_btn, self.percent_label)
+            wrap = sum(b.winfo_reqwidth() for b in buttons) + 100 > width
+            for i, button in enumerate(buttons[2:4]):
+                if int(button.grid_info()["row"]) != int(wrap):
+                    button.grid_configure(row=int(wrap), column=i if wrap else i + 2)
+            if footer.winfo_reqwidth() > width and self.footer_hint_label.winfo_manager():
+                self.footer_hint_label.grid_remove()
+            elif (not self.footer_hint_label.winfo_manager()
+                  and footer.winfo_reqwidth() + self.footer_hint_label.winfo_reqwidth() + 24 < width):
+                self.footer_hint_label.grid()
+            if self.tasks and _event and _event.widget is view:
+                self.root.after_idle(self._show_queue)
+
+        def scroll_workspace(event):
+            if isinstance(event.widget, (tk.Text, ttk.Treeview, ttk.Combobox)):
+                return
+            direction = -1 if event.num == 4 or (event.num != 5 and event.delta > 0) else 1
+            view.yview_scroll(direction, "units")
+
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.root.bind(sequence, scroll_workspace, add="+")
+        self._arrange_workspace = arrange
+        view.bind("<Configure>", arrange)
+        outer.bind("<Configure>", arrange)
+        self.root.bind("<FocusIn>", self._reveal_focus, add="+")
         self._append_log_key("gui.ready_log", tag="muted")
+
+    def _reveal_focus(self, event) -> None:
+        widget = event.widget
+        view = self.workspace_view
+        if not str(widget).startswith(str(view) + "."):
+            return
+        for axis in ("x", "y"):
+            origin = getattr(widget, "winfo_root" + axis)() - getattr(view, "winfo_root" + axis)()
+            size = "width" if axis == "x" else "height"
+            end = origin + getattr(widget, "winfo_" + size)()
+            limit = getattr(view, "winfo_" + size)()
+            delta = origin if origin < 0 else max(0, end - limit)
+            if delta:
+                full = view.bbox("all")[2 if axis == "x" else 3]
+                shift = getattr(view, "canvas" + axis)(0)
+                getattr(view, axis + "view_moveto")((shift + delta) / max(1, full))
+
+    def _show_queue(self) -> None:
+        view = self.workspace_view
+        start = self.tree.winfo_rooty() - view.winfo_rooty()
+        if start < 0 or start + 80 > view.winfo_height():
+            offset = view.canvasy(0) + start - view.winfo_height() + 110
+            view.yview_moveto(max(0, offset) / max(1, view.bbox("all")[3]))
 
     # ------------------------------------------------------------ helpers
     def _hover_download(self, entering: bool) -> None:
@@ -1614,23 +1695,9 @@ class ScribdDownloaderGUI:
         else:
             self.advanced_frame.grid_remove()
         self.advanced_toggle_btn.configure(text=self._advanced_toggle_text())
-        if self.advanced_visible:
-            try:
-                self.root.update_idletasks()
-                required = self.root.winfo_reqheight()
-                current = self.root.winfo_height()
-                if 0 < current < required:
-                    height = min(
-                        required,
-                        max(MIN_WINDOW_HEIGHT, self.root.winfo_screenheight() - 80),
-                    )
-                    if height > current:
-                        self.root.geometry(
-                            f"{self.root.winfo_width()}x{height}"
-                            f"+{self.root.winfo_x()}+{self.root.winfo_y()}"
-                        )
-            except tk.TclError:
-                pass
+        self.root.update_idletasks()
+        self._arrange_workspace()
+        self.root.after_idle(self._show_queue)
 
     def _advanced_options(self) -> DownloadOptions:
         parallel = _clamp_int(
@@ -1964,6 +2031,8 @@ class ScribdDownloaderGUI:
                 self._append_log_key("gui.added_many", count=added)
             count = len(self.tasks)
             self._set_status_key("gui.queue_count_status", count=count)
+            if hasattr(self, "workspace_view"):
+                self.root.after_idle(self._show_queue)
         return added
 
     def _add_links_clicked(self) -> None:
