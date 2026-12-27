@@ -30,7 +30,7 @@ from .core import (
     default_download_dir,
     download_document,
     download_documents,
-    extract_pdf_pages,
+    export_pages_auto,
     merge_pdfs,
 )
 
@@ -280,19 +280,6 @@ def _parse_names(specs: list[str] | None, url_count: int) -> dict[int, str]:
     return names
 
 
-def _pages_export_target(source: Path) -> Path:
-    candidate = source.with_name(
-        t("pages.export_name", stem=source.stem)
-    )
-    suffix = candidate.suffix or ".pdf"
-    stem = candidate.stem
-    counter = 2
-    while candidate.exists():
-        candidate = source.with_name(f"{stem} ({counter}){suffix}")
-        counter += 1
-    return candidate
-
-
 def _apply_output_actions(
     paths: list[Path],
     merge_target: str | None,
@@ -311,7 +298,7 @@ def _apply_output_actions(
 
 
 def _run_actions(paths: list[Path], merge_target: str | None, page_spec: str | None) -> int:
-    if merge_target and page_spec and len(paths) >= 2:
+    if merge_target and page_spec:
         try:
             _reject_source_aliases(Path(merge_target), paths)
         except DownloadError as exc:
@@ -321,9 +308,9 @@ def _run_actions(paths: list[Path], merge_target: str | None, page_spec: str | N
     exported: list[Path] = []
     if page_spec:
         for source in paths:
-            target = _pages_export_target(source)
+            reserved = paths + exported + ([Path(merge_target)] if merge_target else [])
             try:
-                exported_path = extract_pdf_pages(source, target, page_spec)
+                exported_path = export_pages_auto(source, page_spec, reserved)
             except DownloadError as exc:
                 print(t("cli.error", message=exc), file=sys.stderr)
                 return 1

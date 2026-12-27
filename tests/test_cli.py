@@ -166,7 +166,7 @@ class CliTests(unittest.TestCase):
         paths = [cli.Path("first.pdf"), cli.Path("second.pdf")]
         exported = [cli.Path("first-pages.pdf"), cli.Path("second-pages.pdf")]
         with (
-            patch.object(cli, "extract_pdf_pages", side_effect=exported) as extract,
+            patch.object(cli, "export_pages_auto", side_effect=exported) as extract,
             patch.object(cli, "merge_pdfs", return_value=cli.Path("merged.pdf")) as merge,
             redirect_stdout(io.StringIO()),
         ):
@@ -454,10 +454,48 @@ if __name__ == "__main__":
 def test_post_action_interruption_stops_later_work_and_restores_signal(tmp_path):
     paths = [tmp_path / "one.pdf", tmp_path / "two.pdf"]
     previous = signal.getsignal(signal.SIGINT)
-    with patch.object(cli, "extract_pdf_pages", side_effect=KeyboardInterrupt) as extract, \
+    with patch.object(cli, "export_pages_auto", side_effect=KeyboardInterrupt) as extract, \
          patch.object(cli, "merge_pdfs", side_effect=KeyboardInterrupt) as merge:
         assert cli._apply_output_actions(paths, "merged.pdf", "1") == 130
         extract.assert_called_once()
         merge.assert_not_called()
         assert cli._apply_output_actions(paths, "merged.pdf", None) == 130
     assert signal.getsignal(signal.SIGINT) == previous
+
+
+def test_reserved_merge_name_and_late_export_collision(tmp_path, monkeypatch):
+    import pymupdf
+    from scribd_dwlder import core, i18n
+
+    monkeypatch.chdir(tmp_path)
+    sources = [tmp_path / "1.pdf", tmp_path / "2.pdf"]
+    for path in sources:
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((50, 50), path.name)
+            pdf.save(path)
+    before = [p.read_bytes() for p in sources]
+    publish = core._publish_download_no_replace
+    previous = i18n.get_language()
+    try:
+        for lang in ("en", "ro", "fr", "de"):
+            i18n.set_language(lang)
+            target = cli.Path(cli.t("pages.export_name", stem="1"))
+            second = target.with_stem(target.stem + " (2)")
+            second.write_bytes(b"already present")
+            late = []
+
+            def collide(part, output):
+                if not late:
+                    output.write_bytes(b"late arrival")
+                    late.append(output)
+                return publish(part, output)
+
+            with patch.object(core, "_publish_download_no_replace", side_effect=collide):
+                assert cli._apply_output_actions(sources, str(target), "1") == 0
+            assert second.read_bytes() == b"already present"
+            assert late[0].read_bytes() == b"late arrival"
+            assert [p.read_bytes() for p in sources] == before
+            with pymupdf.open(target) as merged:
+                assert [p.get_text().strip() for p in merged] == ["1.pdf", "2.pdf"]
+    finally:
+        i18n.set_language(previous)

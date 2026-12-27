@@ -2621,7 +2621,18 @@ def extract_pdf_pages(
     page_spec: str,
     title: Optional[str] = None,
 ) -> Path:
-    """Write a new PDF with only the pages selected by ``page_spec``."""
+    """Export to an explicitly chosen destination, replacing an existing non-source."""
+    return _export_pages(source, output_path, page_spec, title)
+
+
+def export_pages_auto(source: Path, page_spec: str, reserved: Sequence[Path]) -> Path:
+    """Choose and atomically claim a localized name for an automatic export."""
+    target = source.with_name(t("pages.export_name", stem=source.stem))
+    return _export_pages(source, target, page_spec, None, reserved)
+
+
+@pdf_worker
+def _export_pages(source, output_path, page_spec, title, reserved=None) -> Path:
     source_path = Path(source)
     out_path = Path(output_path)
     part_path: Optional[Path] = None
@@ -2630,9 +2641,10 @@ def extract_pdf_pages(
         if not source_path.is_file():
             raise DownloadError(t("pages.missing", path=source_path))
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        _reject_source_aliases(out_path, [source_path])
+        if reserved is None:
+            _reject_source_aliases(out_path, [source_path])
         part_path = _create_sibling_temp(out_path)
-        _reject_source_aliases(out_path, [source_path], part_path)
+        _reject_source_aliases(part_path, [source_path])
         with pymupdf.open(str(source_path)) as source_doc:
             indices = parse_page_ranges(page_spec, source_doc.page_count)
             output_doc = pymupdf.open()
@@ -2649,7 +2661,20 @@ def extract_pdf_pages(
             finally:
                 output_doc.close()
         check_pdf_cancel()
-        os.replace(part_path, out_path)
+        if reserved is None:
+            _reject_source_aliases(out_path, [source_path])
+            os.replace(part_path, out_path)
+        else:
+            base = out_path
+            number = 1
+            while True:
+                check_pdf_cancel()
+                if (not os.path.lexists(out_path)
+                        and not any(_paths_alias(out_path, p) for p in reserved)
+                        and _publish_download_no_replace(part_path, out_path)):
+                    break
+                number += 1
+                out_path = base.with_name(f"{base.stem} ({number}){base.suffix}")
     except (DownloadError, CancelledError):
         raise
     except Exception as exc:

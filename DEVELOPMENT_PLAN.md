@@ -195,7 +195,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** GUI additions behave consistently across input methods, duplicate feedback explains the skipped item and a second paste does not alter the original row.
 
-### [ ] C19 · fix · Reserve the requested merge name before automatic exports
+### [x] C19 · fix · Reserve the requested merge name before automatic exports
 
 1. Reproduce the additional CLI case with 1.pdf and 2.pdf, --pages 1 and a requested merge path of 1 (pages).pdf. The current CLI writes both extracts and then rejects the merge because the first export occupies its own requested destination.
 2. In _apply_output_actions validate the merge path against every original first. Plan generated names around that destination, originals, prior exports and existing files using normalized path and alias checks. Choose the next localized numeric suffix when needed. Keep user-selected replacement semantics separate from automatically generated export names.
