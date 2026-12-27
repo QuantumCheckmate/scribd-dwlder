@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 dynamic = ["version"]
 dependencies = [
     "curl_cffi>=0.7.0,<1",
-    "pymupdf>=1.24.0,<3",
+    "pymupdf>=1.24.14,<3",
     "requests>=2.31.0,<3",
     "urllib3>=1.26,<3",
     "pillow>=10.0.0,<13",

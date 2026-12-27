@@ -2668,18 +2668,30 @@ def _copy_selected_pages(source, output, indices: list[int]) -> None:
             source, from_page=index, to_page=index, links=False,
             final=destination == len(indices) - 1,
         )
+    # A rotated page's transformation_matrix can omit the crop origin.
+    # Insert in unrotated output space, then restore the display rotations.
+    rotations = [page.rotation for page in output]
+    for number, rotation in enumerate(rotations):
+        if rotation:
+            output[number].set_rotation(0)
     for destination, index in enumerate(indices):
         for link in source[index].get_links():
             link.pop("xref", None)
             link.pop("id", None)
+            link["from"] = link["from"] * source[index].derotation_matrix
             if link["kind"] == pymupdf.LINK_GOTO:
                 target = first_copy.get(link["page"])
                 if target is None:
                     continue
+                if isinstance(link.get("to"), pymupdf.Point):
+                    link["to"] = link["to"] * source[link["page"]].derotation_matrix
                 link["page"] = target
             elif link["kind"] not in {pymupdf.LINK_URI, pymupdf.LINK_GOTOR, pymupdf.LINK_LAUNCH, pymupdf.LINK_NAMED}:
                 continue
             output[destination].insert_link(link)
+    for number, rotation in enumerate(rotations):
+        if rotation:
+            output[number].set_rotation(rotation)
 
     toc = []
     kept_levels: list[int] = []

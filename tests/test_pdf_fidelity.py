@@ -348,3 +348,38 @@ def test_interrupted_post_actions_preserve_target(tmp_path):
             action()
         assert target.read_bytes() == b"existing"
         assert not list(tmp_path.glob("*.part"))
+
+
+def test_rotated_export_retains_visible_links_and_mixed_destinations(tmp_path):
+    import pytest
+    src, dst = tmp_path / "marked.pdf", tmp_path / "export.pdf"
+    for rotation in (0, 90, 180, 270):
+        with pymupdf.open() as doc:
+            for i in range(3):
+                page = doc.new_page(width=400 + 50*i, height=520 + 80*i)
+                page.set_cropbox(pymupdf.Rect(16 + i, 30, 376 + 50*i, 476 + 80*i))
+            for i, extra in enumerate((dict(kind=pymupdf.LINK_GOTO, page=2,
+                                             to=pymupdf.Point(100, 220)),
+                                       dict(kind=pymupdf.LINK_URI, uri="https://example.org/"),
+                                       dict(kind=pymupdf.LINK_GOTO, page=1,
+                                            to=pymupdf.Point(10, 40)))):
+                rect = pymupdf.Rect(30, 40 + 60*i, 95, 70 + 60*i)
+                doc[0].draw_rect(rect, fill=(1, 0, 0))
+                doc[0].insert_link({"from": rect, **extra})
+            doc[0].set_rotation(rotation)
+            doc[2].set_rotation((rotation + 90) % 360)
+            doc.save(src)
+        with pymupdf.open(src) as doc:
+            expected = doc[0].get_links()
+        for spec, index, target in (("1-3", 0, 2), ("3,1,3", 1, 0)):
+            core.extract_pdf_pages(src, dst, spec)
+            with pymupdf.open(dst) as doc:
+                page = doc[index]
+                links = page.get_links()
+                assert len(links) == (3 if index == 0 else 2)
+                for actual, old in zip(links, expected):
+                    assert tuple(actual["from"]) == pytest.approx(tuple(old["from"]), abs=0.1)
+                    assert page.rect.contains(actual["from"])
+                assert links[0]["page"] == target
+                assert tuple(links[0]["to"]) == pytest.approx(tuple(expected[0]["to"]), abs=0.1)
+                assert links[1]["uri"] == "https://example.org/"

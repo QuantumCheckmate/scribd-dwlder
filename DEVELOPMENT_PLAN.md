@@ -171,7 +171,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** CI fails for a hidden queue or unreachable essential action in the short-window fixture. Record tested dimensions and scaling in the release evidence.
 
-### [ ] C16 · fix · Preserve link placement on rotated PDF exports [M7]
+### [x] C16 · fix · Preserve link placement on rotated PDF exports [M7]
 
 1. Build a small source PDF with visibly marked link rectangles, an internal destination at a known point and an external URI. Use different source and target page sizes, rotation and crop origins. Include 0°, 90°, 180° and 270°.
 2. In _copy_selected_pages convert the source link rectangle to the coordinate space expected by insertion. Handle internal target coordinates independently with the destination page's transform. Keep URI and other supported link types intact. Protect existing first-copy mapping, removal of omitted targets and bookmark promotion.
