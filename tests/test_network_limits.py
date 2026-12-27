@@ -8,7 +8,7 @@ from unittest import mock
 
 import requests
 
-from scribd_dwlder import core, network
+from scribd_dwlder import assets, core, network
 
 
 class StreamResponse:
@@ -134,7 +134,7 @@ class ResponseLimitTests(unittest.TestCase):
         budget = network._ByteBudget(5, "doc.response_budget")
         with mock.patch.object(network, "_http_get", return_value=response):
             with self.assertRaises(core.DownloadError):
-                core._fetch_font_group(
+                assets._fetch_font_group(
                     ["f1"],
                     "assets",
                     "https://html.scribdassets.com",

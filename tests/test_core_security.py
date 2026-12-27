@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from scribd_dwlder import core, network, parsing
+from scribd_dwlder import assets, core, network, parsing
 
 
 class CoreAssetSecurityTests(unittest.TestCase):
@@ -112,7 +112,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
             mock.patch.object(network, "_http_get", return_value=response) as get,
         ):
             with self.assertRaisesRegex(core.DownloadError, "AVIF"):
-                core.download_image(
+                assets.download_image(
                     "https://html.scribd.com/image.jpg",
                     core.Path(temp_dir),
                     threading.Event(),
@@ -127,7 +127,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
             '<img src="../../secret.txt">'
             '<img src="data:image/png;base64,iVBORw0KGgo=">'
         )
-        rewritten = core.rewrite_images(body, {})
+        rewritten = assets.rewrite_images(body, {})
         self.assertIn('src=""', rewritten)
         self.assertNotIn("missing.jpg", rewritten)
         self.assertNotIn("secret.txt", rewritten)
@@ -152,7 +152,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
                 style="italic;background:url(x)",
             )
         }
-        rules = core._build_font_rules({"1"}, fonts)
+        rules = assets._build_font_rules({"1"}, fonts)
         self.assertNotIn("display:none", rules)
         self.assertNotIn("behavior", rules)
         self.assertNotIn("background", rules)

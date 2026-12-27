@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import core, network, parsing
+from scribd_dwlder import assets, core, network, parsing
 
 
 def _page(number: int) -> core.Page:
@@ -133,7 +133,7 @@ def test_cancelled_image_pool_waits_and_cancels_queued_network(tmp_path):
         mock.patch.object(core, "_fetch_document_html", _fetch_html),
         mock.patch.object(parsing, "parse_document_html", _parse_pages([_page(1), _page(2)])),
         mock.patch.object(core, "_fetch_page_body", fetch_page),
-        mock.patch.object(core, "download_image", fetch_image),
+        mock.patch.object(assets, "download_image", fetch_image),
         mock.patch.object(core, "rmtree_force", tracked_rmtree),
         ThreadPoolExecutor(max_workers=1) as runner,
     ):

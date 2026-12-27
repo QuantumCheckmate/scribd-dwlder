@@ -9,7 +9,7 @@ from unittest import mock
 import pymupdf
 from PIL import Image
 
-from scribd_dwlder import core, network, parsing
+from scribd_dwlder import assets, core, network, parsing
 
 
 def _page(number: int = 1) -> core.Page:
@@ -125,11 +125,11 @@ class FontFallbackTests(unittest.TestCase):
             )
         }
         with mock.patch.object(
-            core,
+            assets,
             "_fetch_font_group",
             side_effect=["", "@font-face{font-family:ff1;}"],
         ) as fetch_group:
-            result = core.fetch_font_css(
+            result = assets.fetch_font_css(
                 {"1"},
                 fonts,
                 "assets",
@@ -155,9 +155,9 @@ class FontFallbackTests(unittest.TestCase):
             )
         }
         with mock.patch.object(
-            core, "_fetch_font_group", return_value="@font-face{font-family:ff1;}"
+            assets, "_fetch_font_group", return_value="@font-face{font-family:ff1;}"
         ) as fetch_group:
-            core.fetch_font_css(
+            assets.fetch_font_css(
                 {"1"}, fonts, "assets",
                 ["https://html.scribdassets.com", "https://html.scribd.com"],
                 threading.Event(), lambda _message: None,
@@ -290,22 +290,22 @@ def test_raster_validation_and_second_candidate(tmp_path):
     invalid = b"<html>unavailable</html>" * 6
     for data in (invalid, valid[:-20]):
         with pytest.raises(ValueError):
-            core._image_ext_from_bytes(data, "image/jpeg", "scan.jpg")
+            assets._image_ext_from_bytes(data, "image/jpeg", "scan.jpg")
     with pytest.raises(core.DownloadError):
-        core._validate_inline_images('<img src="data:image/png;base64,AAAA">')
+        assets._validate_inline_images('<img src="data:image/png;base64,AAAA">')
     url = "https://html.scribd.com/images/test.jpg"
     def response(data):
         r = mock.Mock(raw=None, status_code=200, headers={})
         r.iter_content.return_value = [data]
         return r
     with mock.patch.object(network, "_http_get", side_effect=[response(invalid), response(valid)]) as get:
-        name = core.download_image(url, tmp_path, threading.Event(), retries=1)
+        name = assets.download_image(url, tmp_path, threading.Event(), retries=1)
     assert get.call_count == 2
     assert (tmp_path / name).read_bytes() == valid
     (tmp_path / name).write_bytes(invalid)
     with mock.patch.object(network, "_http_get", side_effect=lambda *a, **kw: response(invalid)):
         with pytest.raises(core.DownloadError):
-            core.download_image(url, tmp_path, threading.Event(), retries=1)
+            assets.download_image(url, tmp_path, threading.Event(), retries=1)
 
 
 def test_exact_geometry_declarations():
@@ -331,7 +331,7 @@ def test_real_split_font_fallback_retries_only_missing_keys():
             ]
             return response
         with mock.patch.object(network, "_http_get", side_effect=get):
-            css = core.fetch_font_css(set(fonts), fonts, "p", ["primary", "backup"],
+            css = assets.fetch_font_css(set(fonts), fonts, "p", ["primary", "backup"],
                                       threading.Event(), warnings.append, retries=1)
         assert css.count("@font-face") == 2 and not warnings
         assert urls[-1].split("/")[-3] == ("f2" if partial else "f1,f2")

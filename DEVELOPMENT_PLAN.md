@@ -301,7 +301,7 @@ scribd_dwlder/
 
 **Done when** page classification and document identity can be tested without a filesystem workspace or a downloader session.
 
-### [ ] C27 · refactor · Give image and font acquisition one owner
+### [x] C27 · refactor · Give image and font acquisition one owner
 
 1. Move candidate selection, raster validation, image fetches, font requests, host fallback, generated font rules, deduplication and local reference rewriting into assets.py. Keep the normalized source identity independent of the local filename.
 2. Pass explicit transport, workspace, budget and cancellation dependencies. Preserve the stable ordering of distinct URLs and font keys. Return resolved assets and warnings with no live response objects. Keep the fixed renderer stylesheet with the renderer.

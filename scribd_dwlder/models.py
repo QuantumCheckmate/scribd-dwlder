@@ -13,7 +13,10 @@ import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
+
+ProgressCallback = Callable[[float, str], None]
+LogCallback = Callable[[str], None]
 
 
 class DownloadError(Exception):
