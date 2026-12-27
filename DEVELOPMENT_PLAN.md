@@ -139,7 +139,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** all high-priority failures are caught by end-to-end checks, including the two that previously produced plausible-looking but incorrect files.
 
-### [ ] C12 · release · Prepare 1.2.2 and run checkpoint A
+### [x] C12 · release · Prepare 1.2.2 and run checkpoint A
 
 1. Update the package version, CHANGELOG.md and packaging/windows/RELEASE_NOTES.md together. Document stricter handling of incomplete documents, invalid assets, fonts, timing, queue size and interruption. Clarify that an unknown page count limits detection of trailing omissions.
 2. Complete the common release checklist. Manually verify one authorized mixed document and one image-only fixture, a large Windows queue round trip and cancellation during save. Inspect cleanup after both successful and failed rendering.

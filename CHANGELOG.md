@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.2] - 2026-12-27
+
+### Fixed
+
+- Reject gaps and conflicting page records. Detect missing trailing pages when the source declares a reliable total.
+- Validate downloaded and inline images before saving. A required image that cannot be decoded or exceeds 64 million pixels stops the download if alternatives fail.
+- Preserve page dimensions with styled borders, retry missing font families on alternate hosts and report unresolved fonts.
+- Allow normal response header latency while retaining cancellation and transfer deadlines.
+- Write Windows queue settings within the same 4 MiB limit used when restoring them. Advance filename suffixes after repeated collisions.
+- Wait for native PDF work before cleanup. Interrupted CLI PDF actions now return exit code 130.
+
 ## [1.2.1] - 2026-12-27
 
 ### Fixed

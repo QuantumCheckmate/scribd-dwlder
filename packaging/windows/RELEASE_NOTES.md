@@ -1,8 +1,13 @@
-## v1.2.1 download reliability and performance update
+## v1.2.2 download reliability update
 
-This update fixes downloads that failed with “unexpected page data format” on compressed responses. It also protects original PDFs when combining page export and merge, preserves captions and navigation, and runs native PDF operations on one dedicated worker.
+- Reject gaps and conflicting page records. Detect missing trailing pages when the source declares a reliable total.
+- Validate downloaded and inline images before saving. A required image that cannot be decoded or exceeds 64 million pixels stops the download if alternatives fail.
+- Preserve page dimensions with styled borders, retry missing font families on alternate hosts and report unresolved fonts.
+- Allow normal response header latency while retaining cancellation and transfer deadlines.
+- Write Windows queue settings within the same 4 MiB limit used when restoring them. Advance filename suffixes after repeated collisions.
+- Wait for native PDF work before cleanup. Interrupted CLI PDF actions now return exit code 130.
 
-Downloads reuse HTTP connections. The browser now renders 40 pages per pass by default. Existing GUI preferences are preserved; reduce this setting on systems with limited memory. See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.2.1/CHANGELOG.md) for details.
+See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.2.2/CHANGELOG.md) for details. Offline fixtures cover the release checks. Live site compatibility remains unverified.
 
 ## Windows installation
 
