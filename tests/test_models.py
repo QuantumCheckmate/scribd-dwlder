@@ -184,7 +184,7 @@ def test_page_list_defaults_are_not_shared_between_instances():
 def test_download_options_defaults():
     assert models.DownloadOptions() == models.DownloadOptions(
         workers=8,
-        batch_size=20,
+        batch_size=40,
         browser_path=None,
         keep_temp=False,
         retries=3,

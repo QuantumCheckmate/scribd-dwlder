@@ -165,7 +165,7 @@ TRANSLATIONS = {
         "Gleichzeitige Seiten-/Bilddownloads pro Dokument (Standard: 8)"
     ),
     "cli.batch_size_help": (
-        "Seiten pro Renderdurchlauf im Headless-Browser (Standard: 20)"
+        "Seiten pro Renderdurchlauf im Headless-Browser (Standard: {count})"
     ),
     "cli.keep_temp_help": (
         "Heruntergeladene temporäre Dateien behalten (zum Debuggen)"

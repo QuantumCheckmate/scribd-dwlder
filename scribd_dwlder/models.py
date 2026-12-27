@@ -56,7 +56,7 @@ class Page:
 @dataclass
 class DownloadOptions:
     workers: int = 8
-    batch_size: int = 20
+    batch_size: int = 40
     browser_path: Optional[str] = None
     keep_temp: bool = False
     retries: int = 3

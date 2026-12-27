@@ -166,6 +166,24 @@ class FontFallbackTests(unittest.TestCase):
 
 
 class PdfFidelityTests(unittest.TestCase):
+    def test_bulk_assembly_preserves_order_and_dimensions_across_scans(self) -> None:
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "batch.pdf"
+            _write_pdf(source, 3, "Example")
+            pages = [_page(i) for i in range(1, 5)]
+            pages[1].width = 200
+            Image.new("RGB", (40, 60), "red").save(root / "scan.jpg")
+            pages[2].local_images = ["scan.jpg"]
+            rendered = {1: (source, 0), 2: (source, 1), 4: (source, 2)}
+            core._assemble_pdf(root / "out.pdf", pages, rendered, root, "Test",
+                               threading.Event(), lambda *_: None)
+            with pymupdf.open(root / "out.pdf") as pdf:
+                self.assertEqual([p.get_text().strip() for p in pdf],
+                                 ["Example page 1", "Example page 2", "", "Example page 3"])
+                self.assertEqual(pdf[1].rect.width, 150)
+                self.assertTrue(pdf[2].get_images())
+
     def test_export_preserves_links_and_bookmarks_to_retained_pages(self) -> None:
         with TemporaryDirectory() as folder:
             source, output = (Path(folder) / name for name in ("source.pdf", "export.pdf"))

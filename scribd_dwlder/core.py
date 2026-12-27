@@ -1881,7 +1881,7 @@ def _assemble_pdf(
     temp_budget: _ByteBudget | None = None,
 ) -> None:
     doc = pymupdf.open()
-    source_docs: dict[Path, pymupdf.Document] = {}
+    copied_through = 0
     total = len(pages)
     try:
         for done, page_info in enumerate(pages, 1):
@@ -1891,12 +1891,18 @@ def _assemble_pdf(
 
             if page_info.num in rendered:
                 pdf_path, index = rendered[page_info.num]
-                source = source_docs.get(pdf_path)
-                if source is None:
-                    source = pymupdf.open(pdf_path)
-                    source_docs[pdf_path] = source
-                doc.insert_pdf(source, from_page=index, to_page=index)
-                page = doc[-1]
+                if done > copied_through:
+                    # One native call per contiguous run preserves shared fonts.
+                    # A direct scan or a different browser batch ends the run.
+                    copied_through = done
+                    while copied_through < min(total, done + 63):
+                        following = rendered.get(pages[copied_through].num)
+                        if following != (pdf_path, index + copied_through - done + 1):
+                            break
+                        copied_through += 1
+                    with pymupdf.open(pdf_path) as source:
+                        doc.insert_pdf(source, from_page=index, to_page=index + copied_through - done)
+                page = doc[done - 1]
                 # The rendered page is max-size for its batch with the real
                 # page content anchored top-left.  Shrink the MediaBox to the
                 # exact page size (keeps text/fonts/images untouched).
@@ -1970,11 +1976,6 @@ def _assemble_pdf(
             doc.close()
         except Exception:
             pass
-        for source in source_docs.values():
-            try:
-                source.close()
-            except Exception:
-                pass
 
 
 # ---------------------------------------------------------------------------

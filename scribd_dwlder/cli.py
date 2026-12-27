@@ -185,8 +185,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--batch-size",
         type=_positive_int,
-        default=20,
-        help=t("cli.batch_size_help"),
+        default=DownloadOptions.batch_size,
+        help=t("cli.batch_size_help", count=DownloadOptions.batch_size),
     )
     parser.add_argument(
         "--keep-temp",

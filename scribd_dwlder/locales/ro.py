@@ -164,7 +164,7 @@ TRANSLATIONS = {
         "Descărcări concurente de pagini/imagini per document (implicit: 8)"
     ),
     "cli.batch_size_help": (
-        "Pagini per trecere de redare în browserul fără interfață (implicit: 20)"
+        "Pagini per trecere de redare în browserul fără interfață (implicit: {count})"
     ),
     "cli.keep_temp_help": (
         "Păstrează fișierele temporare descărcate (pentru depanare)"

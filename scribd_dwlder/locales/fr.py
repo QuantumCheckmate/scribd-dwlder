@@ -164,7 +164,7 @@ TRANSLATIONS = {
         "Téléchargements simultanés de pages/images par document (par défaut : 8)"
     ),
     "cli.batch_size_help": (
-        "Pages par passe de rendu du navigateur sans interface (par défaut : 20)"
+        "Pages par passe de rendu du navigateur sans interface (par défaut : {count})"
     ),
     "cli.keep_temp_help": (
         "Conserver les fichiers temporaires téléchargés (pour le débogage)"

@@ -147,7 +147,7 @@ TRANSLATIONS = {
     "cli.parallel_help": "Documents downloaded at the same time (default: 2)",
     "cli.browser_help": "Path to Microsoft Edge / Google Chrome / Chromium executable",
     "cli.workers_help": "Concurrent page/image downloads per document (default: 8)",
-    "cli.batch_size_help": "Pages per headless-browser render pass (default: 20)",
+    "cli.batch_size_help": "Pages per headless-browser render pass (default: {count})",
     "cli.keep_temp_help": "Keep temporary downloaded files (for debugging)",
     "cli.merge_help": (
         "After downloading, merge all downloaded PDFs (in URL order) into FILE"
