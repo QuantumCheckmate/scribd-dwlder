@@ -313,3 +313,24 @@ def test_exact_geometry_declarations():
                             'width:400.5px!important;width:20px;line-height:3px;'
                             'height:200px;height:300px;height:50%">text</div>', page)
     assert (page.width, page.height) == (400, 300)
+
+
+def test_real_split_font_fallback_retries_only_missing_keys():
+    fonts = {n: core.FontDef(n, "f", "ff" + n, "Arial", "normal", "normal") for n in "12"}
+    for partial in (False, True):
+        urls, warnings = [], []
+        def get(url, *args, **kwargs):
+            urls.append(url)
+            keys = url.split("/")[-3]
+            ok = "backup" in url or (partial and keys == "f1")
+            response = mock.Mock(raw=None, status_code=200 if ok else 404)
+            response.iter_content.return_value = [
+                ("@font-face{font-family:f" + key + ";src:url(data:font/ttf;base64,AA==)}").encode()
+                for key in keys.split(",")
+            ]
+            return response
+        with mock.patch.object(core, "_http_get", side_effect=get):
+            css = core.fetch_font_css(set(fonts), fonts, "p", ["primary", "backup"],
+                                      threading.Event(), warnings.append, retries=1)
+        assert css.count("@font-face") == 2 and not warnings
+        assert urls[-1].split("/")[-3] == ("f2" if partial else "f1,f2")

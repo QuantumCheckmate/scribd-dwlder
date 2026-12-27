@@ -1132,7 +1132,6 @@ def _fetch_font_group(
     budget: _ByteBudget | None = None,
 ) -> str:
     url = f"{host.rstrip('/')}/{prefix}/{','.join(keys)}/12/ttfs.css"
-    last_error = ""
     for attempt in range(1, max(1, retries) + 1):
         _check_cancel(cancel)
         try:
@@ -1149,33 +1148,26 @@ def _fetch_font_group(
                 css = sanitize_font_css(data.decode("utf-8", errors="replace"))
                 if css.strip():
                     return css
-                last_error = t("page.unexpected_data")
             else:
                 response.close()
-                last_error = t("page.http", status=response.status_code)
             if response.status_code in (400, 404, 414):
                 break
         except CancelledError:
             raise
         except DownloadError:
             raise
-        except Exception as exc:
-            last_error = str(exc)
+        except Exception:
+            pass
         if attempt < retries:
             _sleep_cancel(min(0.6 * (2 ** (attempt - 1)), 4.0), cancel)
 
     if len(keys) > 1:
         mid = len(keys) // 2
-        return (
-            _fetch_font_group(
-                keys[:mid], prefix, host, cancel, log, retries, timeout, max_bytes, budget
-            )
-            + "\n"
-            + _fetch_font_group(
-                keys[mid:], prefix, host, cancel, log, retries, timeout, max_bytes, budget
-            )
+        pieces = (
+            _fetch_font_group(group, prefix, host, cancel, log, retries, timeout, max_bytes, budget)
+            for group in (keys[:mid], keys[mid:])
         )
-    log(t("font.warning", font=keys[0], error=last_error))
+        return "\n".join(piece for piece in pieces if piece.strip())
     return ""
 
 
@@ -1194,13 +1186,12 @@ def fetch_font_css(
     """Download @font-face CSS (base64 fonts) for all used font ids."""
     if not used_ids or not prefix or not hosts:
         return ""
-    keys: list[str] = []
+    families: dict[str, str] = {}
     for fid in sorted(used_ids, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else 0, x)):
         font = fonts.get(fid)
         if font:
-            key = font.key
-            if key not in keys:
-                keys.append(key)
+            families[font.key] = font.family.casefold()
+    keys = list(families)
     if not keys:
         return ""
 
@@ -1212,10 +1203,22 @@ def fetch_font_css(
             css = _fetch_font_group(
                 chunk, prefix, host, cancel, log, retries, timeout, max_bytes, budget
             )
-            if css:
-                parts.append(css)
+            if not css.strip():
+                continue
+            resolved = set()
+            for rule in re.findall(r"@font-face\s*\{[^{}]*\}", css, re.I):
+                match = re.search(r"font-family\s*:\s*([^;}]+)", rule, re.I)
+                if match:
+                    family = match[1].strip(" \t\r\n'\"").casefold()
+                    if family in {families[key] for key in chunk}:
+                        resolved.add(family)
+                        parts.append(rule)
+            chunk = [key for key in chunk if families[key] not in resolved]
+            if not chunk:
                 break
-    return "\n".join(parts)
+        for key in chunk:
+            log(t("font.warning", font=key, error=t("page.unexpected_data")))
+    return "\n".join(dict.fromkeys(parts))
 
 
 def _safe_font_family(value: str, fallback: str) -> str:

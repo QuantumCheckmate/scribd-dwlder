@@ -91,7 +91,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the delayed success needs one request, stalled requests stop within the agreed bound, and existing gzip, retry, cancellation and connection reuse tests still pass.
 
-### [ ] C06 · fix · Retry unresolved font groups on alternate hosts [M2]
+### [x] C06 · fix · Retry unresolved font groups on alternate hosts [M2]
 
 1. Filter empty results before joining recursively split CSS. Track which requested font keys were resolved so partial success cannot suppress fallback for missing keys. Use the sanitized rules to identify usable families where available.
 2. Retry only unresolved keys on the next allowed host. Preserve stable ordering, deduplication, the 60-key chunk limit, cancellation and shared budgets. Emit final fallback warnings once per unresolved font after all hosts are exhausted.
