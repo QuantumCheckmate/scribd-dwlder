@@ -7,8 +7,8 @@ import os
 import re
 import tempfile
 import threading
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 from .i18n import t
 from .models import (
@@ -75,8 +75,8 @@ def _unique_output_path(
     output_dir: Path,
     title: str,
     doc_id: str,
-    reserved_names: Optional[set[str]] = None,
-    output_name: Optional[str] = None,
+    reserved_names: set[str] | None = None,
+    output_name: str | None = None,
     cancel: threading.Event | None = None,
 ) -> Path:
     """Pick a non-existing PDF path, reserving it for parallel downloads.
@@ -122,7 +122,7 @@ def _create_sibling_temp(output_path: Path) -> Path:
     return Path(name)
 
 
-def _cleanup_owned_temp(path: Optional[Path]) -> None:
+def _cleanup_owned_temp(path: Path | None) -> None:
     """Remove only a temporary path created by this operation."""
     if path is None:
         return
@@ -152,7 +152,7 @@ def _paths_alias(first: Path, second: Path) -> bool:
 def _reject_source_aliases(
     output_path: Path,
     sources: Sequence[Path],
-    temp_path: Optional[Path] = None,
+    temp_path: Path | None = None,
 ) -> None:
     """Do not let an output or its temporary file replace any source PDF."""
     targets = [output_path] if temp_path is None else [output_path, temp_path]

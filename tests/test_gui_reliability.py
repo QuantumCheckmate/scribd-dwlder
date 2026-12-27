@@ -26,7 +26,7 @@ class Variable:
 
 
 class ThreadHarness:
-    created: list["ThreadHarness"] = []
+    created: list[ThreadHarness] = []
 
     def __init__(self, *args, **kwargs) -> None:
         self.args = args
@@ -171,13 +171,13 @@ class GuiReliabilityTests(unittest.TestCase):
                 app.cancel_download = mock.Mock()
                 app._save_settings = mock.Mock(return_value=outcome != "conflict")
 
-                def finish(*args):
+                def finish(*args, app=app):
                     app.busy = False
 
                 app._handle_batch_done = app._handle_batch_error = finish
                 app._handle_batch_cancelled = finish
 
-                def dialog(*args, **kwargs):
+                def dialog(*args, app=app, outcome=outcome, **kwargs):
                     app._on_close()
                     app.queue.put(gui_state.BatchCancelledEvent(run_id=-1))
                     app.queue.put({

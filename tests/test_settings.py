@@ -224,6 +224,7 @@ def test_linux_default_path_honors_xdg_config_home(tmp_path, monkeypatch):
 
 def test_large_windows_queue_round_trip_and_exact_limit(config_path):
     import hashlib
+
     from scribd_dwlder.gui_state import QueueState
 
     queue = QueueState()

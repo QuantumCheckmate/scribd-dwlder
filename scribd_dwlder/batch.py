@@ -6,9 +6,9 @@ import os
 import threading
 import time
 import traceback
+from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
-from typing import Callable, Optional, Sequence
 
 from . import filesystem, parsing
 from .i18n import t
@@ -45,8 +45,8 @@ def _coerce_jobs(
     jobs: Sequence[
         DownloadJob
         | str
-        | tuple[str, Optional[str | os.PathLike]]
-        | tuple[str, Optional[str | os.PathLike], Optional[str]]
+        | tuple[str, str | os.PathLike | None]
+        | tuple[str, str | os.PathLike | None, str | None]
     ],
 ) -> list[DownloadJob]:
     result: list[DownloadJob] = []
@@ -69,18 +69,18 @@ def schedule(
     jobs: Sequence[
         DownloadJob
         | str
-        | tuple[str, Optional[str | os.PathLike]]
-        | tuple[str, Optional[str | os.PathLike], Optional[str]]
+        | tuple[str, str | os.PathLike | None]
+        | tuple[str, str | os.PathLike | None, str | None]
     ],
     output_dir: str | os.PathLike | None = None,
-    options: Optional[DownloadOptions] = None,
-    progress: Optional[Callable[[int, int, float, str], None]] = None,
-    log: Optional[Callable[[int, str], None]] = None,
-    status: Optional[Callable[[int, str], None]] = None,
-    item_progress: Optional[Callable[[int, float, str], None]] = None,
-    cancel_event: Optional[threading.Event] = None,
-    pause_event: Optional[threading.Event] = None,
-    item_cancel_events: Optional[dict[int, threading.Event]] = None,
+    options: DownloadOptions | None = None,
+    progress: Callable[[int, int, float, str], None] | None = None,
+    log: Callable[[int, str], None] | None = None,
+    status: Callable[[int, str], None] | None = None,
+    item_progress: Callable[[int, float, str], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
+    item_cancel_events: dict[int, threading.Event] | None = None,
 ) -> BatchDownloadSummary:
     options = options or DownloadOptions()
     progress = progress or _noop
@@ -97,12 +97,12 @@ def schedule(
         raise DownloadError(t("batch.empty"))
 
     # Validate URLs and output folders before starting any worker.
-    prepared: list[tuple[int, str, Path, Optional[str]]] = []
+    prepared: list[tuple[int, str, Path, str | None]] = []
     errors: dict[int, str] = {}
     default_dir_text = (
         os.fspath(output_dir) if output_dir is not None else filesystem.default_download_dir()
     )
-    resolved_default: Optional[Path] = None
+    resolved_default: Path | None = None
     try:
         resolved_default = filesystem._check_output_dir(default_dir_text)
     except DownloadError:
@@ -157,7 +157,7 @@ def schedule(
         )
         return summary
 
-    percents: dict[int, float] = {i: 0.0 for i in range(1, total_jobs + 1)}
+    percents: dict[int, float] = dict.fromkeys(range(1, total_jobs + 1), 0.0)
     terminal: set[int] = set(errors)
     active: set[int] = set()
     last_status: dict[int, str] = {}
@@ -221,7 +221,7 @@ def schedule(
             if index not in terminal:
                 active.add(index)
 
-    def finish_progress(index: int, message: Optional[str] = None) -> None:
+    def finish_progress(index: int, message: str | None = None) -> None:
         with state_lock:
             current = percents[index]
             status_message = (
@@ -233,8 +233,8 @@ def schedule(
         index: int,
         url: str,
         target: Path,
-        output_name: Optional[str],
-        item_cancel: Optional[threading.Event] = None,
+        output_name: str | None,
+        item_cancel: threading.Event | None = None,
     ) -> BatchDownloadItem:
         if item_cancel is not None and item_cancel.is_set():
             finish_progress(index)

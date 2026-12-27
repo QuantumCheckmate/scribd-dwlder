@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 import pymupdf
 
@@ -204,7 +204,7 @@ def extract_pdf_pages(
     source: str | os.PathLike,
     output_path: str | os.PathLike,
     page_spec: str,
-    title: Optional[str] = None,
+    title: str | None = None,
 ) -> Path:
     """Export to an explicitly chosen destination, replacing an existing non-source."""
     return _export_pages(source, output_path, page_spec, title)
@@ -220,7 +220,7 @@ def export_pages_auto(source: Path, page_spec: str, reserved: Sequence[Path]) ->
 def _export_pages(source, output_path, page_spec, title, reserved=None) -> Path:
     source_path = Path(source)
     out_path = Path(output_path)
-    part_path: Optional[Path] = None
+    part_path: Path | None = None
 
     try:
         if not source_path.is_file():
@@ -320,7 +320,7 @@ def _copy_selected_pages(source, output, indices: list[int]) -> None:
 def merge_pdfs(
     paths: Sequence[str | os.PathLike],
     output_path: str | os.PathLike,
-    title: Optional[str] = None,
+    title: str | None = None,
 ) -> Path:
     """Merge PDF files in order, adding a bookmark for each document."""
     sources = [Path(path) for path in paths]
@@ -331,7 +331,7 @@ def merge_pdfs(
             raise DownloadError(t("merge.missing", path=source_path))
 
     out_path = Path(output_path)
-    part_path: Optional[Path] = None
+    part_path: Path | None = None
 
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)

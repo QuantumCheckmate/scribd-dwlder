@@ -6,7 +6,6 @@ import select
 import socket
 import threading
 import time
-from typing import Optional
 from urllib.parse import urljoin
 
 import requests
@@ -238,7 +237,7 @@ def _read_response_bytes(
         response.close()
 
 
-def _redirect_target(response, current_url: str) -> Optional[str]:
+def _redirect_target(response, current_url: str) -> str | None:
     if response.status_code not in {301, 302, 303, 307, 308}:
         return None
     location = response.headers.get("location", "").strip()
@@ -261,7 +260,7 @@ def _http_get(
     cancel: threading.Event,
     *,
     timeout: int,
-    headers: Optional[dict[str, str]] = None,
+    headers: dict[str, str] | None = None,
 ):
     """GET an asset without ever following a redirect to an untrusted host."""
     current = url

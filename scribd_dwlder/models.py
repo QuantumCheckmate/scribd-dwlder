@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
 
 APP_NAME = "Scribd PDF Downloader"
 ProgressCallback = Callable[[float, str], None]
@@ -49,7 +49,7 @@ class Page:
     height: int
     orig_width: int
     orig_height: int
-    content_url: Optional[str]
+    content_url: str | None
     font_ids: list[str] = field(default_factory=list)
     blur: bool = False
     body_html: str = ""
@@ -62,7 +62,7 @@ class Page:
 class DownloadOptions:
     workers: int = 8
     batch_size: int = 40
-    browser_path: Optional[str] = None
+    browser_path: str | None = None
     keep_temp: bool = False
     retries: int = 3
     timeout: int = 60
@@ -119,8 +119,8 @@ class DownloadJob:
     """
 
     url: str
-    output_dir: Optional[str | os.PathLike] = None
-    output_name: Optional[str] = None
+    output_dir: str | os.PathLike | None = None
+    output_name: str | None = None
 
 
 @dataclass
@@ -129,8 +129,8 @@ class BatchDownloadItem:
 
     url: str
     output_dir: str
-    result: Optional[DownloadResult] = None
-    error: Optional[str] = None
+    result: DownloadResult | None = None
+    error: str | None = None
     cancelled: bool = False
 
     @property

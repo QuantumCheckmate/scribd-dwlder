@@ -6,7 +6,6 @@ import html as html_mod
 import json
 import math
 import re
-from typing import Optional
 
 from .htmlsafe import is_safe_scribd_url, sanitize_page_html
 from .i18n import t
@@ -99,7 +98,7 @@ _MAX_PAGE_NUMBER = 1_000_000
 _MAX_FONT_ID_LENGTH = 64
 
 
-def _parse_dimension(raw: Optional[str]) -> int:
+def _parse_dimension(raw: str | None) -> int:
     """Return a bounded positive CSS pixel dimension, or zero if malformed."""
     try:
         value = float(raw or 0)
@@ -135,13 +134,13 @@ def _title_from_html(html: str) -> str:
 
 def parse_document_html(
     html: str,
-) -> tuple[list[Page], dict[str, FontDef], Optional[str], list[str], str]:
+) -> tuple[list[Page], dict[str, FontDef], str | None, list[str], str]:
     """Extract pages, fonts, asset prefix, font hosts and title."""
     pages: dict[int, Page] = {}
     for match in _ADD_PAGE_RE.finditer(html):
         block = match.group(1)
 
-        def grab(pattern: str, default: Optional[str] = None) -> Optional[str]:
+        def grab(pattern: str, default: str | None = None, *, block: str = block) -> str | None:
             found = re.search(pattern, block, re.S)
             return found.group(1) if found else default
 
@@ -233,7 +232,7 @@ def parse_document_html(
     )
 
 
-def decode_jsonp(text: str) -> Optional[str]:
+def decode_jsonp(text: str) -> str | None:
     """Decode a Scribd page JSONP response into HTML."""
     stripped = (text or "").strip()
     if not stripped:

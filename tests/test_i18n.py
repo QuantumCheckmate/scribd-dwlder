@@ -8,7 +8,6 @@ import pytest
 from scribd_dwlder import i18n
 from scribd_dwlder.locales import de, en, fr, ro
 
-
 CATALOGS = {
     "en": en.TRANSLATIONS,
     "ro": ro.TRANSLATIONS,

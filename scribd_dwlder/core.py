@@ -22,6 +22,7 @@ import os
 import tempfile
 import threading
 import time
+from collections.abc import Callable, Sequence
 from concurrent.futures import (
     FIRST_COMPLETED,
     ThreadPoolExecutor,
@@ -29,7 +30,6 @@ from concurrent.futures import (
 )
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional, Sequence
 
 from . import assets, batch, filesystem, network, parsing, pdf, renderer
 from .assets import download_image as download_image
@@ -471,12 +471,12 @@ def _assemble_and_publish(ctx: _DocumentContext, pages: list[Page],
 def download_document(
     url_text: str,
     output_dir: str | os.PathLike,
-    options: Optional[DownloadOptions] = None,
-    progress: Optional[ProgressCallback] = None,
-    log: Optional[LogCallback] = None,
-    cancel_event: Optional[threading.Event] = None,
-    reserved_names: Optional[set[str]] = None,
-    output_name: Optional[str] = None,
+    options: DownloadOptions | None = None,
+    progress: ProgressCallback | None = None,
+    log: LogCallback | None = None,
+    cancel_event: threading.Event | None = None,
+    reserved_names: set[str] | None = None,
+    output_name: str | None = None,
 ) -> DownloadResult:
     """Download a Scribd document and save it as a PDF.
 
@@ -536,7 +536,7 @@ def download_document(
     if blurred:
         log(t("doc.blurred_note", count=blurred))
 
-    browser: Optional[str] = None
+    browser: str | None = None
     if any(p.font_ids for p in pages):
         browser = renderer.find_browser(options.browser_path)
         if not browser:
@@ -595,18 +595,18 @@ def download_documents(
     jobs: Sequence[
         DownloadJob
         | str
-        | tuple[str, Optional[str | os.PathLike]]
-        | tuple[str, Optional[str | os.PathLike], Optional[str]]
+        | tuple[str, str | os.PathLike | None]
+        | tuple[str, str | os.PathLike | None, str | None]
     ],
     output_dir: str | os.PathLike | None = None,
-    options: Optional[DownloadOptions] = None,
-    progress: Optional[Callable[[int, int, float, str], None]] = None,
-    log: Optional[Callable[[int, str], None]] = None,
-    status: Optional[Callable[[int, str], None]] = None,
-    item_progress: Optional[Callable[[int, float, str], None]] = None,
-    cancel_event: Optional[threading.Event] = None,
-    pause_event: Optional[threading.Event] = None,
-    item_cancel_events: Optional[dict[int, threading.Event]] = None,
+    options: DownloadOptions | None = None,
+    progress: Callable[[int, int, float, str], None] | None = None,
+    log: Callable[[int, str], None] | None = None,
+    status: Callable[[int, str], None] | None = None,
+    item_progress: Callable[[int, float, str], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
+    item_cancel_events: dict[int, threading.Event] | None = None,
 ) -> BatchDownloadSummary:
     """Download several Scribd documents at the same time.
 

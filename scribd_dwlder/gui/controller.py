@@ -726,7 +726,7 @@ class QueueController:
         self._set_busy(False)
 
         run_tasks: list[QueueTask] = []
-        for index, (task_id, item) in enumerate(zip(run_ids, summary.items), 1):
+        for task_id, item in zip(run_ids, summary.items, strict=False):
             task = self.task_by_id.get(task_id)
             if task is None:
                 continue

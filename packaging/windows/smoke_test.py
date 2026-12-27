@@ -54,10 +54,10 @@ def _close_gui(process: subprocess.Popen[bytes], handle: int) -> None:
     ctypes.windll.user32.PostMessageW(handle, 0x0010, 0, 0)
     try:
         process.wait(timeout=20)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as exc:
         process.kill()
         process.wait(timeout=10)
-        raise RuntimeError("The packaged GUI did not close after WM_CLOSE.")
+        raise RuntimeError("The packaged GUI did not close after WM_CLOSE.") from exc
     if process.returncode != 0:
         raise RuntimeError(f"Packaged GUI exited with code {process.returncode}.")
 

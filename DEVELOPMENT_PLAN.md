@@ -373,7 +373,7 @@ scribd_dwlder/
 
 **Done when** closing during work cannot lose queue changes, all four catalogs still format correctly, and the application shell contains no HTTP or PDF implementation.
 
-### [ ] C36 · chore · Expand static checks in a separate change
+### [x] C36 · chore · Expand static checks in a separate change
 
 1. Keep the existing E4, E7, E9 and F checks. Trial import sorting, bugbear, built-in shadowing, comprehensions and Python-upgrade rules against the Python 3.10 target. Review diagnostics before enabling individual groups. Separate mechanical changes from behavior fixes.
 2. Resolve genuine errors, narrow any necessary exceptions to the affected lines or files and explain them. Preserve deliberate compatibility re-exports and PyInstaller conventions. Do not apply unreviewed bulk fixes to concurrency, signal or filesystem code.

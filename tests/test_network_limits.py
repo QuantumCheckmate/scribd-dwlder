@@ -21,8 +21,7 @@ class StreamResponse:
         self.closed = False
 
     def iter_content(self, chunk_size):
-        for chunk in self._chunks:
-            yield chunk
+        yield from self._chunks
 
     def close(self):
         self.closed = True

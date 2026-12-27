@@ -40,6 +40,7 @@ def test_pdf_worker_propagates_exceptions_without_poisoning_future_work():
 def test_interrupted_wait_joins_real_save_before_cleanup(tmp_path, monkeypatch):
     import threading
     from concurrent.futures import Future
+
     import pymupdf
 
     path = tmp_path / "working.part"

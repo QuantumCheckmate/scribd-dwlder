@@ -334,7 +334,7 @@ class CliTests(unittest.TestCase):
                 )
 
                 def download_concurrently(
-                    *_args: object, **kwargs: object
+                    *_args: object, stdout=stdout, summary=summary, **kwargs: object
                 ) -> SimpleNamespace:
                     progress = kwargs["progress"]
                     log = kwargs["log"]
@@ -485,7 +485,7 @@ def test_reserved_merge_name_and_late_export_collision(tmp_path, monkeypatch):
             second.write_bytes(b"already present")
             late = []
 
-            def collide(part, output):
+            def collide(part, output, *, late=late):
                 if not late:
                     output.write_bytes(b"late arrival")
                     late.append(output)

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from .tempclean import rmtree_force
-
 import os
 import shutil
 import signal
@@ -13,8 +10,8 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
 
 from . import network, pdf
 from .i18n import t
@@ -25,6 +22,7 @@ from .models import (
     Page,
     _check_cancel,
 )
+from .tempclean import rmtree_force
 
 
 def _build_base_css() -> str:
@@ -71,7 +69,7 @@ def _build_base_css() -> str:
     return "\n".join(rules)
 
 
-def _browser_candidates(explicit: Optional[str] = None):
+def _browser_candidates(explicit: str | None = None):
     if explicit:
         yield Path(explicit).expanduser()
     for env_name in ("SCRIBD_BROWSER", "CHROME_PATH", "BROWSER_PATH"):
@@ -122,7 +120,7 @@ def _browser_candidates(explicit: Optional[str] = None):
                 yield Path(found)
 
 
-def find_browser(explicit: Optional[str] = None) -> Optional[str]:
+def find_browser(explicit: str | None = None) -> str | None:
     """Locate a Chromium-based browser (Edge, Chrome, Chromium, Brave)."""
     if explicit:
         path = Path(explicit).expanduser()

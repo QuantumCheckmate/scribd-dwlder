@@ -23,6 +23,11 @@ python -m coverage run -m pytest
 python -m coverage report
 ```
 
+Both CI workflows run the same Ruff command. In addition to syntax and unused
+names it checks import order, risky patterns such as late-bound loop variables,
+built-in shadowing, comprehensions and Python 3.10 syntax. Review automatic
+changes before committing. The launcher's interpreter diagnostic is intentional.
+
 The test suite must remain deterministic and network-free. Use temporary directories, recorded HTML/JSONP fixtures, fake HTTP responses, and mocked browser processes. Do not make live Scribd downloads a prerequisite for CI. `tests/test_browser_integration.py` is the exception to browser mocking: it uses a local Chromium executable and static fixtures without external requests. Set `SCRIBD_REQUIRED_BROWSER=1` in release jobs so a missing browser fails rather than skips that coverage.
 
 For real widget coverage, run `python -m pytest tests/test_gui_widgets.py` with

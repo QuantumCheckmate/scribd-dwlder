@@ -158,6 +158,7 @@ if __name__ == "__main__":
 
 def test_gui_package_module_calls_public_entry_point(monkeypatch):
     import runpy
+
     from scribd_dwlder import gui
 
     calls = []

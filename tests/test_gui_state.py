@@ -219,7 +219,7 @@ def test_restore_duplicate_history_and_rebuild_document_identity(tmp_path):
     from scribd_dwlder.gui_state import QueueState
 
     state = QueueState()
-    record = dict(id=5, url="123", status="Running", custom_name="Book")
+    record = {"id": 5, "url": "123", "status": "Running", "custom_name": "Book"}
     first = state.restore_record(record)
     second = state.restore_record(dict(record, url="https://scribd.com/doc/123", status="Done",
                                        result_path=str(tmp_path / "missing.pdf")))

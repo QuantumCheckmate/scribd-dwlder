@@ -8,7 +8,6 @@ import io
 import re
 import threading
 from pathlib import Path
-from typing import Optional
 
 from . import network, parsing
 from .htmlsafe import sanitize_font_css
@@ -231,7 +230,7 @@ def _fetch_font_group(
 def fetch_font_css(
     used_ids: set[str],
     fonts: dict[str, FontDef],
-    prefix: Optional[str],
+    prefix: str | None,
     hosts: list[str],
     cancel: threading.Event,
     log: LogCallback,

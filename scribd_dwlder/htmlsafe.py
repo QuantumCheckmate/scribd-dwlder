@@ -11,7 +11,6 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-
 _ALLOWED_TAGS = {
     "a", "article", "b", "big", "blockquote", "br", "caption", "center",
     "cite", "code", "col", "colgroup", "dd", "div", "dl", "dt", "em",

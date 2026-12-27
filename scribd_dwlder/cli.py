@@ -12,15 +12,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import __version__
-from .i18n import (
-    DEFAULT_LANGUAGE,
-    LANGUAGES,
-    normalize_language,
-    set_language,
-    t,
-)
-from .locales import en as _en_locale
-from .filesystem import _reject_source_aliases
 from .core import (
     APP_NAME,
     CancelledError,
@@ -33,7 +24,15 @@ from .core import (
     export_pages_auto,
     merge_pdfs,
 )
-
+from .filesystem import _reject_source_aliases
+from .i18n import (
+    DEFAULT_LANGUAGE,
+    LANGUAGES,
+    normalize_language,
+    set_language,
+    t,
+)
+from .locales import en as _en_locale
 
 _ARGPARSE_SOURCE_KEYS = {
     value: key

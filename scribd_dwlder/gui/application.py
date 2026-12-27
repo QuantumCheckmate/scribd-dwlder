@@ -307,7 +307,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         if not path:
             return
         try:
-            with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
+            with open(path, encoding="utf-8-sig", errors="replace") as fh:
                 text = fh.read()
         except OSError as exc:
             messagebox.showerror(
