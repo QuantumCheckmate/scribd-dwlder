@@ -2488,10 +2488,7 @@ def extract_pdf_pages(
             indices = parse_page_ranges(page_spec, source_doc.page_count)
             output_doc = pymupdf.open()
             try:
-                for index in indices:
-                    output_doc.insert_pdf(
-                        source_doc, from_page=index, to_page=index
-                    )
+                _copy_selected_pages(source_doc, output_doc, indices)
                 metadata = dict(source_doc.metadata or {})
                 metadata["title"] = (
                     title
@@ -2510,6 +2507,41 @@ def extract_pdf_pages(
     finally:
         _cleanup_owned_temp(part_path)
     return out_path
+
+
+def _copy_selected_pages(source, output, indices: list[int]) -> None:
+    first_copy: dict[int, int] = {}
+    for destination, index in enumerate(indices):
+        first_copy.setdefault(index, destination)
+        output.insert_pdf(
+            source, from_page=index, to_page=index, links=False,
+            final=destination == len(indices) - 1,
+        )
+    for destination, index in enumerate(indices):
+        for link in source[index].get_links():
+            link.pop("xref", None)
+            link.pop("id", None)
+            if link["kind"] == pymupdf.LINK_GOTO:
+                target = first_copy.get(link["page"])
+                if target is None:
+                    continue
+                link["page"] = target
+            elif link["kind"] not in {pymupdf.LINK_URI, pymupdf.LINK_GOTOR, pymupdf.LINK_LAUNCH, pymupdf.LINK_NAMED}:
+                continue
+            output[destination].insert_link(link)
+
+    toc = []
+    kept_levels: list[int] = []
+    for level, title, page, details in source.get_toc(simple=False):
+        while kept_levels and kept_levels[-1] >= level:
+            kept_levels.pop()
+        target = first_copy.get(page - 1)
+        if target is not None:
+            kept_levels.append(level)
+            details = {**details, "page": target}
+            toc.append([len(kept_levels), title, target + 1, details])
+    if toc:
+        output.set_toc(toc)
 
 
 @pdf_worker

@@ -166,6 +166,25 @@ class FontFallbackTests(unittest.TestCase):
 
 
 class PdfFidelityTests(unittest.TestCase):
+    def test_export_preserves_links_and_bookmarks_to_retained_pages(self) -> None:
+        with TemporaryDirectory() as folder:
+            source, output = (Path(folder) / name for name in ("source.pdf", "export.pdf"))
+            with pymupdf.open() as pdf:
+                for _ in range(3):
+                    pdf.new_page()
+                for offset, target in enumerate((1, 2)):
+                    pdf[0].insert_link({
+                        "kind": pymupdf.LINK_GOTO, "page": target, "to": pymupdf.Point(0, 0),
+                        "from": pymupdf.Rect(10, 10 + 20 * offset, 60, 20 + 20 * offset),
+                    })
+                pdf.set_toc([[1, "Omitted", 2], [2, "Retained", 3]])
+                pdf.save(source)
+            core.extract_pdf_pages(source, output, "3,1,3")
+            with pymupdf.open(output) as pdf:
+                self.assertEqual(pdf.page_count, 3)
+                self.assertEqual([link["page"] for link in pdf[1].get_links()], [0])
+                self.assertEqual(pdf.get_toc(), [[1, "Retained", 1]])
+
     def test_transparent_fallback_image_is_composited_over_white(self) -> None:
         with TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
