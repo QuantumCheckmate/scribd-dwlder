@@ -147,7 +147,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 ## Milestone B · 1.2.3 · GUI and PDF tools
 
-### [ ] C13 · fix · Reconcile GUI state when a close prompt returns [M8]
+### [x] C13 · fix · Reconcile GUI state when a close prompt returns [M8]
 
 1. Remember the run ID before opening the confirmation dialog. Tk can deliver worker events during a modal prompt. On return, inspect the current run, busy flags and pending-close state again. Cancel only the intended active run.
 2. If completion already happened, finish the close immediately. If a PDF operation is outstanding, defer until its terminal event. Make saving and destruction idempotent across handler and polling paths. Leave the window usable after declining confirmation or a failed save.

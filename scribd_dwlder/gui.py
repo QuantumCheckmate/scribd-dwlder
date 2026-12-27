@@ -207,6 +207,9 @@ class ScribdDownloaderGUI:
         self.busy = False
         self._run_id = 0
         self._closing = False
+        self._confirming_close = False
+        self._finishing_close = False
+        self._destroyed = False
         self._pdf_operation_busy = False
         self._pdf_operation_id = 0
 
@@ -2848,6 +2851,8 @@ class ScribdDownloaderGUI:
                         if event.run_id != self._run_id:
                             continue
                         terminal = isinstance(event, terminal_event_types)
+                        if terminal:
+                            run_ids = list(self.run_task_ids)
                         if isinstance(event, ItemProgressEvent):
                             self._handle_item_progress(
                                 event.task_id, event.percent, event.message
@@ -2889,7 +2894,7 @@ class ScribdDownloaderGUI:
                     except Exception:
                         pass
                     if terminal:
-                        self._recover_failed_terminal_event(exc)
+                        self._recover_failed_terminal_event(exc, run_ids)
                     elif pdf_terminal and self._pdf_operation_busy:
                         self._pdf_operation_busy = False
                         self._update_queue_controls()
@@ -2905,9 +2910,8 @@ class ScribdDownloaderGUI:
             except (tk.TclError, AttributeError):
                 pass
 
-    def _recover_failed_terminal_event(self, error: Exception) -> None:
+    def _recover_failed_terminal_event(self, error: Exception, run_ids: list[int]) -> None:
         """Consume a broken terminal event without leaving the UI busy."""
-        run_ids = list(self.run_task_ids)
         message = t("gui.worker_unexpected", error=error)
         self._finalize_running_tasks()
         self._set_busy(False)
@@ -3537,39 +3541,45 @@ class ScribdDownloaderGUI:
         return False
 
     def _finish_pending_close(self) -> None:
-        if not self._closing or self.busy or self._pdf_operation_busy:
+        if (not self._closing or self.busy or self._pdf_operation_busy
+                or getattr(self, "_finishing_close", False)):
             return
-        if not self._save_settings():
-            self._closing = False
-            return
+        self._finishing_close = True
         try:
-            if self._poll_after_id is not None:
-                self.root.after_cancel(self._poll_after_id)
-        except tk.TclError:
-            pass
-        self._poll_after_id = None
-        self._closing = False
-        self.root.destroy()
+            if not self._save_settings():
+                self._closing = False
+                return
+            try:
+                if self._poll_after_id is not None:
+                    self.root.after_cancel(self._poll_after_id)
+            except tk.TclError:
+                pass
+            self._poll_after_id = None
+            self._closing = False
+            self._destroyed = True
+            self.root.destroy()
+        finally:
+            self._finishing_close = False
 
     def _on_close(self) -> None:
-        if self._closing:
-            return
-        if self._pdf_operation_busy:
-            # PDF operations are short and cannot be interrupted safely. Keep
-            # polling so their temporary file is cleaned before shutdown.
-            self._closing = True
+        if (self._closing or getattr(self, "_confirming_close", False)
+                or getattr(self, "_destroyed", False)):
             return
         if self.busy:
-            if not messagebox.askyesno(
-                APP_NAME,
-                t("gui.close_confirm"),
-                parent=self.root,
-            ):
+            # Tk runs a nested event loop during the modal dialog.
+            run_id = self._run_id
+            self._confirming_close = True
+            try:
+                confirmed = messagebox.askyesno(
+                    APP_NAME, t("gui.close_confirm"), parent=self.root,
+                )
+            finally:
+                self._confirming_close = False
+            if not confirmed or self._closing or run_id != self._run_id:
                 return
-            self._closing = True
-            self.cancel_download()
-            return
         self._closing = True
+        if self.busy:
+            self.cancel_download()
         self._finish_pending_close()
 
 

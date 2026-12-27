@@ -123,13 +123,15 @@ class GuiReliabilityTests(unittest.TestCase):
         task = gui.QueueTask(id=41, url="one", status="Running")
         app.task_by_id = {41: task}
         app.run_task_ids = [41]
-        app._handle_batch_done = mock.Mock(side_effect=ValueError("terminal failure"))
+        # The real handler finalizes the run before it reads the summary.
         app._refresh_task_row = mock.Mock()
         app._set_status_text = mock.Mock()
         app._set_busy = mock.Mock(side_effect=lambda value: setattr(app, "busy", value))
         app._update_queue_controls = mock.Mock()
         app._update_footer_buttons = mock.Mock()
-        app.queue.put(gui.BatchDoneEvent(run_id=2, summary=object()))
+        summary = mock.Mock()
+        type(summary).items = mock.PropertyMock(side_effect=ValueError("terminal failure"))
+        app.queue.put(gui.BatchDoneEvent(run_id=2, summary=summary))
 
         app._poll_queue()
 
@@ -146,6 +148,51 @@ class GuiReliabilityTests(unittest.TestCase):
 
         self.root.after.assert_not_called()
         self.assertIsNone(app._poll_after_id)
+
+    def test_close_during_nested_dialog(self):
+        for outcome in ("done", "error", "cancelled", "new", "decline", "pdf", "conflict"):
+            with self.subTest(outcome=outcome):
+                self.root.reset_mock()
+                app = self.make_gui()
+                app.busy = True
+                app.run_task_ids = []
+                app.cancel_download = mock.Mock()
+                app._save_settings = mock.Mock(return_value=outcome != "conflict")
+
+                def finish(*args):
+                    app.busy = False
+
+                app._handle_batch_done = app._handle_batch_error = finish
+                app._handle_batch_cancelled = finish
+
+                def dialog(*args, **kwargs):
+                    app._on_close()
+                    app.queue.put(gui.BatchCancelledEvent(run_id=-1))
+                    app.queue.put({
+                        "error": gui.BatchErrorEvent(run_id=0, message="failed", details=None),
+                        "cancelled": gui.BatchCancelledEvent(run_id=0),
+                    }.get(outcome, gui.BatchDoneEvent(run_id=0, summary=None)))
+                    app._poll_queue()
+                    if outcome == "new":
+                        app._run_id += 1
+                        app.busy = True
+                    app._pdf_operation_busy = outcome == "pdf"
+                    return outcome != "decline"
+
+                with mock.patch.object(gui.messagebox, "askyesno", side_effect=dialog):
+                    app._on_close()
+                app.cancel_download.assert_not_called()
+                if outcome == "pdf":
+                    self.root.destroy.assert_not_called()
+                    app._pdf_operation_busy = False
+                    app._finish_pending_close()
+                if outcome in ("new", "decline", "conflict"):
+                    self.root.destroy.assert_not_called()
+                else:
+                    app._on_close()
+                    self.root.destroy.assert_called_once_with()
+                    app._save_settings.assert_called_once_with()
+                self.assertFalse(app._closing)
 
     def test_busy_close_cancels_and_waits_for_terminal_completion(self) -> None:
         app = self.make_gui()
