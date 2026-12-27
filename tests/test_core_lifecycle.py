@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import core, network
+from scribd_dwlder import core, network, parsing
 
 
 def _page(number: int) -> core.Page:
@@ -70,7 +70,7 @@ def test_cancelled_page_pool_waits_and_cancels_queued_network(tmp_path):
 
     patches = (
         mock.patch.object(core, "_fetch_document_html", _fetch_html),
-        mock.patch.object(core, "parse_document_html", _parse_pages([_page(1), _page(2)])),
+        mock.patch.object(parsing, "parse_document_html", _parse_pages([_page(1), _page(2)])),
         mock.patch.object(core, "_fetch_page_body", fetch_page),
         mock.patch.object(core, "rmtree_force", tracked_rmtree),
     )
@@ -131,7 +131,7 @@ def test_cancelled_image_pool_waits_and_cancels_queued_network(tmp_path):
 
     with (
         mock.patch.object(core, "_fetch_document_html", _fetch_html),
-        mock.patch.object(core, "parse_document_html", _parse_pages([_page(1), _page(2)])),
+        mock.patch.object(parsing, "parse_document_html", _parse_pages([_page(1), _page(2)])),
         mock.patch.object(core, "_fetch_page_body", fetch_page),
         mock.patch.object(core, "download_image", fetch_image),
         mock.patch.object(core, "rmtree_force", tracked_rmtree),
@@ -341,7 +341,7 @@ def test_document_page_and_response_limits_fail_before_rendering(tmp_path):
     two_pages = [_page(1), _page(2)]
     with (
         mock.patch.object(core, "_fetch_document_html", _fetch_html),
-        mock.patch.object(core, "parse_document_html", _parse_pages(two_pages)),
+        mock.patch.object(parsing, "parse_document_html", _parse_pages(two_pages)),
         pytest.raises(core.DownloadError, match="limit"),
     ):
         core.download_document(
@@ -354,7 +354,7 @@ def test_document_page_and_response_limits_fail_before_rendering(tmp_path):
 
     with (
         mock.patch.object(core, "_fetch_document_html", _fetch_html),
-        mock.patch.object(core, "parse_document_html", _parse_pages([_page(1)])),
+        mock.patch.object(parsing, "parse_document_html", _parse_pages([_page(1)])),
         mock.patch.object(core, "_fetch_page_body", side_effect=over_budget_page),
         pytest.raises(core.DownloadError, match="downloaded-data"),
     ):
@@ -525,7 +525,7 @@ def test_metadata_requires_consistent_consecutive_pages(tmp_path):
         return f"docManager.addPage({{pageNum:{n},origWidth:{width},blur:true}});"
 
     complete = page(2) + page(1) + page(2)
-    parsed = core.parse_document_html(complete)[0]
+    parsed = parsing.parse_document_html(complete)[0]
     assert [(p.num, p.blur) for p in parsed] == [(1, True), (2, True)]
     for html in [page(2), page(1) + page(3), page(1) + page(1, 301),
                  complete + "docManager.pageCount = 3;"]:

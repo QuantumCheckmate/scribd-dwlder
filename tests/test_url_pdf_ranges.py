@@ -220,3 +220,11 @@ def test_invalid_export_preserves_existing_output_and_cleans_part_file(tmp_path)
 def test_extract_pdf_pages_rejects_missing_source(tmp_path):
     with pytest.raises(DownloadError):
         extract_pdf_pages(tmp_path / "missing.pdf", tmp_path / "out.pdf", "1")
+
+
+def test_large_mixed_paste_keeps_first_spelling_and_order():
+    ids = range(6000, 1000, -1)
+    lines = [f"Read https://scribd.com/doc/{n}/Title.\n{n}\nhttps://scribd.com/read/{n}" for n in ids]
+    assert extract_scribd_links("\n".join(lines)) == [
+        f"https://www.scribd.com/doc/{n}/Title" for n in ids
+    ]

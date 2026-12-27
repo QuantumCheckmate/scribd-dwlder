@@ -20,10 +20,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import html as html_mod
 import io
-import json
-import math
 import os
 import re
 import shutil
@@ -44,14 +41,13 @@ from typing import Callable, Optional, Sequence
 
 import pymupdf
 
-from . import filesystem, network
+from . import filesystem, network, parsing
 from .filesystem import default_download_dir as default_download_dir
 from .filesystem import sanitize_filename as sanitize_filename
 from .htmlsafe import (
-    is_safe_scribd_url,
     sanitize_font_css,
-    sanitize_page_html,
 )
+from .htmlsafe import sanitize_page_html as sanitize_page_html
 from .i18n import t
 
 # The data models and exceptions live in scribd_dwlder.models.  The redundant
@@ -71,6 +67,12 @@ from .network import BROWSER_USER_AGENT as BROWSER_USER_AGENT
 from .network import HTTP_CONNECT_TIMEOUT_LIMIT as HTTP_CONNECT_TIMEOUT_LIMIT
 from .network import HTTP_READ_POLL_SECONDS as HTTP_READ_POLL_SECONDS
 from .network import SCRIBD_REFERER as SCRIBD_REFERER
+from .parsing import decode_jsonp as decode_jsonp
+from .parsing import extract_image_urls as extract_image_urls
+from .parsing import extract_scribd_links as extract_scribd_links
+from .parsing import normalize_image_url as normalize_image_url
+from .parsing import normalize_scribd_url as normalize_scribd_url
+from .parsing import parse_document_html as parse_document_html
 from .pdfworker import check_pdf_cancel, pdf_worker
 from .tempclean import rmtree_force
 
@@ -96,214 +98,6 @@ class _CombinedCancel:
 
 def _noop(*_args, **_kwargs) -> None:
     pass
-
-
-_SCRIBD_URL_RE = re.compile(
-    r"(?:https?://)?((?:[\w-]+\.)*scribd\.com)(/(?:doc|document|read|embeds)/\d+[^\s?#]*)(?:[?#]\S*)?",
-    re.IGNORECASE,
-)
-
-
-def normalize_scribd_url(text: str) -> tuple[str, str]:
-    """Return ``(url, document_id)`` for a Scribd link or numeric id."""
-    raw = (text or "").strip().strip("<>\"'")
-    if not raw:
-        raise DownloadError(t("url.empty"))
-
-    if re.fullmatch(r"\d{3,}", raw):
-        return f"https://www.scribd.com/document/{raw}", raw
-
-    match = _SCRIBD_URL_RE.fullmatch(raw)
-    if not match:
-        raise DownloadError(t("url.invalid"))
-
-    host = match.group(1).lower()
-    if host == "scribd.com":
-        host = "www.scribd.com"
-    path = match.group(2)
-    doc_id_match = re.search(r"/(?:doc|document|read|embeds)/(\d+)", path)
-    if not doc_id_match:
-        raise DownloadError(t("url.no_id"))
-    doc_id = doc_id_match.group(1)
-    return f"https://{host}{path}", doc_id
-
-
-_SCRIBD_LINK_RE = re.compile(
-    r"(?<![\w.-])(?:https?://)?(?:[\w-]+\.)*scribd\.com/(?:doc|document|read|embeds)/\d+[^\s<>\"']*",
-    re.IGNORECASE,
-)
-
-
-def extract_scribd_links(text: str) -> list[str]:
-    """Find all Scribd document links in pasted text.
-
-    Accepts one or more links separated by whitespace/newlines and also bare
-    numeric document ids (when a whole line is just the id).
-    """
-    raw = text or ""
-    found: list[str] = []
-    seen_ids: set[str] = set()
-    for line in raw.splitlines():
-        candidate = line.strip()
-        if re.fullmatch(r"\d{3,}", candidate):
-            if candidate not in seen_ids:
-                seen_ids.add(candidate)
-                found.append(f"https://www.scribd.com/document/{candidate}")
-            continue
-        for match in _SCRIBD_LINK_RE.finditer(line):
-            try:
-                url, doc_id = normalize_scribd_url(match.group(0).rstrip(").,;]}"))
-            except DownloadError:
-                continue
-            if doc_id not in seen_ids:
-                seen_ids.add(doc_id)
-                found.append(url)
-    return found
-
-
-_ADD_PAGE_RE = re.compile(r"docManager\.addPage\(\s*\{(.*?)\}\s*\);", re.S)
-_ADD_FONT_RE = re.compile(
-    r"docManager\.addFont\(\s*(\d+)\s*,\s*[\"']([^\"']*)[\"']\s*,\s*"
-    r"[\"']([^\"']*)[\"']\s*,\s*[\"']([^\"']*)[\"']\s*,\s*"
-    r"[\"']([^\"']*)[\"']\s*,\s*[\"']([^\"']*)[\"']\s*\)",
-    re.S,
-)
-_MAX_PAGE_DIMENSION = 100_000
-_MAX_PAGE_NUMBER = 1_000_000
-_MAX_FONT_ID_LENGTH = 64
-
-
-def _parse_dimension(raw: Optional[str]) -> int:
-    """Return a bounded positive CSS pixel dimension, or zero if malformed."""
-    try:
-        value = float(raw or 0)
-    except (TypeError, ValueError, OverflowError):
-        return 0
-    if not math.isfinite(value) or value <= 0 or value > _MAX_PAGE_DIMENSION:
-        return 0
-    return int(value)
-
-
-def _title_from_html(html: str) -> str:
-    match = re.search(r'"title"\s*:\s*"((?:[^"\\]|\\.)*)"', html)
-    if match:
-        try:
-            title = json.loads('"' + match.group(1) + '"')
-            if isinstance(title, str) and title.strip():
-                return html_mod.unescape(title).strip()
-        except Exception:
-            pass
-
-    for pattern in (
-        r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
-        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:title["\']',
-        r"<title[^>]*>(.*?)</title>",
-    ):
-        match = re.search(pattern, html, re.I | re.S)
-        if match:
-            title = html_mod.unescape(re.sub(r"\s+", " ", match.group(1))).strip()
-            if title:
-                return title
-    return ""
-
-
-def parse_document_html(
-    html: str,
-) -> tuple[list[Page], dict[str, FontDef], Optional[str], list[str], str]:
-    """Extract pages, fonts, asset prefix, font hosts and title."""
-    pages: dict[int, Page] = {}
-    for match in _ADD_PAGE_RE.finditer(html):
-        block = match.group(1)
-
-        def grab(pattern: str, default: Optional[str] = None) -> Optional[str]:
-            found = re.search(pattern, block, re.S)
-            return found.group(1) if found else default
-
-        num_s = grab(r"pageNum\s*:\s*(\d+)")
-        if not num_s:
-            continue
-
-        content_url = grab(r'contentUrl\s*:\s*["\']([^"\']+)["\']')
-        if content_url:
-            content_url = content_url.replace("\\/", "/")
-            if content_url.startswith("//"):
-                content_url = "https:" + content_url
-            elif content_url.startswith("/"):
-                content_url = "https://www.scribd.com" + content_url
-            network._require_safe_asset_url(content_url)
-
-        fonts_raw = grab(r"fonts\s*:\s*\[([^\]]*)\]", "") or ""
-        font_ids = [
-            value
-            for value in re.findall(r"\d+", fonts_raw)
-            if len(value) <= _MAX_FONT_ID_LENGTH
-        ]
-        blur = grab(r"blur\s*:\s*(true|false)", "false") == "true"
-        orig_w = _parse_dimension(grab(r"origWidth\s*:\s*([\d.]+)", "0"))
-        orig_h = _parse_dimension(grab(r"origHeight\s*:\s*([\d.]+)", "0"))
-
-        if len(num_s) > len(str(_MAX_PAGE_NUMBER)):
-            continue
-        num = int(num_s)
-        if not 1 <= num <= _MAX_PAGE_NUMBER:
-            continue
-        record = Page(
-            num=num,
-            width=orig_w,
-            height=orig_h,
-            orig_width=orig_w,
-            orig_height=orig_h,
-            content_url=content_url,
-            font_ids=font_ids,
-            blur=blur,
-        )
-
-        if num in pages and pages[num] != record:
-            raise DownloadError(t("doc.conflicting_page", page=num))
-        pages[num] = record
-
-    # Only a count scoped to the document manager describes this document.
-    for expected, actual in enumerate(sorted(pages), 1):
-        if expected != actual:
-            raise DownloadError(t("doc.missing_page", page=expected))
-    count = re.search(r"\bdocManager\.(?:pageCount|totalPages)\s*=\s*(\d{1,7})\s*;", html)
-    if count and int(count[1]) > len(pages):
-        raise DownloadError(t("doc.missing_page", page=len(pages) + 1))
-
-    fonts: dict[str, FontDef] = {}
-    for match in _ADD_FONT_RE.finditer(html):
-        fid, short, family, fallback, weight, style = match.groups()
-        fonts[fid] = FontDef(
-            id=fid,
-            short=short,
-            family=family or f"ff{fid}",
-            fallback=fallback or "Arial, sans-serif",
-            weight=weight or "normal",
-            style=style or "normal",
-        )
-
-    prefix_match = re.search(
-        r'docManager\.assetPrefix\s*=\s*["\']([^"\']+)["\']', html
-    )
-    asset_prefix = prefix_match.group(1) if prefix_match else None
-
-    hosts_match = re.search(r"fontAggregatorHosts\s*=\s*\[([^\]]*)\]", html)
-    font_hosts = (
-        re.findall(r'["\']([^"\']+)["\']', hosts_match.group(1))
-        if hosts_match
-        else []
-    )
-    font_hosts = [host for host in font_hosts if is_safe_scribd_url(host)]
-    if not font_hosts:
-        font_hosts = ["https://html.scribdassets.com"]
-
-    return (
-        sorted(pages.values(), key=lambda p: p.num),
-        fonts,
-        asset_prefix,
-        font_hosts,
-        _title_from_html(html),
-    )
 
 
 def _fetch_document_html(
@@ -368,29 +162,6 @@ def _fetch_document_html(
     )
 
 
-def decode_jsonp(text: str) -> Optional[str]:
-    """Decode a Scribd page JSONP response into HTML."""
-    stripped = (text or "").strip()
-    if not stripped:
-        return None
-    if stripped.startswith("<"):
-        return stripped
-
-    match = re.search(r"callback\s*\((.*)\)\s*;?\s*$", stripped, re.S)
-    payload = match.group(1).strip() if match else stripped
-    try:
-        data = json.loads(payload)
-    except Exception:
-        return None
-
-    if isinstance(data, list):
-        decoded = "".join(part for part in data if isinstance(part, str))
-        return decoded if decoded.strip() else None
-    if isinstance(data, str):
-        return data if data.strip() else None
-    return None
-
-
 def _fetch_page_body(
     page: Page,
     cancel: threading.Event,
@@ -412,7 +183,7 @@ def _fetch_page_body(
             if response.status_code == 200:
                 # Scribd JSONP is UTF-8; don't let requests guess latin-1.
                 text = data.decode("utf-8", errors="replace")
-                html = decode_jsonp(text)
+                html = parsing.decode_jsonp(text)
                 if html is not None:
                     head = html[:10000].lower()
                     challenge = "client challenge" in head or "_fs-ch-" in head
@@ -436,55 +207,6 @@ def _fetch_page_body(
     raise DownloadError(
         t("page.failed", page=page.num, error=last_error)
     )
-
-
-_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
-_ATTR_ORIG_RE = re.compile(r'(?<![\w-])orig\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
-_ATTR_SRC_RE = re.compile(r'(?<![\w-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
-_ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
-
-
-def _img_source(tag: str) -> str:
-    for pattern in (_ATTR_ORIG_RE, _ATTR_SRC_RE):
-        match = pattern.search(tag)
-        if match:
-            return (match.group(1) or match.group(2) or "").strip()
-    return ""
-
-
-def normalize_image_url(raw: str, base_url: str = "https://www.scribd.com/") -> str:
-    url = html_mod.unescape((raw or "").strip())
-    if not url:
-        return ""
-    if url.startswith("//"):
-        url = "https:" + url
-    elif url.startswith("http://"):
-        url = "https://" + url[7:]
-    elif url.startswith("/"):
-        url = base_url.rstrip("/") + url
-    elif not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", url):
-        url = base_url.rstrip("/") + "/" + url
-    # html.scribd.com serves the full-quality JPEGs; html.scribdassets.com
-    # serves smaller WebP versions under the same path.  Always prefer the
-    # full-quality host (download_image falls back to the other host).
-    if (
-        url.startswith("https://html.scribdassets.com/")
-        and "/images/" in url
-    ):
-        url = "https://html.scribd.com/" + url[len("https://html.scribdassets.com/"):]
-    return url if is_safe_scribd_url(url) else ""
-
-
-def extract_image_urls(body_html: str) -> list[str]:
-    urls: list[str] = []
-    for match in _IMG_TAG_RE.finditer(body_html):
-        src = _img_source(match.group(0))
-        if not src or src.lower().startswith("data:"):
-            continue
-        url = normalize_image_url(src)
-        if url and url not in urls:
-            urls.append(url)
-    return urls
 
 
 def _image_ext_from_bytes(data: bytes, content_type: str, url: str) -> str:
@@ -518,8 +240,8 @@ def _image_ext_from_bytes(data: bytes, content_type: str, url: str) -> str:
 
 
 def _validate_inline_images(body: str) -> None:
-    for match in _IMG_TAG_RE.finditer(body):
-        src = _img_source(match[0])
+    for match in parsing._IMG_TAG_RE.finditer(body):
+        src = parsing._img_source(match[0])
         if src.lower().startswith("data:"):
             try:
                 payload = "".join(src.partition(",")[2].split())
@@ -630,127 +352,15 @@ def rewrite_images(body_html: str, downloaded: dict[str, str]) -> str:
 
     def repl(match: re.Match) -> str:
         tag = match.group(0)
-        src = _img_source(tag)
+        src = parsing._img_source(tag)
         if not src or src.lower().startswith("data:"):
             return tag
-        url = normalize_image_url(src)
+        url = parsing.normalize_image_url(src)
         local = downloaded.get(url)
         # Never leave a remote or relative resource for the local-file browser.
         return _set_img_local(tag, local or "")
 
-    return _IMG_TAG_RE.sub(repl, body_html)
-
-
-_NEWPAGE_OPEN_RE = re.compile(r"<div\b[^>]*\bclass\s*=\s*[\"'][^\"']*\bnewpage\b[^>]*>", re.I)
-
-
-def _page_dimensions(style: str) -> dict[str, int]:
-    sizes = {}
-    important = set()
-    for part in style.lower().split(";"):
-        name, _, value = part.partition(":")
-        name = name.strip()
-        if name not in {"width", "height"}:
-            continue
-        match = re.fullmatch(r"(\d+(?:\.\d+)?)px\s*(!\s*important)?", value.strip())
-        if match and (match[2] or name not in important):
-            size = _parse_dimension(match[1])
-            if size:
-                sizes[name] = size
-                if match[2]:
-                    important.add(name)
-    return sizes
-
-
-def _sanitize_page_html(body: str) -> str:
-    return sanitize_page_html(body)
-
-
-def _page_has_visible_content(body: str) -> bool:
-    text = html_mod.unescape(re.sub(r"<[^>]+>", "", body))
-    if text.strip():
-        return True
-    return any(
-        _img_source(match.group(0))
-        for match in _IMG_TAG_RE.finditer(body)
-    )
-
-
-def _is_full_page_image(body: str, page: Page) -> bool:
-    """Whether a single image can be embedded without discarding CSS layout."""
-    if html_mod.unescape(re.sub(r"<[^>]+>", "", body)).strip():
-        return False
-
-    dimensions = {"width": page.width, "height": page.height}
-
-    def matches_dimension(value: str, expected: int, unit: str) -> bool:
-        match = re.fullmatch(r"(\d+(?:\.\d+)?)" + unit, value)
-        return bool(match and abs(float(match[1]) - expected) <= 1)
-
-    images = 0
-    for tag in re.findall(r"<[^>]+>", body):
-        if re.fullmatch(r"</(?:div|span)>", tag):
-            continue
-        name = re.match(r"<(div|span|img)\b", tag)
-        if not name:
-            return False
-        is_image = name[1] == "img"
-        attrs = dict(re.findall(r'\s([a-z]+)="([^"]*)"', tag))
-        style = {}
-        for part in attrs.get("style", "").split(";"):
-            prop, separator, value = part.partition(":")
-            if separator:
-                style[prop.strip()] = value.strip()
-        for prop, value in style.items():
-            if prop in dimensions and matches_dimension(value, dimensions[prop], "px"):
-                continue
-            if prop in {"left", "top"} and value in {"0", "0px", "0%"}:
-                continue
-            if prop == "position" and value in {"absolute", "relative"}:
-                continue
-            return False
-        if is_image:
-            images += 1
-            for prop, expected in dimensions.items():
-                if prop not in style and not matches_dimension(attrs.get(prop, ""), expected, ""):
-                    return False
-    return images == 1
-
-
-def _prepare_page_body(body: str, page: Page) -> None:
-    body = _sanitize_page_html(body)
-    if not body or not _page_has_visible_content(body):
-        raise DownloadError(t("page.empty", page=page.num))
-
-    if page.width <= 0:
-        page.width = page.orig_width or 900
-    if page.height <= 0:
-        page.height = page.orig_height or 1200
-    open_tag = _NEWPAGE_OPEN_RE.search(body)
-    if open_tag:
-        tag = open_tag.group(0)
-        wm = re.search(r"style\s*=\s*[\"']([^\"']*)[\"']", tag, re.I)
-        style = wm.group(1) if wm else ""
-        dimensions = _page_dimensions(style)
-        page.width = dimensions.get("width", page.width)
-        page.height = dimensions.get("height", page.height)
-    else:
-        body = (
-            f'<div class="newpage" id="page{page.num}" '
-            f'style="width: {page.width}px; height:{page.height}px">{body}</div>'
-        )
-
-    page.body_html = body
-    page.image_urls = extract_image_urls(body)
-    has_text = ("text_layer" in body) or bool(page.font_ids)
-    img_tag_count = len(_IMG_TAG_RE.findall(body))
-    direct_image = (
-        not has_text
-        and img_tag_count == 1
-        and bool(page.image_urls)
-        and _is_full_page_image(body, page)
-    )
-    page.is_html = not direct_image
+    return parsing._IMG_TAG_RE.sub(repl, body_html)
 
 
 def _fetch_font_group(
@@ -1636,7 +1246,7 @@ def download_document(
     response_budget = network._ByteBudget(options.max_document_bytes, "doc.response_budget")
     temp_budget = network._ByteBudget(options.max_temp_bytes, "doc.temp_budget")
 
-    url, doc_id = normalize_scribd_url(url_text)
+    url, doc_id = parsing.normalize_scribd_url(url_text)
     log(t("doc.contacting_log", url=url))
     progress(1.0, t("doc.contacting_progress"))
 
@@ -1653,7 +1263,7 @@ def download_document(
     if final_url and final_url != url:
         log(t("doc.loaded", url=final_url))
 
-    pages, fonts, asset_prefix, font_hosts, title = parse_document_html(html)
+    pages, fonts, asset_prefix, font_hosts, title = parsing.parse_document_html(html)
     if not pages:
         raise DownloadError(t("doc.no_pages"))
     if len(pages) > options.max_pages:
@@ -1739,7 +1349,7 @@ def download_document(
             raise DownloadError(t("doc.page_data_missing"))
 
         for page in pages:
-            _prepare_page_body(page.body_html, page)
+            parsing._prepare_page_body(page.body_html, page)
             _validate_inline_images(page.body_html)
 
         html_pages = [p for p in pages if p.is_html]
@@ -2366,7 +1976,7 @@ def download_documents(
 
     for index, job in enumerate(normalized_jobs, 1):
         try:
-            url, _doc_id = normalize_scribd_url(job.url)
+            url, _doc_id = parsing.normalize_scribd_url(job.url)
         except DownloadError as exc:
             errors[index] = str(exc)
             status(index, t("batch.invalid_link"))

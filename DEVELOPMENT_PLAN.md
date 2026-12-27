@@ -293,7 +293,7 @@ scribd_dwlder/
 
 **Done when** no other module needs to inspect a raw socket or client-internal decoder, and the M1 regression stays green.
 
-### [ ] C26 · refactor · Separate document parsing from I/O
+### [x] C26 · refactor · Separate document parsing from I/O
 
 1. Move URL normalization, ordered link extraction, document IDs, metadata and title parsing, JSONP decoding, page dimensions, visible-content checks and scan classification to parsing.py. Reuse htmlsafe.py for filtering. Define one direction for image-reference helpers to avoid a parsing/assets cycle.
 2. Keep the parser deterministic. It accepts strings and model values and returns prepared values or controlled errors. Preserve relative URL handling, page bounds, font identifier limits, challenge detection and blur metadata.

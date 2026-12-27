@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from scribd_dwlder import core, network
+from scribd_dwlder import core, network, parsing
 
 
 class CoreAssetSecurityTests(unittest.TestCase):
@@ -68,7 +68,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
             'origWidth:100,origHeight:200,fonts:[],blur:false});'
         )
         with self.assertRaises(core.DownloadError):
-            core.parse_document_html(source)
+            parsing.parse_document_html(source)
 
     def test_document_parser_filters_unexpected_font_hosts(self) -> None:
         source = (
@@ -76,7 +76,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
             'fontAggregatorHosts=["https://evil.test",'
             '"https://html.scribdassets.com"];'
         )
-        *_, hosts, _title = core.parse_document_html(source)
+        *_, hosts, _title = parsing.parse_document_html(source)
         self.assertEqual(hosts, ["https://html.scribdassets.com"])
 
     def test_pathological_numeric_metadata_falls_back_safely(self) -> None:
@@ -87,20 +87,20 @@ class CoreAssetSecurityTests(unittest.TestCase):
             f"origWidth:{huge},origHeight:1200,fonts:[{huge}]}});"
             f"docManager.addPage({{pageNum:{huge},origWidth:100,origHeight:200}});"
         )
-        pages, _fonts, _prefix, _hosts, _title = core.parse_document_html(source)
+        pages, _fonts, _prefix, _hosts, _title = parsing.parse_document_html(source)
         self.assertEqual(len(pages), 1)
         self.assertEqual((pages[0].width, pages[0].height), (0, 1200))
         self.assertEqual(pages[0].font_ids, [])
 
         page = pages[0]
-        core._prepare_page_body(
+        parsing._prepare_page_body(
             f'<div class="newpage" style="width:{huge}px;height:1200px">'
             "<span>Text</span></div>",
             page,
         )
         self.assertEqual(page.height, 1200)
         self.assertGreater(page.width, 0)
-        self.assertLessEqual(page.width, core._MAX_PAGE_DIMENSION)
+        self.assertLessEqual(page.width, parsing._MAX_PAGE_DIMENSION)
 
     def test_avif_is_not_negotiated_or_mislabeled_as_jpeg(self) -> None:
         avif = b"\x00\x00\x00\x18ftypavif" + b"\0" * 80
@@ -171,13 +171,13 @@ class CorePageValidationTests(unittest.TestCase):
     def test_empty_jsonp_values_are_rejected(self) -> None:
         for source in ("callback([]);", 'callback("");', 'callback([" "]);'):
             with self.subTest(source=source):
-                self.assertIsNone(core.decode_jsonp(source))
+                self.assertIsNone(parsing.decode_jsonp(source))
 
     def test_empty_sanitized_page_is_rejected(self) -> None:
         for source in ("", "<script>alert(1)</script>", "<div>&nbsp;</div>"):
             with self.subTest(source=source):
                 with self.assertRaises(core.DownloadError):
-                    core._prepare_page_body(source, self.page())
+                    parsing._prepare_page_body(source, self.page())
 
     def test_text_and_real_images_are_valid_page_content(self) -> None:
         for source in (
@@ -187,7 +187,7 @@ class CorePageValidationTests(unittest.TestCase):
         ):
             with self.subTest(source=source):
                 page = self.page()
-                core._prepare_page_body(source, page)
+                parsing._prepare_page_body(source, page)
                 self.assertTrue(page.body_html)
 
     def test_full_html_error_document_is_not_accepted_as_page_body(self) -> None:

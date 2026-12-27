@@ -9,7 +9,7 @@ from unittest import mock
 import pymupdf
 from PIL import Image
 
-from scribd_dwlder import core, network
+from scribd_dwlder import core, network, parsing
 
 
 def _page(number: int = 1) -> core.Page:
@@ -70,7 +70,7 @@ class ImageClassificationTests(unittest.TestCase):
             'style="left:0;top:0;width:900px;height:1200px"></div></div>'
         )
         page = _page()
-        core._prepare_page_body(body, page)
+        parsing._prepare_page_body(body, page)
         self.assertFalse(page.is_html)
         self.assertTrue(page.image_urls)
 
@@ -87,7 +87,7 @@ class ImageClassificationTests(unittest.TestCase):
                     f'src="https://html.scribd.com/page.jpg" style="{style}"></div>'
                 )
                 page = _page()
-                core._prepare_page_body(body, page)
+                parsing._prepare_page_body(body, page)
                 self.assertTrue(page.is_html)
 
     def test_plain_text_and_inline_images_are_not_treated_as_direct_images(self) -> None:
@@ -97,7 +97,7 @@ class ImageClassificationTests(unittest.TestCase):
         ):
             with self.subTest(body=body):
                 page = _page()
-                core._prepare_page_body(body, page)
+                parsing._prepare_page_body(body, page)
                 self.assertTrue(page.is_html)
 
     def test_image_with_caption_ambiguous_size_or_visual_styling_uses_browser(self) -> None:
@@ -112,7 +112,7 @@ class ImageClassificationTests(unittest.TestCase):
         ):
             with self.subTest(body=body):
                 page = _page()
-                core._prepare_page_body(body, page)
+                parsing._prepare_page_body(body, page)
                 self.assertTrue(page.is_html)
 
 
@@ -310,7 +310,7 @@ def test_raster_validation_and_second_candidate(tmp_path):
 
 def test_exact_geometry_declarations():
     page = _page()
-    core._prepare_page_body('<div class="newpage" style="max-width:5px;Width:800px;'
+    parsing._prepare_page_body('<div class="newpage" style="max-width:5px;Width:800px;'
                             'width:400.5px!important;width:20px;line-height:3px;'
                             'height:200px;height:300px;height:50%">text</div>', page)
     assert (page.width, page.height) == (400, 300)
