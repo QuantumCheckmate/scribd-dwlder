@@ -131,7 +131,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** interruption returns 130 without a traceback, no worker writes after the CLI returns, and an existing destination survives cancellation before replacement.
 
-### [ ] C11 · test · Verify the entire corrected download pipeline
+### [x] C11 · test · Verify the entire corrected download pipeline
 
 1. Combine generated metadata, compressed page responses, validated images, an embedded test font that can be redistributed, and real offline Chromium. Use a private temporary browser profile. Include text, a scan, a mixed page, a page with a styled border and different physical sizes in one document.
 2. Read the result after the worker finishes. Check one output per page, order, dimensions, selectable text, visible raster content, expected page classification and metadata. Run again with a smaller browser batch to prove equivalent results across browser passes.

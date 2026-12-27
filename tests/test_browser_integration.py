@@ -70,6 +70,8 @@ class BrowserIntegrationTests(unittest.TestCase):
                       'line-height:8px;height:300px">' + page +
                       '<p style="position:absolute;top:5px">Math caption</p></div>']
 
+            bodies.append('<div class="newpage" style="width:320px;height:240px">Last marker</div>')
+
             class Handler(BaseHTTPRequestHandler):
                 def do_GET(self):
                     if self.path == "/scan.jpg":
@@ -90,7 +92,7 @@ class BrowserIntegrationTests(unittest.TestCase):
             metadata = ''.join(
                 f'docManager.addPage({{pageNum:{number}, origWidth:400, origHeight:300, '
                 f'contentUrl:"https://www.scribd.com/{number}"}});'
-                for number in (1, 2)
+                for number in (1, 2, 3)
             )
             original = core._http_get
             existing = root / "scribd-document-123.pdf"
@@ -109,13 +111,27 @@ class BrowserIntegrationTests(unittest.TestCase):
                         mock.patch.object(core, "_http_get", side_effect=local_get),
                         mock.patch.object(core, "_require_safe_asset_url"),
                     ):
-                        result = core.download_document("123", root, core.DownloadOptions(retries=1))
+                        for batch_size in (1, 40):
+                            options = core.DownloadOptions(retries=1, batch_size=batch_size)
+                            result = core.download_document("123", root, options)
+                            with pymupdf.open(result.path) as pdf:
+                                self.assertIn("Last marker", pdf[2].get_text())
+                                self.assertAlmostEqual(pdf[2].rect.width, 240)
+                                self.assertAlmostEqual(pdf[2].rect.height, 180)
+                                pixel = pdf[1].get_pixmap().pixel(150, 150)
+                                self.assertGreater(pixel[2], 220)
+                                self.assertLess(pixel[0], 50)
+                        image.write_bytes(b"<html>unavailable</html>" * 10)
+                        with self.assertRaises(core.DownloadError):
+                            core.download_document("456", root, options)
+                        self.assertFalse((root / "scribd-document-456.pdf").exists())
+                        self.assertFalse(list(root.glob("*.part")))
                 finally:
                     server.shutdown()
                     worker.join(timeout=2)
             self.assertEqual(existing.read_bytes(), b"previous output")
-            self.assertEqual(result.path.name, "scribd-document-123 (2).pdf")
-            self.assertEqual((result.page_count, result.image_pages, result.text_pages), (2, 1, 1))
+            self.assertEqual(result.path.name, "scribd-document-123 (3).pdf")
+            self.assertEqual((result.page_count, result.image_pages, result.text_pages), (3, 1, 2))
             with pymupdf.open(result.path) as document:
                 self.assertEqual(document[0].get_images()[0][2:4], (400, 300))
                 self.assertEqual(document[0].get_text(), "")
