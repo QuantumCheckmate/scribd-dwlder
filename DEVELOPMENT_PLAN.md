@@ -179,7 +179,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** every retained link overlays its original visible marker and opens the correct retained target. The 90° regression must remain inside the page bounds.
 
-### [ ] C17 · fix · Repair bookmark hierarchy after filtering [L2]
+### [x] C17 · fix · Repair bookmark hierarchy after filtering [L2]
 
 1. While nesting each source's table of contents below its document bookmark, track retained ancestors. Promote children of omitted parents to the nearest retained ancestor. Reset the stack for every source and keep the existing depth limit consistent for siblings.
 2. Preserve document titles, filename fallbacks, page offsets and empty-source behavior. Decide explicitly how entries without a valid local target are handled. Do not silently discard an entire valid table because one entry is malformed.

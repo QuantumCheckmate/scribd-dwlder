@@ -2754,26 +2754,27 @@ def merge_pdfs(
                         source_toc = source_doc.get_toc(simple=True)
                     except Exception:
                         source_toc = []
-                    for level, entry_title, page in source_toc:
-                        if not isinstance(entry_title, str) or not entry_title.strip():
+                    ancestors: list[int] = []
+                    for entry in source_toc:
+                        try:
+                            level, entry_title, page = entry
+                            depth = int(level)
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        while ancestors and ancestors[-1] >= depth:
+                            ancestors.pop()
+                        if depth < 1 or not isinstance(entry_title, str) or not entry_title.strip():
                             continue
                         try:
-                            level_int = int(level)
-                            page_int = int(page)
-                        except (TypeError, ValueError):
+                            page_number = int(page)
+                        except (TypeError, ValueError, OverflowError):
                             continue
-                        if page_int < 1:
-                            page_int = 1
-                        if source_doc.page_count and page_int > source_doc.page_count:
-                            page_int = source_doc.page_count
-                        target_page = start_page + page_int - 1
-                        toc.append(
-                            [
-                                min(9, max(2, level_int + 1)),
-                                entry_title.strip(),
-                                target_page,
-                            ]
-                        )
+                        # Non-local and missing destinations have no merged page.
+                        if not 1 <= page_number <= source_page_count:
+                            continue
+                        toc.append([min(9, len(ancestors) + 2), entry_title.strip(),
+                                    start_page + page_number - 1])
+                        ancestors.append(depth)
             if merged.page_count == 0:
                 raise DownloadError(t("merge.empty"))
             merged.set_metadata({"title": title or out_path.stem})

@@ -383,3 +383,29 @@ def test_rotated_export_retains_visible_links_and_mixed_destinations(tmp_path):
                 assert links[0]["page"] == target
                 assert tuple(links[0]["to"]) == pytest.approx(tuple(expected[0]["to"]), abs=0.1)
                 assert links[1]["uri"] == "https://example.org/"
+
+
+def test_merge_promotes_bookmarks_across_skipped_ancestors(tmp_path):
+    a, empty, b, merged = [tmp_path / name for name in ("a.pdf", "e.pdf", "b.pdf", "out.pdf")]
+    with pymupdf.open() as doc:
+        doc.new_page()
+        doc.new_page()
+        doc.set_toc([[1, " ", 1], [2, "First", 2], [3, "  ", 1], [4, " ", 1],
+                     [5, "Child", 1], [2, "Sibling", 2], [1, "Remote", -1],
+                     [2, "Promoted", 1]])
+        doc.save(a)
+    _write_empty_pdf(empty)
+    with pymupdf.open() as doc:
+        doc.new_page()
+        doc.set_toc([[i, str(i), 1] for i in range(1, 12)])
+        doc.save(b)
+    inputs = [a, empty, b]
+    original = [p.read_bytes() for p in inputs]
+    core.merge_pdfs(inputs, merged)
+    with pymupdf.open(merged) as doc:
+        assert doc.get_toc() == [
+            [1, "a", 1], [2, "First", 2], [3, "Child", 1], [2, "Sibling", 2],
+            [2, "Promoted", 1], [1, "b", 3],
+            *[[min(i + 1, 9), str(i), 3] for i in range(1, 12)],
+        ]
+    assert [p.read_bytes() for p in inputs] == original
