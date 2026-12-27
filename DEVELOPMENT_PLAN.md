@@ -75,7 +75,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** invalid required images prevent publication, a valid alternate image is visible at the expected location, and the direct scan retains its original quality. Check actual image dimensions or rendered pixels, since a broken-image icon can itself appear in the PDF image list.
 
-### [ ] C04 · fix · Read exact page width and height declarations [H3]
+### [x] C04 · fix · Read exact page width and height declarations [H3]
 
 1. Read the sanitized newpage wrapper's style attribute as declarations. Match width and height by exact property name, with case and whitespace normalized. Preserve the last applicable valid declaration and respect supported priority rules. Handle unsupported units by retaining bounded metadata dimensions.
 2. Ignore border-width, min-width, max-width, line-height and related properties when selecting physical page dimensions. Apply fallback dimensions before constructing a synthetic wrapper. Share parsing with the direct-image classifier where semantics agree.

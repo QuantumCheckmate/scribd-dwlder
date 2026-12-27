@@ -943,8 +943,24 @@ def rewrite_images(body_html: str, downloaded: dict[str, str]) -> str:
 # ---------------------------------------------------------------------------
 
 _NEWPAGE_OPEN_RE = re.compile(r"<div\b[^>]*\bclass\s*=\s*[\"'][^\"']*\bnewpage\b[^>]*>", re.I)
-_SIZE_STYLE_RE = re.compile(r"width\s*:\s*([\d.]+)\s*px", re.I)
-_HEIGHT_STYLE_RE = re.compile(r"height\s*:\s*([\d.]+)\s*px", re.I)
+
+
+def _page_dimensions(style: str) -> dict[str, int]:
+    sizes = {}
+    important = set()
+    for part in style.lower().split(";"):
+        name, _, value = part.partition(":")
+        name = name.strip()
+        if name not in {"width", "height"}:
+            continue
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)px\s*(!\s*important)?", value.strip())
+        if match and (match[2] or name not in important):
+            size = _parse_dimension(match[1])
+            if size:
+                sizes[name] = size
+                if match[2]:
+                    important.add(name)
+    return sizes
 
 
 def _sanitize_page_html(body: str) -> str:
@@ -1007,27 +1023,23 @@ def _prepare_page_body(body: str, page: Page) -> None:
     if not body or not _page_has_visible_content(body):
         raise DownloadError(t("page.empty", page=page.num))
 
+    if page.width <= 0:
+        page.width = page.orig_width or 900
+    if page.height <= 0:
+        page.height = page.orig_height or 1200
     open_tag = _NEWPAGE_OPEN_RE.search(body)
     if open_tag:
         tag = open_tag.group(0)
         wm = re.search(r"style\s*=\s*[\"']([^\"']*)[\"']", tag, re.I)
         style = wm.group(1) if wm else ""
-        w_match = _SIZE_STYLE_RE.search(style)
-        h_match = _HEIGHT_STYLE_RE.search(style)
-        if w_match:
-            page.width = _parse_dimension(w_match.group(1)) or page.width
-        if h_match:
-            page.height = _parse_dimension(h_match.group(1)) or page.height
+        dimensions = _page_dimensions(style)
+        page.width = dimensions.get("width", page.width)
+        page.height = dimensions.get("height", page.height)
     else:
         body = (
             f'<div class="newpage" id="page{page.num}" '
             f'style="width: {page.width}px; height:{page.height}px">{body}</div>'
         )
-
-    if page.width <= 0:
-        page.width = page.orig_width or 900
-    if page.height <= 0:
-        page.height = page.orig_height or 1200
 
     page.body_html = body
     page.image_urls = extract_image_urls(body)

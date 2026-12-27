@@ -305,3 +305,11 @@ def test_raster_validation_and_second_candidate(tmp_path):
     with mock.patch.object(core, "_http_get", side_effect=lambda *a, **kw: response(invalid)):
         with pytest.raises(core.DownloadError):
             core.download_image(url, tmp_path, threading.Event(), retries=1)
+
+
+def test_exact_geometry_declarations():
+    page = _page()
+    core._prepare_page_body('<div class="newpage" style="max-width:5px;Width:800px;'
+                            'width:400.5px!important;width:20px;line-height:3px;'
+                            'height:200px;height:300px;height:50%">text</div>', page)
+    assert (page.width, page.height) == (400, 300)

@@ -66,7 +66,9 @@ class BrowserIntegrationTests(unittest.TestCase):
             image = root / "scan.jpg"
             Image.new("RGB", (400, 300), "blue").save(image)
             page = '<img width="400" height="300" src="https://www.scribd.com/scan.jpg">'
-            bodies = [page, page + '<p style="position:absolute;top:5px">Math caption</p>']
+            bodies = [page, '<div class="newpage" style="border-width:2px;width:400px;'
+                      'line-height:8px;height:300px">' + page +
+                      '<p style="position:absolute;top:5px">Math caption</p></div>']
 
             class Handler(BaseHTTPRequestHandler):
                 def do_GET(self):
