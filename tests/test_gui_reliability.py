@@ -276,6 +276,31 @@ class GuiReliabilityTests(unittest.TestCase):
             self.assertFalse(app._save_settings())
         save.assert_called_once()
 
+    def test_document_identity_blocks_pastes_without_erasing_history(self):
+        app = self.make_gui()
+        app.tasks = []
+        app.tree = mock.Mock()
+        app.links_text = mock.Mock()
+        app.shared_folder_var = Variable("output")
+        app._refresh_task_row = app._set_status_key = mock.Mock()
+        app._update_queue_controls = app._update_footer_buttons = mock.Mock()
+        app._append_log_key = mock.Mock()
+        records = [{"url": "123", "status": "Failed", "error": "reason", "custom_name": "A"},
+                   {"url": "bad legacy record"}, {"url": "123", "custom_dir": "historical"}]
+        self.assertEqual(app._restore_queue(records), 3)
+        history = app.queue_state.to_records()
+        app.links_text.get.return_value = "https://ro.scribd.com/doc/123/title"
+        self.assertEqual(app._add_links_from_box(), 0)
+        app.links_text.get.return_value = ("https://scribd.com/document/456/title\n123\n"
+                                           "https://scribd.com/doc/789/title\n456")
+        self.assertEqual(app._add_links_from_box(), 2)
+        self.assertEqual(app.queue_state.to_records()[:3], history)
+        app.queue_state.remove([1])
+        app.links_text.get.return_value = "https://www.scribd.com/document/123"
+        self.assertEqual(app._add_links_from_box(), 0)
+        app.queue_state.remove([3])
+        self.assertEqual(app._add_links_from_box(), 1)
+
     def test_restore_queue_does_not_truncate_after_500_items(self) -> None:
         app = self.make_gui()
         app.tasks = []

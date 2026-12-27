@@ -32,6 +32,7 @@ from .core import (
     download_documents,
     extract_pdf_pages,
     extract_scribd_links,
+    normalize_scribd_url,
     merge_pdfs,
     sanitize_filename,
 )
@@ -1851,7 +1852,6 @@ class ScribdDownloaderGUI:
     def _restore_queue(self, saved_queue) -> int:
         if not isinstance(saved_queue, list):
             return 0
-        existing_urls: set[str] = set()
         restored = 0
         for record in saved_queue:
             if not isinstance(record, dict):
@@ -1860,8 +1860,6 @@ class ScribdDownloaderGUI:
             if not isinstance(url, str) or not url.strip():
                 continue
             url = url.strip()
-            if url in existing_urls:
-                continue
             try:
                 task_id = int(record.get("id", 0))
             except (TypeError, ValueError):
@@ -1948,7 +1946,6 @@ class ScribdDownloaderGUI:
                 size_mb=size_mb,
             )
             self.queue_state.add_task(task)
-            existing_urls.add(url)
             iid = str(task.id)
             self.tree.insert(
                 "",
@@ -1993,17 +1990,25 @@ class ScribdDownloaderGUI:
                     parent=self.root,
                 )
             return 0
-        existing = {task.url for task in self.tasks}
+        # Preserve all historical records. A new paste indexes the current
+        # queue once, so removing the last copy automatically permits re-add.
+        existing = set()
+        for task in self.tasks:
+            try:
+                existing.add(normalize_scribd_url(task.url)[1])
+            except DownloadError:
+                continue
         added = 0
         shared = self._shared_folder_text()
         for url in links:
-            if url in existing:
+            document_id = normalize_scribd_url(url)[1]
+            if document_id in existing:
                 self._append_log_key(
                     "gui.skipped_duplicate", tag="muted", url=url
                 )
                 continue
             task = self.queue_state.add(url)
-            existing.add(url)
+            existing.add(document_id)
             iid = str(task.id)
             self.tree.insert(
                 "",

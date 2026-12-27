@@ -187,7 +187,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the fixture that raised “bad hierarchy level in row 1” merges successfully, every document has its expected top-level bookmark, and source bytes are unchanged.
 
-### [ ] C18 · fix · Deduplicate GUI additions by document ID [L1]
+### [x] C18 · fix · Deduplicate GUI additions by document ID [L1]
 
 1. Derive a stable identity through normalize_scribd_url for every valid queue record. Share the rule across paste, clipboard prefill, file import, Add to queue, Download All and restored queue lookups. Keep the first accepted URL and queue position. Avoid repeated scans for large pastes.
 2. Preserve existing completed downloads, custom paths, names, errors and retry state. For older settings containing multiple records for one ID, retain distinct historical records and block new duplicates. Do not silently erase history. Keep invalid legacy entries removable. Removing the last copy permits adding that ID again.
