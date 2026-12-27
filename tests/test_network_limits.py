@@ -312,6 +312,39 @@ class ResponseLimitTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
+    def test_real_gzip_response_is_decoded_before_it_is_budgeted(self) -> None:
+        import gzip
+
+        body = b"callback([\"<p>Formula</p>\"]);" * 100
+        compressed = gzip.compress(body)
+
+        class GzipHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(compressed)))
+                self.end_headers()
+                self.wfile.write(compressed)
+
+            def log_message(self, *_args):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), GzipHandler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                cancel = threading.Event()
+                url = f"http://127.0.0.1:{server.server_port}/"
+                with mock.patch.object(core, "_require_safe_asset_url"):
+                    response = core._http_get(url, cancel, timeout=5)
+                    self.assertEqual(core._read_response_bytes(response, cancel, len(body)), body)
+                    response = core._http_get(url, cancel, timeout=5)
+                    with self.assertRaises(core.DownloadError):
+                        core._read_response_bytes(response, cancel, len(body) - 1)
+            finally:
+                server.shutdown()
+                thread.join(timeout=2)
+
     def test_invalid_limit_is_rejected(self) -> None:
         response = StreamResponse([])
         with self.assertRaises(ValueError):

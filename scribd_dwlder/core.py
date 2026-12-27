@@ -393,7 +393,8 @@ def _iter_response_content(response):
     raw = getattr(response, "raw", None)
     http_response = getattr(raw, "_fp", None)
     decode = getattr(raw, "_decode", None)
-    if http_response is None or decode is None:
+    init_decoder = getattr(raw, "_init_decoder", None)
+    if http_response is None or decode is None or init_decoder is None:
         yield from response.iter_content(chunk_size=64 * 1024)
         return
 
@@ -406,6 +407,8 @@ def _iter_response_content(response):
         yield from response.iter_content(chunk_size=64 * 1024)
         return
 
+    # Calling http.client directly bypasses urllib3's decoder initialization.
+    init_decoder()
     while True:
         try:
             data = http_response.read1(64 * 1024)
