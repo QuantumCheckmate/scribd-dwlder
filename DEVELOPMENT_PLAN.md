@@ -269,7 +269,7 @@ scribd_dwlder/
 - Keep public functions, documented re-exports, exception types, job ordering, optional parameters and return values stable. Move private mocks to the module that looks up each dependency. Do not maintain two implementations simply to preserve private patch paths.
 - For every extraction, first identify callers, move code with its low-level tests, update imports and mocks, then rerun the public integration cases. Avoid mixing behavioral fixes and large formatting changes into a move. If a regression appears, revert the affected extraction independently and add a reproducer before retrying.
 
-### [ ] C23 · test · Freeze public behavior and define module boundaries
+### [x] C23 · test · Freeze public behavior and define module boundaries
 
 1. Inventory package-level exports, supported core imports, function signatures, option defaults, exception identities, callbacks, CLI flags, exit codes, GUI launcher imports and settings records. Use the patched version as the reference.
 2. Add compatibility tests for direct imports, lazy loading, nested PDF work, callback indices, ordering, one-URL and batch execution, old settings and the four language catalogs. Capture test doubles at genuine ownership boundaries.

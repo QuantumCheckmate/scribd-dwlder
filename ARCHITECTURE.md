@@ -192,3 +192,21 @@ The normal test suite is fully offline and uses fixtures, temporary directories,
 Live Scribd compatibility and visual PDF fidelity still require a separate manual test with documents the user has the right to download; external services are not part of deterministic CI.
 
 Direct asset connections wait for headers within the remaining deadline. A watchdog checks cancellation every 100 ms during the header read. Connections managed by external proxy adapters retain the transport timeout. Body polling begins only after headers arrive.
+
+## Compatibility and ownership during the 1.3 split
+
+The 1.2.3 call shapes, lazy exports, exception identities, CLI flags and defaults
+are recorded in tests/test_public_contract.py. The CLI returns 0 for success,
+1 for operational errors, 2 for invalid arguments and 130 for interruption.
+The browser integration suite exercises direct downloads. The batch adapter
+supplies that operation to the scheduler. It reports 1-based indices and returns
+items in input order. Worker threads deliver typed GUI events to the Tk thread.
+
+The dependency direction is from the CLI and GUI to core, then to the scheduler
+and document stages. Each document owns a workspace, asset executor, byte budgets
+and output reservation. The renderer leases its profile until printing completes.
+The shared PDF thread owns native handles. Per-item and global cancellation reach
+workers through a combined event. They stop new submissions and are checked before
+publication. Native operations finish or acknowledge interruption before cleanup.
+Only the owning transaction removes its sibling temporary file. The Tk thread
+reconciles terminal events before saving the queue and closing.
