@@ -317,7 +317,7 @@ scribd_dwlder/
 
 **Done when** all application PyMuPDF calls execute on the dedicated worker and the public PDF helper imports still work.
 
-### [ ] C29 · refactor · Encapsulate the Chromium lifecycle
+### [x] C29 · refactor · Encapsulate the Chromium lifecycle
 
 1. Move browser discovery, HTML construction, base CSS, profile locking, private fallback profiles, platform process helpers, bounded log capture, printing and recursive batch splitting into renderer.py. Delegate page counts to pdf.py.
 2. Define one lifecycle for a browser profile lease and one for each print attempt. Preserve Windows Job Objects, POSIX process groups, cancellation, timeouts, clean shutdown and cleanup of superseded batches. Keep the persistent profile separate from disposable files.

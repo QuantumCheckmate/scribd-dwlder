@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from scribd_dwlder import network
+from scribd_dwlder import network, renderer
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_PATH = ROOT / "packaging" / "windows" / "build.py"
@@ -279,9 +279,8 @@ def test_offline_pdf_diagnostic_uses_generated_content(tmp_path):
 
     import pytest
 
-    from scribd_dwlder import core
 
-    if not core.find_browser():
+    if not renderer.find_browser():
         pytest.skip("No Chromium on test host")
     entry = runpy.run_path(str(ROOT / "packaging/windows/cli_entry.py"))
     with mock.patch.object(network, "_http_get", side_effect=AssertionError("unexpected HTTP")):

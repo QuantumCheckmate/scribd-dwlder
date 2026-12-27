@@ -5,7 +5,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from scribd_dwlder import pdf
+from scribd_dwlder import pdf, renderer
 from scribd_dwlder.cli import main
 
 
@@ -15,7 +15,7 @@ def offline_pdf() -> bytes:
 
     from scribd_dwlder import core
 
-    browser = core.find_browser()
+    browser = renderer.find_browser()
     if not browser:
         raise RuntimeError("Offline PDF check requires a Chromium browser")
     with tempfile.TemporaryDirectory(prefix="scribd_smoke_") as temp:
@@ -29,7 +29,7 @@ def offline_pdf() -> bytes:
         page.body_html = core.sanitize_page_html(
             '<div class="newpage" style="width:400px;height:300px">Offline PDF marker</div>'
         )
-        rendered = core._render_group([page], "smoke", root, browser, root / "profile",
+        rendered = renderer._render_group([page], "smoke", root, browser, root / "profile",
                                       cancel, core.DownloadOptions(render_timeout=60))
         result = root / "fixture.pdf"
         pdf._assemble_pdf(result, [scan, page], rendered, root, "Offline", cancel, lambda *_: None)

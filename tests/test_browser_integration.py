@@ -17,7 +17,7 @@ from unittest import mock
 import pymupdf
 from PIL import Image
 
-from scribd_dwlder import core, network
+from scribd_dwlder import core, network, renderer
 
 # Original single-glyph TTF. U+0058 is a solid triangle on a 1000-unit grid.
 _FONT = (
@@ -54,7 +54,7 @@ def browser_workspace():
 
 class BrowserIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.browser = core.find_browser()
+        self.browser = renderer.find_browser()
         if not self.browser:
             if os.environ.get("SCRIBD_REQUIRED_BROWSER") == "1":
                 self.fail("A Chromium browser is required for release rendering tests.")
@@ -79,7 +79,7 @@ class BrowserIntegrationTests(unittest.TestCase):
                 '<div class="newpage" style="width:400px;height:300px">'
                 '<span style="font-size:24px">Offline browser integration</span></div>'
             )
-            rendered = core._render_group(
+            rendered = renderer._render_group(
                 [page],
                 "integration",
                 root,
@@ -133,7 +133,7 @@ class BrowserIntegrationTests(unittest.TestCase):
                          'fontAggregatorHosts=["https://www.scribd.com"];'
                          'docManager.addFont(1,"f","ff1","Arial","normal","normal");')
             original = network._http_get
-            print_pdf = core._run_browser_print
+            print_pdf = renderer._run_browser_print
 
             def isolated_print(html, pdf, browser, profile, *args, **kwargs):
                 # Use a fresh Edge cache for each pass. Reopening a cache in
@@ -152,9 +152,9 @@ class BrowserIntegrationTests(unittest.TestCase):
                 try:
                     with (
                         mock.patch.object(core, "_fetch_document_html", return_value=(metadata, "")),
-                        mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
+                        mock.patch.object(renderer, "_shared_browser_profile", return_value=root / "profile"),
                         mock.patch.object(network, "_http_get", side_effect=local_get),
-                        mock.patch.object(core, "_run_browser_print", side_effect=isolated_print),
+                        mock.patch.object(renderer, "_run_browser_print", side_effect=isolated_print),
                         mock.patch.object(network, "_require_safe_asset_url"),
                     ):
                         for batch_size in (1, 40):
@@ -225,7 +225,7 @@ class BrowserIntegrationTests(unittest.TestCase):
             )
             page = self._page(body)
             self.assertNotIn("image-set", page.body_html)
-            rendered = core._render_group(
+            rendered = renderer._render_group(
                 [page],
                 "canary",
                 root,

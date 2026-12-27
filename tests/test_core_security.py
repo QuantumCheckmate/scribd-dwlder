@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from scribd_dwlder import assets, core, network, parsing
+from scribd_dwlder import assets, core, network, parsing, renderer
 
 
 class CoreAssetSecurityTests(unittest.TestCase):
@@ -135,7 +135,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
 
     def test_batch_html_has_offline_csp(self) -> None:
         page = core.Page(1, 100, 200, 100, 200, None, body_html="<span>Text</span>")
-        rendered = core._build_batch_html([page], 100, 200)
+        rendered = renderer._build_batch_html([page], 100, 200)
         self.assertIn("Content-Security-Policy", rendered)
         self.assertIn("default-src 'none'", rendered)
         self.assertIn("script-src 'none'", rendered)

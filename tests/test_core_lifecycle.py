@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import assets, core, network, parsing, pdf
+from scribd_dwlder import assets, core, network, parsing, pdf, renderer
 
 
 def _page(number: int) -> core.Page:
@@ -389,10 +389,10 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
     page = _page(1)
     page.body_html = '<div class="newpage"><span>Page</span></div>'
     with (
-        mock.patch.object(core, "_run_browser_print", return_value=(1, "failure")) as run_browser,
+        mock.patch.object(renderer, "_run_browser_print", return_value=(1, "failure")) as run_browser,
         pytest.raises(core.DownloadError),
     ):
-        core._render_group(
+        renderer._render_group(
             [page],
             "test",
             tmp_path,
@@ -413,10 +413,10 @@ def test_render_split_discards_parent_files_and_reclaims_budget(tmp_path):
         return 0, ""
 
     with (
-        mock.patch.object(core, "_run_browser_print", side_effect=print_batch),
+        mock.patch.object(renderer, "_run_browser_print", side_effect=print_batch),
         mock.patch.object(pdf, "_pdf_page_count", return_value=1),
     ):
-        rendered = core._render_group(
+        rendered = renderer._render_group(
             pages, "batch", tmp_path, "browser", tmp_path / "profile", threading.Event(),
             core.DownloadOptions(), budget,
         )
@@ -466,10 +466,10 @@ def test_browser_stderr_uses_bounded_temp_file_not_pipe(tmp_path):
         return process
 
     with (
-        mock.patch.object(core.subprocess, "Popen", popen),
-        mock.patch.object(core, "_attach_kill_job", return_value=None, create=True),
+        mock.patch.object(renderer.subprocess, "Popen", popen),
+        mock.patch.object(renderer, "_attach_kill_job", return_value=None, create=True),
     ):
-        returncode, stderr = core._run_browser_print(
+        returncode, stderr = renderer._run_browser_print(
             tmp_path / "input.html",
             tmp_path / "output.pdf",
             "browser",
@@ -479,7 +479,7 @@ def test_browser_stderr_uses_bounded_temp_file_not_pipe(tmp_path):
         )
 
     assert returncode == 0
-    assert popen_kwargs["stderr"] is not core.subprocess.PIPE
+    assert popen_kwargs["stderr"] is not renderer.subprocess.PIPE
     assert "text" not in popen_kwargs
     assert len(stderr.encode("utf-8")) == 65536
     assert stderr.endswith("browser-tail")
@@ -499,13 +499,13 @@ def test_posix_browser_cancel_kills_process_group_and_reaps(tmp_path):
     cancel = threading.Event()
     cancel.set()
     with (
-        mock.patch.object(core.os, "name", "posix"),
-        mock.patch.object(core.os, "killpg", create=True) as killpg,
-        mock.patch.object(core.signal, "SIGKILL", 9, create=True),
-        mock.patch.object(core.subprocess, "Popen", popen),
+        mock.patch.object(renderer.os, "name", "posix"),
+        mock.patch.object(renderer.os, "killpg", create=True) as killpg,
+        mock.patch.object(renderer.signal, "SIGKILL", 9, create=True),
+        mock.patch.object(renderer.subprocess, "Popen", popen),
         pytest.raises(core.CancelledError),
     ):
-        core._run_browser_print(
+        renderer._run_browser_print(
             tmp_path / "input.html",
             tmp_path / "output.pdf",
             "browser",
@@ -535,3 +535,16 @@ def test_metadata_requires_consistent_consecutive_pages(tmp_path):
             core.download_document("123", tmp_path)
         fetch.assert_not_called()
     assert not list(tmp_path.iterdir())
+
+
+def test_profile_contention_releases_owned_directories(tmp_path, monkeypatch):
+    shared = tmp_path / "shared"
+    monkeypatch.setattr(renderer, "_shared_browser_profile", lambda: shared)
+    with renderer.profile_lease() as first:
+        assert first == shared
+        with pytest.raises(RuntimeError), renderer.profile_lease() as second:
+            assert second != shared and second.is_dir()
+            raise RuntimeError("aborted print")
+        assert not second.exists() and shared.is_dir()
+    with renderer.profile_lease() as again:
+        assert again == shared

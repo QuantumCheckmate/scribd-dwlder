@@ -11,7 +11,7 @@ from unittest import mock
 
 import pymupdf
 
-from scribd_dwlder import core, filesystem, parsing, pdf
+from scribd_dwlder import core, filesystem, parsing, pdf, renderer
 
 
 def _write_pdf(path: Path, page_count: int = 1) -> None:
@@ -108,9 +108,9 @@ class CoreFilesystemTests(unittest.TestCase):
             with (
                 mock.patch.object(core, "_fetch_document_html", fake_fetch),
                 mock.patch.object(parsing, "parse_document_html", fake_parse),
-                mock.patch.object(core, "find_browser", return_value="mock-browser"),
-                mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
-                mock.patch.object(core, "_render_group", return_value={}),
+                mock.patch.object(renderer, "find_browser", return_value="mock-browser"),
+                mock.patch.object(renderer, "_shared_browser_profile", return_value=root / "profile"),
+                mock.patch.object(renderer, "_render_group", return_value={}),
                 mock.patch.object(
                     core,
                     "_fetch_page_body",
@@ -174,9 +174,9 @@ class CoreFilesystemTests(unittest.TestCase):
             with (
                 mock.patch.object(core, "_fetch_document_html", fake_fetch),
                 mock.patch.object(parsing, "parse_document_html", fake_parse),
-                mock.patch.object(core, "find_browser", return_value="mock-browser"),
-                mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
-                mock.patch.object(core, "_render_group", return_value={}),
+                mock.patch.object(renderer, "find_browser", return_value="mock-browser"),
+                mock.patch.object(renderer, "_shared_browser_profile", return_value=root / "profile"),
+                mock.patch.object(renderer, "_render_group", return_value={}),
                 mock.patch.object(
                     core,
                     "_fetch_page_body",
