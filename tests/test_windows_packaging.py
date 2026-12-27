@@ -190,6 +190,19 @@ class WindowsLicenseCollectionTests(unittest.TestCase):
 
 
 class WindowsSmokeConfigurationTests(unittest.TestCase):
+    def test_incomplete_bundle_and_failed_render_block_smoke(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(SMOKE.sys, "platform", "win32"):
+            bundle = Path(directory)
+            cli = bundle / "ScribdDownloaderCLI.exe"
+            cli.touch()
+            with self.assertRaisesRegex(RuntimeError, "ScribdPDFDownloader.exe"):
+                SMOKE.smoke_test(bundle)
+            for status, payload in ((1, b"%PDF"), (0, b"")):
+                failed = mock.Mock(returncode=status, stdout=payload, stderr=b"missing renderer")
+                with mock.patch.object(SMOKE.subprocess, "run", return_value=failed):
+                    with self.assertRaisesRegex(RuntimeError, "missing renderer"):
+                        SMOKE._check_frozen_pdf(cli, bundle, {})
+
     def test_smoke_version_comes_from_bundle_not_source(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             bundle = Path(temporary)
@@ -241,6 +254,11 @@ class WindowsPackagingConfigurationTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("--require-hashes", workflow)
+        build, publish = workflow.split("  publish:", 1)
+        before_upload = build.split("uses: actions/upload-artifact", 1)[0]
+        self.assertEqual(before_upload.count("python packaging/windows/smoke_test.py"), 2)
+        self.assertIn("smoke_test.py --bundle", before_upload)
+        self.assertIn("needs: build", publish)
 
     def test_script_workflow_remains_available(self) -> None:
         self.assertTrue((ROOT / "run.py").is_file())

@@ -211,7 +211,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** a missing frozen rendering dependency causes a clear failure even when --version and GUI startup still work.
 
-### [ ] C21 · ci · Run the frozen PDF checks before and after ZIP extraction
+### [x] C21 · ci · Run the frozen PDF checks before and after ZIP extraction
 
 1. Run C20 against both the built program directory and the extracted archive in windows-release.yml. Require a real supported browser for this job. Preserve detached checksum, CRC, revision, file layout, embedded Python and native inventory checks.
 2. Keep publish dependent on the successful build. Test a deliberately incomplete fixture bundle in a packaging unit test. Confirm the job fails before upload or publication. Account for the extra smoke-test runtime within the workflow timeout.
