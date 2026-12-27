@@ -25,6 +25,7 @@ dev = [
     "ruff>=0.17,<1",
     "build>=1,<2",
 ]
+typing = ["mypy==1.18.2"]
 packaging = [
     "pyinstaller>=6.10,<7",
 ]
@@ -70,3 +71,15 @@ source = ["scribd_dwlder"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+[tool.mypy]
+python_version = "3.10"
+files = [
+    "scribd_dwlder/models.py", "scribd_dwlder/batch.py", "scribd_dwlder/core.py",
+    "scribd_dwlder/settings.py", "scribd_dwlder/gui_state.py", "scribd_dwlder/pdfworker.py",
+]
+no_site_packages = true
+follow_imports = "silent"
+ignore_missing_imports = true
+cache_dir = "build/mypy-cache"
+check_untyped_defs = true

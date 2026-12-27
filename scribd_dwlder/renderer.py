@@ -8,7 +8,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -16,10 +15,12 @@ from pathlib import Path
 from . import network, pdf
 from .i18n import t
 from .models import (
+    Cancellation,
     CancelledError,
     DownloadError,
     DownloadOptions,
     Page,
+    RenderMap,
     _check_cancel,
 )
 from .tempclean import rmtree_force
@@ -412,7 +413,7 @@ def _run_browser_print(
     pdf_path: Path,
     browser: str,
     profile_dir: Path,
-    cancel: threading.Event,
+    cancel: Cancellation,
     timeout: int = 300,
 ) -> tuple[int, str]:
     """Ask a headless Chromium browser to print an HTML file to PDF."""
@@ -518,10 +519,10 @@ def _render_group(
     temp_dir: Path,
     browser: str,
     profile_dir: Path,
-    cancel: threading.Event,
+    cancel: Cancellation,
     options: DownloadOptions,
     temp_budget: network._ByteBudget | None = None,
-) -> dict[int, tuple[Path, int]]:
+) -> RenderMap:
     """Render a group of pages in one browser pass; returns page -> (pdf, index).
 
     If the browser output does not contain exactly one PDF page per input

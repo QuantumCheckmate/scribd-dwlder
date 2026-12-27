@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .i18n import t
 from .models import (
+    Cancellation,
     DownloadError,
     _check_cancel,
 )
@@ -77,7 +78,7 @@ def _unique_output_path(
     doc_id: str,
     reserved_names: set[str] | None = None,
     output_name: str | None = None,
-    cancel: threading.Event | None = None,
+    cancel: Cancellation | None = None,
 ) -> Path:
     """Pick a non-existing PDF path, reserving it for parallel downloads.
 

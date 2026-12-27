@@ -6,7 +6,7 @@ Python 3.10 or newer is required. Install the package and development tools in a
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pip install -e ".[dev,typing]"
 ```
 
 On Linux/macOS, activate the environment with `source .venv/bin/activate` and install the system Tcl/Tk package if the GUI is needed. See [ARCHITECTURE.md](ARCHITECTURE.md) for component and trust-boundary details.
@@ -18,10 +18,17 @@ Run all automated checks before committing:
 ```powershell
 python -m pytest
 python -m ruff check .
+python -m mypy
 python packaging/check_distributions.py
 python -m coverage run -m pytest
 python -m coverage report
 ```
+
+The separate typing extra checks models, scheduling, public orchestration,
+settings, GUI state and PDF worker calls against Python 3.10. Mypy follows local
+imports but leaves third-party stubs outside the initial scope so platform-specific
+native packages do not change the result. Extend the files list as modules are
+typed. Keep checker dependencies out of the Windows release lock and bundles.
 
 Both CI workflows run the same Ruff command. In addition to syntax and unused
 names it checks import order, risky patterns such as late-bound loop variables,

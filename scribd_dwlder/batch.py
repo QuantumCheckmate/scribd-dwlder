@@ -6,7 +6,7 @@ import os
 import threading
 import time
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
@@ -15,18 +15,23 @@ from .i18n import t
 from .models import (
     BatchDownloadItem,
     BatchDownloadSummary,
+    BatchProgress,
+    Cancellation,
     CancelledError,
+    DocumentOperation,
     DownloadError,
     DownloadJob,
     DownloadOptions,
-    DownloadResult,
+    ItemMessage,
+    ItemProgress,
+    JobInput,
 )
 
 
 class _CombinedCancel:
     """Cancel view that is signalled by any of several events."""
 
-    def __init__(self, *events: threading.Event) -> None:
+    def __init__(self, *events: Cancellation) -> None:
         self._events = events
 
     def is_set(self) -> bool:
@@ -42,12 +47,7 @@ def _noop(*_args, **_kwargs) -> None:
 
 
 def _coerce_jobs(
-    jobs: Sequence[
-        DownloadJob
-        | str
-        | tuple[str, str | os.PathLike | None]
-        | tuple[str, str | os.PathLike | None, str | None]
-    ],
+    jobs: Sequence[JobInput],
 ) -> list[DownloadJob]:
     result: list[DownloadJob] = []
     for job in jobs:
@@ -65,19 +65,14 @@ def _coerce_jobs(
 
 
 def schedule(
-    download_document: Callable[..., DownloadResult],
-    jobs: Sequence[
-        DownloadJob
-        | str
-        | tuple[str, str | os.PathLike | None]
-        | tuple[str, str | os.PathLike | None, str | None]
-    ],
+    download_document: DocumentOperation,
+    jobs: Sequence[JobInput],
     output_dir: str | os.PathLike | None = None,
     options: DownloadOptions | None = None,
-    progress: Callable[[int, int, float, str], None] | None = None,
-    log: Callable[[int, str], None] | None = None,
-    status: Callable[[int, str], None] | None = None,
-    item_progress: Callable[[int, float, str], None] | None = None,
+    progress: BatchProgress | None = None,
+    log: ItemMessage | None = None,
+    status: ItemMessage | None = None,
+    item_progress: ItemProgress | None = None,
     cancel_event: threading.Event | None = None,
     pause_event: threading.Event | None = None,
     item_cancel_events: dict[int, threading.Event] | None = None,
@@ -234,7 +229,7 @@ def schedule(
         url: str,
         target: Path,
         output_name: str | None,
-        item_cancel: threading.Event | None = None,
+        item_cancel: Cancellation | None = None,
     ) -> BatchDownloadItem:
         if item_cancel is not None and item_cancel.is_set():
             finish_progress(index)

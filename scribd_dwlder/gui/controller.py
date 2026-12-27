@@ -922,7 +922,7 @@ class QueueController:
         )
         self._finish_pending_close()
 
-    def _start_pdf_operation(self, operation: str, function, context: dict) -> None:
+    def _start_pdf_operation(self, operation: str, function, context: dict[str, int | str]) -> None:
         if self.busy or self._pdf_operation_busy:
             return
         self._pdf_operation_busy = True
@@ -974,7 +974,7 @@ class QueueController:
         operation_id: int,
         operation: str,
         result: Path,
-        context: dict,
+        context: dict[str, int | str],
     ) -> None:
         if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
             return

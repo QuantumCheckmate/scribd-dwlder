@@ -22,7 +22,7 @@ import os
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from concurrent.futures import (
     FIRST_COMPLETED,
     ThreadPoolExecutor,
@@ -46,6 +46,15 @@ from .models import APP_NAME as APP_NAME
 # the tests can keep importing these names from this module.
 from .models import BatchDownloadItem as BatchDownloadItem
 from .models import BatchDownloadSummary as BatchDownloadSummary
+from .models import (
+    BatchProgress,
+    Cancellation,
+    ItemMessage,
+    ItemProgress,
+    JobInput,
+    RenderMap,
+    _check_cancel,
+)
 from .models import CancelledError as CancelledError
 from .models import DownloadError as DownloadError
 from .models import DownloadJob as DownloadJob
@@ -55,7 +64,6 @@ from .models import FontDef as FontDef
 from .models import LogCallback as LogCallback
 from .models import Page as Page
 from .models import ProgressCallback as ProgressCallback
-from .models import _check_cancel
 from .network import BROWSER_USER_AGENT as BROWSER_USER_AGENT
 from .network import HTTP_CONNECT_TIMEOUT_LIMIT as HTTP_CONNECT_TIMEOUT_LIMIT
 from .network import HTTP_READ_POLL_SECONDS as HTTP_READ_POLL_SECONDS
@@ -78,7 +86,7 @@ def _fetch_document_html(
     url: str,
     doc_id: str,
     log: LogCallback,
-    cancel: threading.Event,
+    cancel: Cancellation,
     *,
     retries: int = 3,
     timeout: int = 60,
@@ -138,7 +146,7 @@ def _fetch_document_html(
 
 def _fetch_page_body(
     page: Page,
-    cancel: threading.Event,
+    cancel: Cancellation,
     retries: int,
     timeout: int,
     max_bytes: int = 128 * 1024 * 1024,
@@ -218,7 +226,7 @@ def _bounded_results(executor, items, function, max_pending: int):
 @dataclass(frozen=True)
 class _DocumentContext:
     options: DownloadOptions
-    cancel: threading.Event
+    cancel: Cancellation
     progress: ProgressCallback
     log: LogCallback
     response_budget: network._ByteBudget
@@ -358,7 +366,7 @@ def _resolve_assets(ctx: _DocumentContext, pages: list[Page], html_pages: list[P
 
 
 def _render_pages(ctx: _DocumentContext, html_pages: list[Page], browser: str | None
-                  ) -> dict[int, tuple[Path, int]]:
+                  ) -> RenderMap:
     options, cancel, progress, log = ctx.options, ctx.cancel, ctx.progress, ctx.log
     temp_budget, temp_dir = ctx.temp_budget, ctx.temp_dir
     # Make sure a browser exists if any page unexpectedly needs HTML.
@@ -368,7 +376,7 @@ def _render_pages(ctx: _DocumentContext, html_pages: list[Page], browser: str | 
             raise DownloadError(t("browser.missing"))
 
     # ---- 4. Render text/HTML pages -----------------------------------
-    rendered: dict[int, tuple[Path, int]] = {}
+    rendered: RenderMap = {}
     if html_pages and browser:
         batch_size = max(1, options.batch_size)
         batches = [
@@ -422,7 +430,7 @@ def _render_pages(ctx: _DocumentContext, html_pages: list[Page], browser: str | 
 
 
 def _assemble_and_publish(ctx: _DocumentContext, pages: list[Page],
-                          rendered: dict[int, tuple[Path, int]], out_dir: Path,
+                          rendered: RenderMap, out_dir: Path,
                           title: str, doc_id: str, reserved_names: set[str] | None,
                           output_name: str | None) -> Path:
     cancel, progress, temp_budget, temp_dir = ctx.cancel, ctx.progress, ctx.temp_budget, ctx.temp_dir
@@ -474,7 +482,7 @@ def download_document(
     options: DownloadOptions | None = None,
     progress: ProgressCallback | None = None,
     log: LogCallback | None = None,
-    cancel_event: threading.Event | None = None,
+    cancel_event: Cancellation | None = None,
     reserved_names: set[str] | None = None,
     output_name: str | None = None,
 ) -> DownloadResult:
@@ -592,18 +600,13 @@ def download_document(
 
 
 def download_documents(
-    jobs: Sequence[
-        DownloadJob
-        | str
-        | tuple[str, str | os.PathLike | None]
-        | tuple[str, str | os.PathLike | None, str | None]
-    ],
+    jobs: Sequence[JobInput],
     output_dir: str | os.PathLike | None = None,
     options: DownloadOptions | None = None,
-    progress: Callable[[int, int, float, str], None] | None = None,
-    log: Callable[[int, str], None] | None = None,
-    status: Callable[[int, str], None] | None = None,
-    item_progress: Callable[[int, float, str], None] | None = None,
+    progress: BatchProgress | None = None,
+    log: ItemMessage | None = None,
+    status: ItemMessage | None = None,
+    item_progress: ItemProgress | None = None,
     cancel_event: threading.Event | None = None,
     pause_event: threading.Event | None = None,
     item_cancel_events: dict[int, threading.Event] | None = None,

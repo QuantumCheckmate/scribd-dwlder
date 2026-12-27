@@ -6,13 +6,13 @@ import base64
 import hashlib
 import io
 import re
-import threading
 from pathlib import Path
 
 from . import network, parsing
 from .htmlsafe import sanitize_font_css
 from .i18n import t
 from .models import (
+    Cancellation,
     CancelledError,
     DownloadError,
     FontDef,
@@ -75,7 +75,7 @@ def _image_candidates(url: str) -> list[str]:
 def download_image(
     url: str,
     temp_dir: Path,
-    cancel: threading.Event,
+    cancel: Cancellation,
     retries: int = 3,
     timeout: int = 60,
     max_bytes: int = 128 * 1024 * 1024,
@@ -180,7 +180,7 @@ def _fetch_font_group(
     keys: list[str],
     prefix: str,
     host: str,
-    cancel: threading.Event,
+    cancel: Cancellation,
     log: LogCallback,
     retries: int,
     timeout: int,
@@ -232,7 +232,7 @@ def fetch_font_css(
     fonts: dict[str, FontDef],
     prefix: str | None,
     hosts: list[str],
-    cancel: threading.Event,
+    cancel: Cancellation,
     log: LogCallback,
     retries: int = 3,
     timeout: int = 60,

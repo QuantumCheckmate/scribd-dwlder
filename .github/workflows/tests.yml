@@ -73,3 +73,22 @@ jobs:
 
       - name: Build and validate wheel and sdist
         run: python packaging/check_distributions.py
+
+  types:
+    name: Python 3.10 API types
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.txt
+
+      - run: python -m pip install -c constraints.txt -e ".[typing]"
+      - run: python -m mypy

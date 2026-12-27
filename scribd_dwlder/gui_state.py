@@ -291,7 +291,7 @@ class PdfOperationEvent:
 @dataclass(frozen=True)
 class PdfOperationDoneEvent(PdfOperationEvent):
     result: Path
-    context: dict[str, Any]
+    context: dict[str, int | str]
 
 
 @dataclass(frozen=True)

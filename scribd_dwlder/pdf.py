@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import threading
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -13,10 +12,12 @@ from . import filesystem, network
 from .i18n import t
 from .models import (
     APP_NAME,
+    Cancellation,
     CancelledError,
     DownloadError,
     Page,
     ProgressCallback,
+    RenderMap,
     _check_cancel,
 )
 from .pdfworker import check_pdf_cancel, pdf_worker
@@ -32,10 +33,10 @@ def _pdf_page_count(path: Path) -> int:
 def _assemble_pdf(
     final_path: Path,
     pages: list[Page],
-    rendered: dict[int, tuple[Path, int]],
+    rendered: RenderMap,
     temp_dir: Path,
     title: str,
-    cancel: threading.Event,
+    cancel: Cancellation,
     progress: ProgressCallback,
     temp_budget: network._ByteBudget | None = None,
 ) -> None:

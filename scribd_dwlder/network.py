@@ -15,6 +15,7 @@ from urllib3 import connectionpool
 from .htmlsafe import is_safe_scribd_url
 from .i18n import t
 from .models import (
+    Cancellation,
     CancelledError,
     DownloadError,
     _check_cancel,
@@ -184,7 +185,7 @@ def _interrupt_response_transport(response) -> None:
 
 
 def _read_response_bytes(
-    response, cancel: threading.Event, max_bytes: int, budget: _ByteBudget | None = None
+    response, cancel: Cancellation, max_bytes: int, budget: _ByteBudget | None = None
 ) -> bytes:
     """Read and close a streamed response with bounded memory and deadlines."""
     raw_deadline = getattr(response, "_scribd_deadline", None)
@@ -257,7 +258,7 @@ def _remaining_transfer_time(deadline: float) -> float:
 
 def _http_get(
     url: str,
-    cancel: threading.Event,
+    cancel: Cancellation,
     *,
     timeout: int,
     headers: dict[str, str] | None = None,
@@ -297,7 +298,7 @@ def _http_get(
     raise requests.TooManyRedirects(f"Too many redirects for {url}")
 
 
-def _cffi_get(session, url: str, cancel: threading.Event, *, timeout: int):
+def _cffi_get(session, url: str, cancel: Cancellation, *, timeout: int):
     """curl_cffi equivalent of :func:`_http_get` for document pages."""
     current = url
     deadline = time.monotonic() + timeout
@@ -320,7 +321,7 @@ def _cffi_get(session, url: str, cancel: threading.Event, *, timeout: int):
     raise requests.TooManyRedirects(f"Too many redirects for {url}")
 
 
-def _sleep_cancel(seconds: float, cancel: threading.Event) -> None:
+def _sleep_cancel(seconds: float, cancel: Cancellation) -> None:
     deadline = time.monotonic() + seconds
     while True:
         _check_cancel(cancel)

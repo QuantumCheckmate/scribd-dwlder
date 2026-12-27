@@ -10,14 +10,25 @@ re-exports every name defined here, so existing
 from __future__ import annotations
 
 import os
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol, TypeAlias
 
 APP_NAME = "Scribd PDF Downloader"
 ProgressCallback = Callable[[float, str], None]
 LogCallback = Callable[[str], None]
+
+
+BatchProgress: TypeAlias = Callable[[int, int, float, str], None]
+ItemMessage: TypeAlias = Callable[[int, str], None]
+ItemProgress: TypeAlias = Callable[[int, float, str], None]
+RenderMap: TypeAlias = dict[int, tuple[Path, int]]
+
+
+class Cancellation(Protocol):
+    def is_set(self) -> bool: ...
+    def set(self) -> None: ...
 
 
 class DownloadError(Exception):
@@ -164,6 +175,20 @@ class BatchDownloadSummary:
         return not self.failed and not self.cancelled and not self.cancelled_items
 
 
-def _check_cancel(cancel: threading.Event) -> None:
+JobInput: TypeAlias = (
+    DownloadJob | str | tuple[str, str | os.PathLike[str] | None]
+    | tuple[str, str | os.PathLike[str] | None, str | None]
+)
+
+
+class DocumentOperation(Protocol):
+    def __call__(
+        self, url: str, target: Path, /, *, options: DownloadOptions,
+        progress: ProgressCallback, log: LogCallback, cancel_event: Cancellation,
+        reserved_names: set[str], output_name: str | None,
+    ) -> DownloadResult: ...
+
+
+def _check_cancel(cancel: Cancellation) -> None:
     if cancel.is_set():
         raise CancelledError()

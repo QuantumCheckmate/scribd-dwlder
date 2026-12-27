@@ -381,7 +381,7 @@ scribd_dwlder/
 
 **Done when** the expanded Ruff configuration passes on a clean checkout, and linting requires no broad exclusion of application code.
 
-### [ ] C37 · chore · Introduce gradual type checking at module boundaries
+### [x] C37 · chore · Introduce gradual type checking at module boundaries
 
 1. Choose one development-only type checker and document the command. Begin with models, queue state, settings, worker wrappers, scheduler callbacks and public return types. Type a minimal cancellation interface shared by threading.Event and the combined event view.
 2. Define concrete types for render maps, job inputs, event payloads and progress callbacks. Narrow untyped dependencies at transport, Tk and native-library boundaries. Keep the Python 3.10 import path functional and avoid runtime dependencies solely for annotations.
