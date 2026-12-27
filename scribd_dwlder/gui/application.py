@@ -14,14 +14,14 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from .i18n import (
+from ..i18n import (
     DEFAULT_LANGUAGE,
     LANGUAGES,
     normalize_language,
     set_language as set_ui_language,
     t,
 )
-from .core import (
+from ..core import (
     APP_NAME,
     BatchDownloadSummary,
     CancelledError,
@@ -36,8 +36,8 @@ from .core import (
     merge_pdfs,
     sanitize_filename,
 )
-from . import settings as settings_store
-from .gui_state import (
+from .. import settings as settings_store
+from ..gui_state import (
     RUNNABLE_STATUSES,
     TASK_STATUSES,
     BatchCancelledEvent,
@@ -3662,7 +3662,3 @@ def main() -> None:
     root = tk.Tk()
     ScribdDownloaderGUI(root)
     root.mainloop()
-
-
-if __name__ == "__main__":
-    main()

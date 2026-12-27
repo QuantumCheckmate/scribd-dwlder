@@ -9,7 +9,8 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import gui, i18n
+from scribd_dwlder import i18n
+from scribd_dwlder.gui import application as gui
 
 
 def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):

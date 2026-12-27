@@ -154,3 +154,13 @@ class LauncherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_gui_package_module_calls_public_entry_point(monkeypatch):
+    import runpy
+    from scribd_dwlder import gui
+
+    calls = []
+    monkeypatch.setattr(gui, "main", lambda: calls.append(True))
+    runpy.run_module("scribd_dwlder.gui", run_name="__main__")
+    assert calls == [True]

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scribd_dwlder import gui
+from scribd_dwlder.gui import application as gui
 from scribd_dwlder.core import DownloadError, DownloadOptions
 
 

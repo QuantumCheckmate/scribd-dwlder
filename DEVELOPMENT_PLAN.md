@@ -341,7 +341,7 @@ scribd_dwlder/
 
 **Internal checkpoint** Build and validate a wheel and source distribution before changing the GUI package. Verify the installed command and public imports from outside the checkout. This checkpoint does not require a release tag.
 
-### [ ] C32 · refactor · Convert the GUI module to a compatible package
+### [x] C32 · refactor · Convert the GUI module to a compatible package
 
 1. Move gui.py to gui/application.py in one commit. Add gui/__init__.py and gui/__main__.py in the same change. Preserve ScribdDownloaderGUI, main and documented import paths. Update relative imports and tests that patch module globals.
 2. Retain the top-level gui_state.py and its display-independent imports. Keep calls through run.py and the VBS launcher intact. Check setuptools discovery and the PyInstaller GUI spec with the new package name.
