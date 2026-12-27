@@ -518,3 +518,20 @@ def test_posix_browser_cancel_kills_process_group_and_reaps(tmp_path):
     killpg.assert_called_once_with(4321, 9)
     process.kill.assert_called_once_with()
     process.wait.assert_called_once_with(timeout=5)
+
+
+def test_metadata_requires_consistent_consecutive_pages(tmp_path):
+    def page(n, width=300):
+        return f"docManager.addPage({{pageNum:{n},origWidth:{width},blur:true}});"
+
+    complete = page(2) + page(1) + page(2)
+    parsed = core.parse_document_html(complete)[0]
+    assert [(p.num, p.blur) for p in parsed] == [(1, True), (2, True)]
+    for html in [page(2), page(1) + page(3), page(1) + page(1, 301),
+                 complete + "docManager.pageCount = 3;"]:
+        with mock.patch.object(core, "_fetch_document_html", return_value=(html, "")), \
+             mock.patch.object(core, "_fetch_page_body") as fetch, \
+             pytest.raises(core.DownloadError):
+            core.download_document("123", tmp_path)
+        fetch.assert_not_called()
+    assert not list(tmp_path.iterdir())

@@ -1,6 +1,8 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    'doc.missing_page': 'Fehlende Angaben für Seite {page}.',
+    'doc.conflicting_page': 'Widersprüchliche Angaben für Seite {page}.',
     "url.empty": "Bitte füge einen Scribd-Dokumentlink ein.",
     "url.invalid": (
         "Das sieht nicht nach einem Scribd-Dokumentlink aus.\n\n"

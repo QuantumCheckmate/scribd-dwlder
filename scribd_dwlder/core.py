@@ -294,7 +294,7 @@ def parse_document_html(
         num = int(num_s)
         if not 1 <= num <= _MAX_PAGE_NUMBER:
             continue
-        pages[num] = Page(
+        record = Page(
             num=num,
             width=orig_w,
             height=orig_h,
@@ -304,6 +304,18 @@ def parse_document_html(
             font_ids=font_ids,
             blur=blur,
         )
+
+        if num in pages and pages[num] != record:
+            raise DownloadError(t("doc.conflicting_page", page=num))
+        pages[num] = record
+
+    # Only a count scoped to the document manager describes this document.
+    for expected, actual in enumerate(sorted(pages), 1):
+        if expected != actual:
+            raise DownloadError(t("doc.missing_page", page=expected))
+    count = re.search(r"\bdocManager\.(?:pageCount|totalPages)\s*=\s*(\d{1,7})\s*;", html)
+    if count and int(count[1]) > len(pages):
+        raise DownloadError(t("doc.missing_page", page=len(pages) + 1))
 
     fonts: dict[str, FontDef] = {}
     for match in _ADD_FONT_RE.finditer(html):

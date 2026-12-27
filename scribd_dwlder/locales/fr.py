@@ -1,6 +1,8 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    'doc.missing_page': 'Métadonnées manquantes pour la page {page}.',
+    'doc.conflicting_page': 'Données contradictoires pour la page {page}.',
     "url.empty": "Veuillez coller un lien de document Scribd.",
     "url.invalid": (
         "Ce lien ne ressemble pas à un lien de document Scribd.\n\n"

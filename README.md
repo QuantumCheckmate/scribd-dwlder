@@ -352,3 +352,7 @@ published with every executable GitHub Release.
   `%LOCALAPPDATA%\ScribdPDFDownloader\` (Linux/macOS: user cache directory), so
   repeated downloads are fast. It contains no personal browsing data.
 - Only download documents you have the right to save.
+
+### Document completeness
+
+The downloader checks consecutive page numbers and rejects conflicting page records. A missing final page is detectable only when the source declares a reliable page count.

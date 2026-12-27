@@ -1,6 +1,8 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    'doc.missing_page': 'Missing metadata for page {page}.',
+    'doc.conflicting_page': 'Conflicting records for page {page}.',
     # ---- core: URL handling, errors and progress ----
     "url.empty": "Please paste a Scribd document link.",
     "url.invalid": (

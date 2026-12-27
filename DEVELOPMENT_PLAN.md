@@ -57,7 +57,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the clean checkout passes and a developer can reproduce the mixed fixture without contacting Scribd. Preserve the baseline results with the change review.
 
-### [ ] C02 · fix · Reject incomplete or conflicting page metadata [H2]
+### [x] C02 · fix · Reject incomplete or conflicting page metadata [H2]
 
 1. In parse_document_html, collect page records before the dictionary can discard conflicts. Compare normalized dimensions, content URL, fonts and blur state. Coalesce identical repeats and reject conflicting records for the same page number.
 2. Sort valid records. Check the supported one-based sequence for a missing first or interior page. Use a reliable declared total when present to detect a missing tail. Do not infer a missing final page solely from the highest number seen. Confirm numbering assumptions against supported fixtures before enabling stricter checks.
