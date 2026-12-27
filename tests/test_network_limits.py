@@ -201,6 +201,42 @@ class ResponseLimitTests(unittest.TestCase):
                 )
         get.assert_called_once()
 
+    def test_real_redirect_does_not_wait_for_its_response_body(self) -> None:
+        received_final_request = threading.Event()
+
+        class RedirectHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/initial":
+                    self.send_response(302)
+                    self.send_header("Location", "/final")
+                    self.send_header("Content-Length", "1000000")
+                    self.end_headers()
+                    received_final_request.wait(4)
+                else:
+                    received_final_request.set()
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b"ok")
+
+            def log_message(self, *_args):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                cancel = threading.Event()
+                with mock.patch.object(core, "_require_safe_asset_url"):
+                    response = core._http_get(
+                        f"http://127.0.0.1:{server.server_port}/initial", cancel, timeout=3
+                    )
+                self.assertEqual(core._read_response_bytes(response, cancel, 10), b"ok")
+                self.assertTrue(received_final_request.is_set())
+            finally:
+                received_final_request.set()
+                server.shutdown()
+                thread.join(timeout=2)
+
     def test_real_stalled_socket_observes_deadline_and_cancellation(self) -> None:
         class StalledHandler(BaseHTTPRequestHandler):
             def do_GET(self):

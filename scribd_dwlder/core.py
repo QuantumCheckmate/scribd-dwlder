@@ -354,11 +354,19 @@ def parse_document_html(
 _thread_local = threading.local()
 
 
+class _ManualRedirectSession(requests.Session):
+    def resolve_redirects(self, *args, **kwargs):
+        # Requests prepares Response.next even with allow_redirects=False.
+        # That preparation drains the redirect body before returning it.
+        # The downloader handles every redirect itself and closes it unread.
+        return iter(())
+
+
 def _http() -> requests.Session:
     """A per-thread requests session with browser-like headers."""
     session = getattr(_thread_local, "session", None)
     if session is None:
-        session = requests.Session()
+        session = _ManualRedirectSession()
         session.headers.update(
             {
                 "User-Agent": BROWSER_USER_AGENT,
@@ -498,6 +506,13 @@ def _redirect_target(response, current_url: str) -> Optional[str]:
     return target
 
 
+def _remaining_transfer_time(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise requests.Timeout("Response exceeded its total time limit")
+    return remaining
+
+
 def _http_get(
     url: str,
     cancel: threading.Event,
@@ -511,11 +526,12 @@ def _http_get(
     for _ in range(6):
         _check_cancel(cancel)
         _require_safe_asset_url(current)
+        remaining = _remaining_transfer_time(deadline)
         response = _http().get(
             current,
             timeout=(
-                min(float(timeout), HTTP_CONNECT_TIMEOUT_LIMIT),
-                min(float(timeout), HTTP_READ_POLL_SECONDS),
+                min(remaining, HTTP_CONNECT_TIMEOUT_LIMIT),
+                min(remaining, HTTP_READ_POLL_SECONDS),
             ),
             headers=headers,
             allow_redirects=False,
@@ -542,7 +558,7 @@ def _cffi_get(session, url: str, cancel: threading.Event, *, timeout: int):
         _check_cancel(cancel)
         _require_safe_asset_url(current)
         response = session.get(
-            current, timeout=timeout, allow_redirects=False, stream=True
+            current, timeout=_remaining_transfer_time(deadline), allow_redirects=False, stream=True
         )
         response._scribd_deadline = deadline
         try:
