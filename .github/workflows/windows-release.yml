@@ -65,9 +65,9 @@ jobs:
         run: |
           $metadata = Get-Content -Raw dist/windows/release-metadata.json | ConvertFrom-Json
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            python packaging/windows/validate_release.py --directory dist/windows --tag $env:GITHUB_REF_NAME
+            python packaging/windows/validate_release.py --directory dist/windows --tag $env:GITHUB_REF_NAME --revision $env:GITHUB_SHA
           } else {
-            python packaging/windows/validate_release.py --directory dist/windows
+            python packaging/windows/validate_release.py --directory dist/windows --revision $env:GITHUB_SHA
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "version=$($metadata.version)" >> $env:GITHUB_OUTPUT
@@ -120,7 +120,7 @@ jobs:
         run: |
           $metadata = Get-Content -Raw dist/windows/release-metadata.json | ConvertFrom-Json
           $tag = $env:GITHUB_REF_NAME
-          python packaging/windows/validate_release.py --directory dist/windows --tag $tag
+          python packaging/windows/validate_release.py --directory dist/windows --tag $tag --revision $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $assets = @(
             (Resolve-Path (Join-Path dist/windows $metadata.archive)).Path

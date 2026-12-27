@@ -84,8 +84,15 @@ class WindowsArchiveTests(unittest.TestCase):
             )
 
     def test_release_validator_rechecks_hash_crc_layout_and_tag(self) -> None:
+        (self.bundle / "_internal" / "python312.dll").write_bytes(b"runtime")
+        inventory = [
+            {"path": path.relative_to(self.bundle).as_posix(), "sha256": BUILD.sha256_file(path),
+             "size": path.stat().st_size}
+            for path in self.bundle.rglob("*") if path.suffix in {".exe", ".dll"}
+        ]
+        (self.bundle / "native-inventory.json").write_text(json.dumps(inventory), encoding="utf-8")
         (self.bundle / "BUILD-INFO.json").write_text(
-            json.dumps({"version": "1.2.3"}), encoding="utf-8"
+            json.dumps({"version": "1.2.3", "source_revision": "abc"}), encoding="utf-8"
         )
         archive, checksum = BUILD.create_release_archive(
             self.bundle, self.base / "dist", "1.2.3"
@@ -102,8 +109,10 @@ class WindowsArchiveTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(
-            VALIDATE.validate_release(self.base / "dist", "v1.2.3"), "1.2.3"
+            VALIDATE.validate_release(self.base / "dist", "v1.2.3", "abc"), "1.2.3"
         )
+        with self.assertRaisesRegex(RuntimeError, "revision"):
+            VALIDATE.validate_release(self.base / "dist", "v1.2.3", "wrong")
         with self.assertRaisesRegex(RuntimeError, "tag"):
             VALIDATE.validate_release(self.base / "dist", "v9.9.9")
 
@@ -111,6 +120,15 @@ class WindowsArchiveTests(unittest.TestCase):
             output.write(b"modified after upload")
         with self.assertRaisesRegex(RuntimeError, "checksum"):
             VALIDATE.validate_release(self.base / "dist", "v1.2.3")
+
+        (self.bundle / BUILD.GUI_EXECUTABLE).write_bytes(b"changed")
+        BUILD.create_release_archive(self.bundle, self.base / "dist", "1.2.3")
+        with self.assertRaisesRegex(RuntimeError, "inventory"):
+            VALIDATE.validate_release(self.base / "dist")
+        (self.bundle / "_internal" / "python312.dll").unlink()
+        BUILD.create_release_archive(self.bundle, self.base / "dist", "1.2.3")
+        with self.assertRaisesRegex(RuntimeError, "runtime"):
+            VALIDATE.validate_release(self.base / "dist")
 
     def test_incomplete_bundle_cannot_be_archived(self) -> None:
         (self.bundle / BUILD.CLI_EXECUTABLE).unlink()
