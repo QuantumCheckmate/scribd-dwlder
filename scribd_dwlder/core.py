@@ -70,7 +70,7 @@ from .models import (
     FontDef as FontDef,
     Page as Page,
 )
-from .pdfworker import pdf_worker
+from .pdfworker import check_pdf_cancel, pdf_worker
 from .tempclean import rmtree_force
 
 APP_NAME = "Scribd PDF Downloader"
@@ -1983,6 +1983,7 @@ def _assemble_pdf(
     try:
         for done, page_info in enumerate(pages, 1):
             _check_cancel(cancel)
+            check_pdf_cancel()
             width_pt = round(page_info.width * 0.75, 2)
             height_pt = round(page_info.height * 0.75, 2)
 
@@ -2069,6 +2070,8 @@ def _assemble_pdf(
             }
         )
         progress(99.0, t("assemble.saving"))
+        _check_cancel(cancel)
+        check_pdf_cancel()
         doc.save(str(final_path), garbage=3, deflate=True)
     finally:
         try:

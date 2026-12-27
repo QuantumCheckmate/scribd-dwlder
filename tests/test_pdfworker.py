@@ -35,3 +35,39 @@ def test_pdf_worker_propagates_exceptions_without_poisoning_future_work():
     with pytest.raises(ValueError, match="PDF error"):
         operation(True)
     assert operation(False) == 42
+
+
+def test_interrupted_wait_joins_real_save_before_cleanup(tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import Future
+    import pymupdf
+
+    path = tmp_path / "working.part"
+    started = threading.Event()
+    release = threading.Event()
+    closed = threading.Event()
+    original = Future.result
+
+    @pdf_worker
+    def save():
+        with pymupdf.open() as doc:
+            doc.new_page()
+            started.set()
+            assert release.wait(5)
+            doc.save(path)
+        closed.set()
+
+    def interrupt_once(self, *args, **kwargs):
+        if not release.is_set():
+            assert started.wait(5)
+            release.set()
+            raise KeyboardInterrupt
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Future, "result", interrupt_once)
+    with pytest.raises(KeyboardInterrupt):
+        save()
+    assert closed.is_set()
+    path.unlink()
+    assert pdf_worker(lambda: 42)() == 42
+    assert not path.exists()

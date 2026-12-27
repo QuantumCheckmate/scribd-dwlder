@@ -115,7 +115,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** a blocked base name yields the next available suffix, active reservations are released after failures, and cancellation ends the retry loop promptly.
 
-### [ ] C09 · fix · Wait for native PDF work before releasing files [M5]
+### [x] C09 · fix · Wait for native PDF work before releasing files [M5]
 
 1. Retain the submitted future in pdfworker.py. On interruption cancel work that is still queued. If already running, signal cooperative cancellation where available and wait for the native operation to stop touching its files before re-raising the original interruption. Preserve the inline path for nested calls on the PDF worker.
 2. Check cancellation before long assembly stages, immediately before save and before final publication. Keep temporary files, output reservations and profile ownership valid until the worker has finished. Never terminate a thread inside native PDF code.
