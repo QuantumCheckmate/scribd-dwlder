@@ -66,6 +66,7 @@ from .models import (
     FontDef as FontDef,
     Page as Page,
 )
+from .pdfworker import pdf_worker
 from .tempclean import rmtree_force
 
 APP_NAME = "Scribd PDF Downloader"
@@ -1623,6 +1624,12 @@ def _build_batch_html(batch: list[Page], max_w: int, max_h: int) -> str:
     return head + wrappers + "</body></html>"
 
 
+@pdf_worker
+def _pdf_page_count(path: Path) -> int:
+    with pymupdf.open(path) as rendered:
+        return rendered.page_count
+
+
 def _render_group(
     group: list[Page],
     tag: str,
@@ -1666,8 +1673,7 @@ def _render_group(
         )
 
     try:
-        with pymupdf.open(pdf_path) as rendered:
-            count = rendered.page_count
+        count = _pdf_page_count(pdf_path)
     except Exception as exc:
         raise DownloadError(t("render.read_pdf", error=exc)) from exc
 
@@ -1822,6 +1828,7 @@ def _publish_download_no_replace(temp_path: Path, final_path: Path) -> bool:
     return True
 
 
+@pdf_worker
 def _assemble_pdf(
     final_path: Path,
     pages: list[Page],
@@ -2458,6 +2465,7 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
     return [page - 1 for page in selected]
 
 
+@pdf_worker
 def extract_pdf_pages(
     source: str | os.PathLike,
     output_path: str | os.PathLike,
@@ -2504,6 +2512,7 @@ def extract_pdf_pages(
     return out_path
 
 
+@pdf_worker
 def merge_pdfs(
     paths: Sequence[str | os.PathLike],
     output_path: str | os.PathLike,
