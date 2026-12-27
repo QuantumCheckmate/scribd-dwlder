@@ -83,7 +83,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the real browser fixture with a 2 px border and a 400 × 300 px page produces a 300 × 225 pt PDF within the existing rounding tolerance, with the expected text visible and selectable.
 
-### [ ] C05 · fix · Separate response-header timeouts from body polling [M1]
+### [x] C05 · fix · Separate response-header timeouts from body polling [M1]
 
 1. Let _http_get wait for response headers within the remaining transfer budget. Retain the connect ceiling. Apply the short polling interval only after response headers arrive, where a poll can safely resume.
 2. Preserve a single monotonic deadline across redirects and body reads. Ensure a stalled header wait can be interrupted within a documented bound, and that no background request outlives cleanup. Keep response closure, decompression, incomplete-body detection and connection reuse covered.

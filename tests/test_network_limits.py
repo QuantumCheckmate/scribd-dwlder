@@ -392,3 +392,50 @@ class ResponseLimitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_header_wait_is_distinct_from_body_polling():
+    import pytest
+    started = threading.Event()
+    release = threading.Event()
+
+    class SlowHeaders(BaseHTTPRequestHandler):
+        def do_GET(self):
+            started.set()
+            if self.path == "/ok":
+                time.sleep(1.25)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"ok")
+            else:
+                release.wait(6)
+
+        def log_message(self, *_args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), SlowHeaders) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            cancel = threading.Event()
+            with mock.patch.object(core, "_require_safe_asset_url"):
+                response = core._http_get(base + "/ok", cancel, timeout=5)
+                assert core._read_response_bytes(response, cancel, 4) == b"ok"
+                with pytest.raises(requests.Timeout):
+                    core._http_get(base + "/stall", cancel, timeout=0.3)
+                started.clear()
+                def interrupt():
+                    started.wait(1)
+                    cancel.set()
+                interrupter = threading.Thread(target=interrupt)
+                interrupter.start()
+                before = time.monotonic()
+                with pytest.raises(core.CancelledError):
+                    core._http_get(base + "/cancel", cancel, timeout=5)
+                interrupter.join()
+                assert time.monotonic() - before < 2
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join()

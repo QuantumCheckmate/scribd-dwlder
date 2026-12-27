@@ -28,6 +28,7 @@ import os
 import re
 import shutil
 import signal
+import select
 import socket
 import subprocess
 import sys
@@ -46,6 +47,7 @@ from urllib.parse import urljoin
 
 import pymupdf
 import requests
+from urllib3 import connectionpool
 from curl_cffi import requests as cffi_requests
 
 from .htmlsafe import (
@@ -362,6 +364,59 @@ def parse_document_html(
 _thread_local = threading.local()
 
 
+class _HeaderWatch:
+    """Interrupt header reads on the connection owned by this worker."""
+
+    def getresponse(self):
+        pending = getattr(_thread_local, "pending", None)
+        if pending is None or self.sock is None:
+            return super().getresponse()
+        cancel, deadline = pending
+        sock = self.sock
+        # On Windows shutdown alone may not wake a blocked socket poll.
+        while not getattr(sock, "pending", lambda: 0)():
+            if cancel.is_set() or time.monotonic() >= deadline:
+                self.close()
+                _check_cancel(cancel)
+                raise TimeoutError("Header deadline exceeded")
+            if select.select([sock], [], [], 0.1)[0]:
+                break
+        stop = threading.Event()
+
+        def watch():
+            while not stop.wait(0.1):
+                if cancel.is_set() or time.monotonic() >= deadline:
+                    try:
+                        sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    return
+
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+        try:
+            return super().getresponse()
+        finally:
+            stop.set()
+            watcher.join()
+
+
+class _HTTPPool(connectionpool.HTTPConnectionPool):
+    class ConnectionCls(_HeaderWatch, connectionpool.HTTPConnectionPool.ConnectionCls):
+        pass
+
+
+class _HTTPSPool(connectionpool.HTTPSConnectionPool):
+    class ConnectionCls(_HeaderWatch, connectionpool.HTTPSConnectionPool.ConnectionCls):
+        pass
+
+
+class _AssetAdapter(requests.adapters.HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        super().init_poolmanager(*args, **kwargs)
+        self.poolmanager.pool_classes_by_scheme = {"http": _HTTPPool, "https": _HTTPSPool}
+
+
 class _ManualRedirectSession(requests.Session):
     def resolve_redirects(self, *args, **kwargs):
         # Requests prepares Response.next even with allow_redirects=False.
@@ -375,6 +430,8 @@ def _http() -> requests.Session:
     session = getattr(_thread_local, "session", None)
     if session is None:
         session = _ManualRedirectSession()
+        for scheme in ("http://", "https://"):
+            session.mount(scheme, _AssetAdapter())
         session.headers.update(
             {
                 "User-Agent": BROWSER_USER_AGENT,
@@ -543,16 +600,21 @@ def _http_get(
         _check_cancel(cancel)
         _require_safe_asset_url(current)
         remaining = _remaining_transfer_time(deadline)
-        response = _http().get(
-            current,
-            timeout=(
-                min(remaining, HTTP_CONNECT_TIMEOUT_LIMIT),
-                min(remaining, HTTP_READ_POLL_SECONDS),
-            ),
-            headers=headers,
-            allow_redirects=False,
-            stream=True,
-        )
+        _thread_local.pending = (cancel, deadline)
+        try:
+            response = _http().get(
+                current,
+                timeout=(min(remaining, HTTP_CONNECT_TIMEOUT_LIMIT), remaining),
+                headers=headers,
+                allow_redirects=False,
+                stream=True,
+            )
+        except Exception:
+            _check_cancel(cancel)
+            _remaining_transfer_time(deadline)
+            raise
+        finally:
+            _thread_local.pending = None
         response._scribd_deadline = deadline
         try:
             target = _redirect_target(response, current)

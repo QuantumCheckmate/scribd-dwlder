@@ -190,3 +190,5 @@ The normal test suite is fully offline and uses fixtures, temporary directories,
 - Packaging and console startup smoke checks.
 
 Live Scribd compatibility and visual PDF fidelity still require a separate manual test with documents the user has the right to download; external services are not part of deterministic CI.
+
+Direct asset connections wait for headers within the remaining deadline. A watchdog checks cancellation every 100 ms during the header read. Connections managed by external proxy adapters retain the transport timeout. Body polling begins only after headers arrive.
