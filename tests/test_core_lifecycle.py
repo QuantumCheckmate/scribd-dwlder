@@ -115,7 +115,7 @@ def test_cancelled_image_pool_waits_and_cancels_queued_network(tmp_path):
             f'src="https://html.scribd.com/image-{page.num}.jpg"></div>'
         )
 
-    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes, budget=None):
+    def fetch_image(url, temp_dir, item_cancel, retries, timeout, max_bytes, **_budgets):
         core._check_cancel(item_cancel)
         network_calls.append(url)
         worker_started.set()
@@ -402,6 +402,29 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
             core.DownloadOptions(render_timeout=17),
         )
     assert run_browser.call_args.kwargs["timeout"] == 17
+
+
+def test_render_split_discards_parent_files_and_reclaims_budget(tmp_path):
+    pages = [_page(1), _page(2)]
+    budget = core._ByteBudget(100_000, "doc.temp_budget")
+
+    def print_batch(html, pdf, *_args, **_kwargs):
+        pdf.write_bytes(b"0" * 600)
+        return 0, ""
+
+    with (
+        mock.patch.object(core, "_run_browser_print", side_effect=print_batch),
+        mock.patch.object(core, "_pdf_page_count", return_value=1),
+    ):
+        rendered = core._render_group(
+            pages, "batch", tmp_path, "browser", tmp_path / "profile", threading.Event(),
+            core.DownloadOptions(), budget,
+        )
+
+    assert len(rendered) == 2
+    assert not (tmp_path / "render_batch.pdf").exists()
+    assert not (tmp_path / "render_batch.html").exists()
+    assert budget.used == sum(path.stat().st_size for path in tmp_path.iterdir())
 
 
 def test_main_fetch_uses_configured_attempt_count_and_timeout():

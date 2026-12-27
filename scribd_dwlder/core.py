@@ -826,6 +826,7 @@ def download_image(
     timeout: int = 60,
     max_bytes: int = 128 * 1024 * 1024,
     budget: _ByteBudget | None = None,
+    temp_budget: _ByteBudget | None = None,
 ) -> str:
     """Download one image and return its local file name inside temp_dir."""
     _require_safe_asset_url(url)
@@ -856,6 +857,8 @@ def download_image(
                         data, response.headers.get("content-type", ""), candidate
                     )
                     dest = temp_dir / (base + ext)
+                    if temp_budget is not None:
+                        temp_budget.charge(len(data))
                     dest.write_bytes(data)
                     return dest.name
                 if response.status_code != 200:
@@ -1657,6 +1660,7 @@ def _render_group(
     profile_dir: Path,
     cancel: threading.Event,
     options: DownloadOptions,
+    temp_budget: _ByteBudget | None = None,
 ) -> dict[int, tuple[Path, int]]:
     """Render a group of pages in one browser pass; returns page -> (pdf, index).
 
@@ -1668,7 +1672,10 @@ def _render_group(
     html_path = temp_dir / f"render_{tag}.html"
     pdf_path = temp_dir / f"render_{tag}.pdf"
 
-    html_path.write_text(_build_batch_html(group, max_w, max_h), encoding="utf-8")
+    payload = _build_batch_html(group, max_w, max_h).encode("utf-8")
+    if temp_budget is not None:
+        temp_budget.charge(len(payload))
+    html_path.write_bytes(payload)
     if pdf_path.exists():
         try:
             pdf_path.unlink()
@@ -1691,6 +1698,9 @@ def _render_group(
             t("render.browser_failed", code=rc, tail=tail)
         )
 
+    pdf_size = pdf_path.stat().st_size
+    if temp_budget is not None:
+        temp_budget.charge(pdf_size)
     try:
         count = _pdf_page_count(pdf_path)
     except Exception as exc:
@@ -1700,13 +1710,18 @@ def _render_group(
         return {page.num: (pdf_path, idx) for idx, page in enumerate(group)}
 
     if len(group) > 1:
+        if not options.keep_temp:
+            pdf_path.unlink()
+            html_path.unlink()
+            if temp_budget is not None:
+                temp_budget.release(pdf_size + len(payload))
         mid = len(group) // 2
         result = _render_group(
-            group[:mid], tag + "a", temp_dir, browser, profile_dir, cancel, options
+            group[:mid], tag + "a", temp_dir, browser, profile_dir, cancel, options, temp_budget
         )
         result.update(
             _render_group(
-                group[mid:], tag + "b", temp_dir, browser, profile_dir, cancel, options
+                group[mid:], tag + "b", temp_dir, browser, profile_dir, cancel, options, temp_budget
             )
         )
         return result
@@ -1856,6 +1871,7 @@ def _assemble_pdf(
     title: str,
     cancel: threading.Event,
     progress: ProgressCallback,
+    temp_budget: _ByteBudget | None = None,
 ) -> None:
     doc = pymupdf.open()
     source_docs: dict[Path, pymupdf.Document] = {}
@@ -1910,11 +1926,15 @@ def _assemble_pdf(
                                 else:
                                     img = img.convert("RGB")
                                 img.save(converted, "PNG")
+                            if temp_budget is not None:
+                                temp_budget.charge(converted.stat().st_size)
                             page.insert_image(
                                 page.rect,
                                 filename=str(converted),
                                 keep_proportion=False,
                             )
+                        except DownloadError:
+                            raise
                         except Exception:
                             raise DownloadError(
                                 t("image.add_failed", page=page_info.num, error=exc)
@@ -2014,6 +2034,10 @@ class _ByteBudget:
                 limit_mb = max(1, (self.limit + 1024 * 1024 - 1) // (1024 * 1024))
                 raise DownloadError(t(self.message_key, limit=limit_mb))
             self.used = max(self.used, actual)
+
+    def release(self, amount: int) -> None:
+        with self._lock:
+            self.used -= amount
 
 
 def download_document(
@@ -2182,9 +2206,9 @@ def download_document(
                 budget=response_budget,
             )
         font_rules = _build_font_rules(used_font_ids, fonts)
-        font_file_contents = (font_css + "\n" + font_rules).strip() + "\n"
-        temp_budget.charge(len(font_file_contents.encode("utf-8")))
-        (temp_dir / "fonts.css").write_text(font_file_contents, encoding="utf-8")
+        font_file_contents = ((font_css + "\n" + font_rules).strip() + "\n").encode("utf-8")
+        temp_budget.charge(len(font_file_contents))
+        (temp_dir / "fonts.css").write_bytes(font_file_contents)
 
         # ---- 3. Images ---------------------------------------------------
         all_image_urls: list[str] = []
@@ -2214,6 +2238,7 @@ def download_document(
                     options.timeout,
                     options.max_response_bytes,
                     budget=response_budget,
+                    temp_budget=temp_budget,
                 )
 
             try:
@@ -2226,9 +2251,6 @@ def download_document(
                 for image_url, local_name in results:
                     _check_cancel(cancel)
                     downloaded[image_url] = local_name
-                    image_path = temp_dir / local_name
-                    image_size = image_path.stat().st_size if image_path.is_file() else 0
-                    temp_budget.charge(image_size)
                     img_done += 1
                     progress(
                         27.0 + 29.0 * img_done / len(all_image_urls),
@@ -2293,7 +2315,6 @@ def download_document(
                 profile_lock = None
 
             rendered_pages = 0
-            charged_render_paths: set[Path] = set()
             for batch_index, batch in enumerate(batches, 1):
                 _check_cancel(cancel)
                 progress(
@@ -2312,16 +2333,9 @@ def download_document(
                     profile_dir,
                     cancel,
                     options,
+                    temp_budget,
                 )
                 _check_cancel(cancel)
-                for rendered_path in {item[0] for item in rendered_map.values()}:
-                    if rendered_path in charged_render_paths:
-                        continue
-                    charged_render_paths.add(rendered_path)
-                    temp_budget.charge(rendered_path.stat().st_size)
-                    html_path = rendered_path.with_suffix(".html")
-                    if html_path.is_file():
-                        temp_budget.charge(html_path.stat().st_size)
                 rendered.update(rendered_map)
                 rendered_pages += len(batch)
                 progress(
@@ -2350,6 +2364,7 @@ def download_document(
                 title,
                 cancel,
                 progress,
+                temp_budget,
             )
             temp_budget.enforce_total(
                 sum(path.stat().st_size for path in temp_dir.rglob("*") if path.is_file())
