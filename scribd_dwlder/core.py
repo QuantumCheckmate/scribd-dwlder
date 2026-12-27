@@ -920,41 +920,39 @@ def _page_has_visible_content(body: str) -> bool:
 
 def _is_full_page_image(body: str, page: Page) -> bool:
     """Whether a single image can be embedded without discarding CSS layout."""
-    image_tags = _IMG_TAG_RE.findall(body)
-    if len(image_tags) != 1:
+    if html_mod.unescape(re.sub(r"<[^>]+>", "", body)).strip():
         return False
 
-    for match in re.finditer(r"<[^>]+>", body):
-        tag = match.group(0)
-        style_match = re.search(
-            r"\bstyle\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag, re.I
-        )
-        style = (style_match.group(1) or style_match.group(2) or "") if style_match else ""
-        if re.search(
-            r"(?:transform|clip-path|clip|object-fit|object-position)\s*:", style, re.I
-        ):
-            return False
-        for prop in ("left", "top"):
-            value_match = re.search(rf"(?<![\w-]){prop}\s*:\s*([^;]+)", style, re.I)
-            if value_match:
-                value = value_match.group(1).strip().lower()
-                if value not in {"0", "0px", "0%", "auto"}:
-                    return False
+    dimensions = {"width": page.width, "height": page.height}
 
-    tag = image_tags[0]
-    style_match = re.search(
-        r"\bstyle\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag, re.I
-    )
-    style = (style_match.group(1) or style_match.group(2) or "") if style_match else ""
-    for prop, expected in (("width", page.width), ("height", page.height)):
-        css_match = re.search(rf"(?<![\w-]){prop}\s*:\s*([0-9.]+)px", style, re.I)
-        attr_match = re.search(
-            rf"\s{prop}\s*=\s*[\"']?([0-9.]+)", tag, re.I
-        )
-        value = css_match or attr_match
-        if value and abs(float(value.group(1)) - expected) > 1:
+    def matches_dimension(value: str, expected: int, unit: str) -> bool:
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)" + unit, value)
+        return bool(match and abs(float(match[1]) - expected) <= 1)
+
+    images = 0
+    for tag in re.findall(r"<[^>]+>", body):
+        if re.fullmatch(r"</(?:div|span)>", tag):
+            continue
+        name = re.match(r"<(div|span|img)\b", tag)
+        if not name:
             return False
-    return True
+        is_image = name[1] == "img"
+        attrs = dict(re.findall(r'\s([a-z]+)="([^"]*)"', tag))
+        style = dict(part.split(":", 1) for part in attrs.get("style", "").split(";") if ":" in part)
+        for prop, value in style.items():
+            if prop in dimensions and matches_dimension(value, dimensions[prop], "px"):
+                continue
+            if prop in {"left", "top"} and value in {"0", "0px", "0%"}:
+                continue
+            if prop == "position" and value in {"absolute", "relative"}:
+                continue
+            return False
+        if is_image:
+            images += 1
+            for prop, expected in dimensions.items():
+                if prop not in style and not matches_dimension(attrs.get(prop, ""), expected, ""):
+                    return False
+    return images == 1
 
 
 def _prepare_page_body(body: str, page: Page) -> None:

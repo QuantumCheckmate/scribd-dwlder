@@ -100,6 +100,21 @@ class ImageClassificationTests(unittest.TestCase):
                 core._prepare_page_body(body, page)
                 self.assertTrue(page.is_html)
 
+    def test_image_with_caption_ambiguous_size_or_visual_styling_uses_browser(self) -> None:
+        image = '<img src="https://html.scribd.com/page.jpg"'
+        for body in (
+            f'<p>Caption</p>{image} width="900" height="1200">',
+            f'{image}>',
+            f'{image} style="width:50%;height:1200px">',
+            f'{image} width="900" height="1200" style="opacity:.5">',
+            f'<div style="display:none">{image} width="900" height="1200"></div>',
+            f'{image} style="width:1..2px;height:1200px">',
+        ):
+            with self.subTest(body=body):
+                page = _page()
+                core._prepare_page_body(body, page)
+                self.assertTrue(page.is_html)
+
 
 class FontFallbackTests(unittest.TestCase):
     def test_secondary_font_host_is_tried_after_primary_failure(self) -> None:
