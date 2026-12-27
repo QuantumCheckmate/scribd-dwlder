@@ -97,12 +97,9 @@ launches both packaged executables with isolated AppData paths and verifies a
 real GUI window, clean shutdown, and settings persistence without network access.
 Build and smoke-test output is ignored by Git. Release dependencies are locked with hashes and native notice provenance is hash-checked; regenerate `requirements-release.lock` with pip-tools after a reviewed dependency update. Do not fetch native notices during a release build—review and commit updates to `packaging/windows/notices/` and `sources.json`.
 
-To publish, update the application version and changelog, merge the tested source
-to `main`, and push an annotated `vMAJOR.MINOR.PATCH` tag. The Windows workflow
-builds and tests the exact tag, publishes the tested ZIP and checksum, and
-rejects any tag that does not match the application version. GitHub also supplies
-corresponding source archives with the release. Executables are not code-signed;
-do not describe unknown-publisher warnings as an installation error.
+Follow the [release guide](docs/RELEASING.md) to verify the candidate on main,
+publish an annotated tag and check the public downloads. The Windows executables
+are unsigned. Windows may display an unknown-publisher warning.
 
 ## Manual verification
 

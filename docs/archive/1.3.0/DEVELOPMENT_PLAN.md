@@ -1,10 +1,10 @@
-# Scribd PDF Downloader development plan
+# Scribd PDF Downloader development plan through v1.3.0
 
-The review began at **1.2.1** on main (c7b0f55). C01 through C41 track the implementation commits. See [progress](PROGRESS.md) for the current milestone and [validation](VALIDATION.md) for the tests, workflow runs, published versions and remaining limitations.
+The review began at **1.2.1** on main (c7b0f55). C01 through C41 track the implementation commits. See [progress](PROGRESS.md) for the completed milestones and [validation](VALIDATION.md) for the tests, workflow runs, published versions and remaining limitations.
 
 ## How to use this plan
 
-The findings map to numbered commits below. Each step gives the original instructions and its acceptance criteria. The release runbook is a reusable checklist for each candidate. The evidence table at the end records the outcomes separately.
+The findings map to numbered commits below. Each step gives the original instructions and its acceptance criteria. The [release guide](../../RELEASING.md) now covers the shared checks for future candidates. The evidence table at the end records the outcomes separately.
 
 | Milestone | Commits | Outcome | Publish when |
 |---|---|---|---|
@@ -45,7 +45,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 - Keep all Tk calls on the main thread. Preserve run and operation IDs, per-item cancellation, bounded submission, pause semantics and single-threaded PyMuPDF access. Every task that can still touch a temporary file must finish before cleanup.
 - Keep host and redirect checks, HTML and font filtering, offline rendering policy, response and temporary budgets, browser profile locks and process cleanup in force. Preserve user-selected destination semantics, source alias checks and no-overwrite publication for downloads.
 - For new messages, change English, Romanian, French and German together. Check placeholder parity and actual formatting. Update README.md for observable behavior and ARCHITECTURE.md for changed ownership or lifecycle rules in the same commit.
-- Use generated fixtures, fake transports, isolated configuration, temporary directories and loopback servers. Keep live content, browser profiles, real settings, generated PDFs and build outputs out of Git. Follow CONTRIBUTING.md for the full pre-commit checks listed below.
+- Use generated fixtures, fake transports, isolated configuration, temporary directories and loopback servers. Keep live content, browser profiles, real settings, generated PDFs and build outputs out of Git. Follow the [contributor checks](../../../CONTRIBUTING.md#checks) before committing.
 
 ## Milestone A · 1.2.2 · Download and persistence reliability
 
@@ -415,104 +415,11 @@ scribd_dwlder/
 
 ### [x] C41 · release · Prepare 1.3.0 and run checkpoint C
 
-1. Update the version, changelog and release notes. List observable changes and compatibility guarantees separately from internal module moves. Mention retained import paths and any intentional limitations. Include the migration and rollback instructions below.
+1. Update the version, changelog and release notes. List observable changes and compatibility guarantees separately from internal module moves. Mention retained import paths and any intentional limitations. Include [upgrade and rollback instructions](../../../CHANGELOG.md#upgrade-and-rollback).
 2. Run the full common checklist against the exact candidate. Compare the public contract suite, C39 results and C40 artifact checks against the previous patch. Verify an upgrade and a return to the previous version with copied settings.
 3. Publish **v1.3.0** through the existing annotated-tag workflow only after compatibility and platform evidence is recorded. If an extraction is still unstable, isolate or revert it before tagging. A module split alone does not justify shipping a regression.
 
-## Common verification and release runbook
-
-### Local checks for each commit
-
-Run the focused tests named by the commit first. Then use the repository's full contributor checks in a development environment with the dev and typing extras installed. The distribution check builds and installs in temporary environments, which can require access to build dependencies. The tests themselves should use offline fixtures.
-
-~~~powershell
-python -m pytest
-python -m ruff check .
-python -m mypy
-python packaging/check_distributions.py
-python -m coverage run -m pytest
-python -m coverage report
-python -m scribd_dwlder --version
-scribd-downloader --version
-git diff --check
-git status --short --branch
-~~~
-
-After C37 add the documented type-check command. Run the installed command from outside the checkout as well. Check the output version against the candidate. A successful source-tree invocation can mask a stale installation.
-
-| Change area | Focused tests under tests/ |
-|---|---|
-| Metadata, links and HTML | test_core_security.py, test_htmlsafe.py, test_url_pdf_ranges.py |
-| Transfers, cancellation and ownership | test_network_limits.py, test_core_lifecycle.py, test_core_filesystem.py, test_tempclean.py |
-| Rendering and PDF fidelity | test_browser_integration.py, test_pdf_fidelity.py, test_pdfworker.py, test_url_pdf_ranges.py |
-| GUI and preferences | test_gui_state.py, test_gui_reliability.py, test_gui_widgets.py, test_settings.py |
-| Public boundaries | test_cli.py, test_models.py, test_i18n.py, test_launcher.py |
-| Distribution | test_distribution.py, test_windows_packaging.py, packaging/check_distributions.py |
-
-### Release candidate checks
-
-- [ ] Confirm all planned fixes for this checkpoint have a regression and a recorded result. Review the diff since the last published tag. Record known limitations and material skips.
-- [ ] Confirm the version in scribd_dwlder/__init__.py matches the changelog heading, Windows release notes, versioned links, CLI output and intended tag. Keep the dynamic version in pyproject.toml sourced from the package.
-- [ ] Confirm both the Tests and Windows package workflows passed for the exact main commit. The current publish job depends on its Windows build. It does not independently wait for the separate cross-platform Tests workflow. Check both before pushing the tag.
-- [ ] On clean Windows x64 Python 3.12, use a separate build environment and disposable checkout. The builder replaces its previous generated bundle. Keep any previous release archive elsewhere. Run the following commands in that environment.
-
-~~~powershell
-python -m pip install --require-hashes -r packaging/windows/requirements-release.lock
-python -m pip install --no-deps -e ".[dev,packaging]"
-$env:SCRIBD_REQUIRED_BROWSER = '1'
-python -m pytest -q tests/test_browser_integration.py
-python -m pytest -q tests/test_gui_widgets.py
-python packaging/windows/build.py
-python packaging/windows/smoke_test.py
-$revision = git rev-parse HEAD
-$metadata = Get-Content -Raw dist/windows/release-metadata.json | ConvertFrom-Json
-python packaging/windows/validate_release.py --directory dist/windows --tag $metadata.tag --revision $revision
-~~~
-
-- [ ] Stop on any failing command. Compare the generated tag to the intended version independently. Extract the ZIP into a fresh directory and repeat smoke_test.py with --bundle pointing at its ScribdPDFDownloader folder. Run the frozen PDF fixture once C20 is available.
-- [ ] Verify actual startup through run.py, the VBS launcher and both packaged executables. Use isolated settings. Exercise pause, resume, selected cancellation, retry, close while busy, language change, persistence, merge and page export.
-- [ ] Inspect representative pages visually for clipped content, order, searchable text, image fidelity, transparency, bookmarks and clickable links. Check browser cleanup after success, failure, timeout and cancellation. Inspect the destination directory for stray temporary files.
-- [ ] Keep any live compatibility check outside automated CI. Use only a document the tester is authorized to download. If no suitable document is available, record the unverified scenario in the release decision. Do not retain personal or copyrighted material in the repository.
-
-### Triggering GitHub publication
-
-Pushing a matching version tag can publish immediately after its Windows checks. Ordinary pushes to main build a candidate. A manual run against a branch is suitable for additional verification. Avoid running against an existing release tag because the current publish logic can replace existing assets.
-
-1. Fetch tags and the remote main branch. Check for a clean working tree, confirm the intended tag is unused locally and remotely, and compare the exact reviewed SHA with origin/main. Stop if any value differs or a check fails. Do not tag a moving branch by name.
-2. Select the version for the current checkpoint. Replace the example with an unused release version. Run the read-only checks first and inspect the results before executing the separate publication commands.
-
-~~~powershell
-git fetch origin --tags
-git status --short --branch
-$version = '<unused-version>'
-$tag = "v$version"
-$revision = git rev-parse HEAD
-git rev-parse origin/main
-git tag --list $tag
-git ls-remote --tags origin "refs/tags/$tag"
-python -m scribd_dwlder --version
-~~~
-
-Both tag lookups should succeed with no matching entries. Ensure the checked-out revision matches the approved workflow runs and package version. Once the maintainer approves publication, create and push only the annotated tag.
-
-~~~powershell
-git tag -a $tag $revision -m "Scribd PDF Downloader $tag"
-git show --no-patch $tag
-git push origin "refs/tags/$tag"
-~~~
-
-3. Monitor the Windows package build, real Chromium run, packaged application tests, archive validation, extracted smoke test, artifact upload and publish job. Confirm the second validation uses the same revision. A successful artifact upload alone does not establish that the release is public.
-4. Open the published release. Check the title, notes, exact Windows x64 ZIP and detached checksum filenames, and corresponding source archives. Download both published files to a fresh folder and compare Get-FileHash -Algorithm SHA256 output to the detached checksum. Confirm the extracted CLI reports the intended version. Keep the unsigned-executable notice accurate.
-5. Record the release URL, tag, SHA, workflow run links, verified digest, smoke results and any remaining limitations. Close only the findings whose acceptance tests passed.
-
-### Failure and recovery
-
-- **Before tagging**, fix the failing commit or revert the smallest responsible change. Rerun affected tests and both workflows against the new SHA. Never substitute an untested local archive.
-- **After a tag build fails**, determine whether publication happened before retrying. A retry on an existing tag may replace assets. Keep published tags immutable. Use a new patch version for changed code and obtain a separate decision before replacing a published binary.
-- **After a bad release**, document the affected versions and symptoms, direct users to the last verified release and preserve local PDFs and settings. Back up settings before trying an older build. Test recovery with a copy and publish a corrective patch with a regression for the failure.
-- **For the architecture work**, bisect by extraction commit using the public compatibility suite and offline fixture. Revert in reverse dependency order if needed. Keep the prior patch branch available for urgent fixes while the refactor is in progress.
-
-### Evidence by checkpoint
+## Evidence by checkpoint
 
 | Checkpoint | Scope | Windows tests + subtests | Skips | Branch-aware coverage | Evidence |
 |---|---|---:|---:|---:|---|

@@ -5,6 +5,7 @@ include requirements.txt
 include constraints.txt
 include ARCHITECTURE.md
 include CONTRIBUTING.md
+include docs/RELEASING.md
 include CHANGELOG.md
 recursive-include packaging *
 recursive-include .github *.yml

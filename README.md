@@ -1,5 +1,8 @@
 # Scribd PDF Downloader
 
+[![Tests on main](https://github.com/QuantumCheckmate/scribd-dwlder/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/QuantumCheckmate/scribd-dwlder/actions/workflows/tests.yml?query=branch%3Amain)
+[![Windows package on main](https://github.com/QuantumCheckmate/scribd-dwlder/actions/workflows/windows-release.yml/badge.svg?branch=main)](https://github.com/QuantumCheckmate/scribd-dwlder/actions/workflows/windows-release.yml?query=branch%3Amain)
+
 A simple GUI (and command-line) tool that saves public Scribd documents as
 high-quality PDF files, including several documents at once.
 
@@ -28,8 +31,8 @@ high-quality PDF files, including several documents at once.
 
 For component, concurrency, security, and persistence details, see
 [ARCHITECTURE.md](ARCHITECTURE.md). Contribution and test instructions are in
-[CONTRIBUTING.md](CONTRIBUTING.md). See [development progress](https://github.com/QuantumCheckmate/scribd-dwlder/blob/main/PROGRESS.md)
-for the review checklist, current build status and verified releases.
+[CONTRIBUTING.md](CONTRIBUTING.md). The [v1.3.0 review archive](https://github.com/QuantumCheckmate/scribd-dwlder/blob/main/docs/archive/1.3.0/PROGRESS.md)
+contains the completed plan, benchmarks and release checks.
 
 ## Windows installation without Python
 
