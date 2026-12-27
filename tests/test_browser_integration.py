@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
-import os
-import time
-from contextlib import contextmanager
 import gzip
 import json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from unittest import mock
+import os
 import tempfile
 import threading
+import time
 import unittest
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import pymupdf
 from PIL import Image
 
-from scribd_dwlder import core
-
+from scribd_dwlder import core, network
 
 # Original single-glyph TTF. U+0058 is a solid triangle on a 1000-unit grid.
 _FONT = (
@@ -133,7 +132,7 @@ class BrowserIntegrationTests(unittest.TestCase):
             metadata += ('docManager.assetPrefix="offline";'
                          'fontAggregatorHosts=["https://www.scribd.com"];'
                          'docManager.addFont(1,"f","ff1","Arial","normal","normal");')
-            original = core._http_get
+            original = network._http_get
             print_pdf = core._run_browser_print
 
             def isolated_print(html, pdf, browser, profile, *args, **kwargs):
@@ -154,9 +153,9 @@ class BrowserIntegrationTests(unittest.TestCase):
                     with (
                         mock.patch.object(core, "_fetch_document_html", return_value=(metadata, "")),
                         mock.patch.object(core, "_shared_browser_profile", return_value=root / "profile"),
-                        mock.patch.object(core, "_http_get", side_effect=local_get),
+                        mock.patch.object(network, "_http_get", side_effect=local_get),
                         mock.patch.object(core, "_run_browser_print", side_effect=isolated_print),
-                        mock.patch.object(core, "_require_safe_asset_url"),
+                        mock.patch.object(network, "_require_safe_asset_url"),
                     ):
                         for batch_size in (1, 40):
                             options = core.DownloadOptions(retries=1, batch_size=batch_size)

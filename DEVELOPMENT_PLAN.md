@@ -285,7 +285,7 @@ scribd_dwlder/
 
 **Done when** download, export and merge share ownership rules, retain their different publication policies and release every reservation on failure.
 
-### [ ] C25 · refactor · Isolate network transports and transfer budgets
+### [x] C25 · refactor · Isolate network transports and transfer budgets
 
 1. Move thread-local Requests sessions, the document client, redirect handling, stream decoding, deadline calculation, cancellation watchdogs, retry timing and aggregate byte accounting into network.py. Keep source-specific metadata interpretation outside the transport.
 2. Isolate any use of private response or socket internals behind one adapter with a tested fallback. Preserve separate connection and transfer limits, validation on every redirect, decoded-byte charging, close-on-error and reuse of fully consumed connections.

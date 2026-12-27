@@ -9,7 +9,7 @@ from unittest import mock
 import pymupdf
 from PIL import Image
 
-from scribd_dwlder import core
+from scribd_dwlder import core, network
 
 
 def _page(number: int = 1) -> core.Page:
@@ -281,6 +281,7 @@ if __name__ == "__main__":
 
 def test_raster_validation_and_second_candidate(tmp_path):
     import io
+
     import pytest
 
     buf = io.BytesIO()
@@ -297,12 +298,12 @@ def test_raster_validation_and_second_candidate(tmp_path):
         r = mock.Mock(raw=None, status_code=200, headers={})
         r.iter_content.return_value = [data]
         return r
-    with mock.patch.object(core, "_http_get", side_effect=[response(invalid), response(valid)]) as get:
+    with mock.patch.object(network, "_http_get", side_effect=[response(invalid), response(valid)]) as get:
         name = core.download_image(url, tmp_path, threading.Event(), retries=1)
     assert get.call_count == 2
     assert (tmp_path / name).read_bytes() == valid
     (tmp_path / name).write_bytes(invalid)
-    with mock.patch.object(core, "_http_get", side_effect=lambda *a, **kw: response(invalid)):
+    with mock.patch.object(network, "_http_get", side_effect=lambda *a, **kw: response(invalid)):
         with pytest.raises(core.DownloadError):
             core.download_image(url, tmp_path, threading.Event(), retries=1)
 
@@ -329,7 +330,7 @@ def test_real_split_font_fallback_retries_only_missing_keys():
                 for key in keys.split(",")
             ]
             return response
-        with mock.patch.object(core, "_http_get", side_effect=get):
+        with mock.patch.object(network, "_http_get", side_effect=get):
             css = core.fetch_font_css(set(fonts), fonts, "p", ["primary", "backup"],
                                       threading.Event(), warnings.append, retries=1)
         assert css.count("@font-face") == 2 and not warnings

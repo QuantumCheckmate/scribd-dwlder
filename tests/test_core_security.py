@@ -5,15 +5,15 @@ import threading
 import unittest
 from unittest import mock
 
-from scribd_dwlder import core
+from scribd_dwlder import core, network
 
 
 class CoreAssetSecurityTests(unittest.TestCase):
     def test_initial_unsafe_url_is_rejected_before_http(self) -> None:
         session = mock.Mock()
-        with mock.patch.object(core, "_http", return_value=session):
+        with mock.patch.object(network, "_http", return_value=session):
             with self.assertRaises(core.DownloadError):
-                core._http_get(
+                network._http_get(
                     "https://127.0.0.1/private",
                     threading.Event(),
                     timeout=1,
@@ -26,9 +26,9 @@ class CoreAssetSecurityTests(unittest.TestCase):
         response.headers = {"location": "https://127.0.0.1/private"}
         session = mock.Mock()
         session.get.return_value = response
-        with mock.patch.object(core, "_http", return_value=session):
+        with mock.patch.object(network, "_http", return_value=session):
             with self.assertRaises(core.DownloadError):
-                core._http_get(
+                network._http_get(
                     "https://html.scribd.com/start",
                     threading.Event(),
                     timeout=1,
@@ -46,8 +46,8 @@ class CoreAssetSecurityTests(unittest.TestCase):
         final.headers = {}
         session = mock.Mock()
         session.get.side_effect = [redirect, final]
-        with mock.patch.object(core, "_http", return_value=session):
-            result = core._http_get(
+        with mock.patch.object(network, "_http", return_value=session):
+            result = network._http_get(
                 "https://html.scribd.com/start",
                 threading.Event(),
                 timeout=1,
@@ -109,7 +109,7 @@ class CoreAssetSecurityTests(unittest.TestCase):
         response.iter_content.return_value = iter([avif])
         with (
             tempfile.TemporaryDirectory() as temp_dir,
-            mock.patch.object(core, "_http_get", return_value=response) as get,
+            mock.patch.object(network, "_http_get", return_value=response) as get,
         ):
             with self.assertRaisesRegex(core.DownloadError, "AVIF"):
                 core.download_image(
@@ -195,7 +195,7 @@ class CorePageValidationTests(unittest.TestCase):
         response.status_code = 200
         response.content = b"<html><body>Access denied</body></html>"
         response.iter_content.return_value = iter([response.content])
-        with mock.patch.object(core, "_http_get", return_value=response):
+        with mock.patch.object(network, "_http_get", return_value=response):
             with self.assertRaises(core.DownloadError):
                 core._fetch_page_body(self.page(), threading.Event(), 1, 1)
 

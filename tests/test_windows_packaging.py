@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+from scribd_dwlder import network
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_PATH = ROOT / "packaging" / "windows" / "build.py"
@@ -275,11 +276,13 @@ if __name__ == "__main__":
 
 def test_offline_pdf_diagnostic_uses_generated_content(tmp_path):
     import runpy
+
     import pytest
+
     from scribd_dwlder import core
 
     if not core.find_browser():
         pytest.skip("No Chromium on test host")
     entry = runpy.run_path(str(ROOT / "packaging/windows/cli_entry.py"))
-    with mock.patch.object(core, "_http_get", side_effect=AssertionError("unexpected HTTP")):
+    with mock.patch.object(network, "_http_get", side_effect=AssertionError("unexpected HTTP")):
         SMOKE._verify_pdf(entry["offline_pdf"]())

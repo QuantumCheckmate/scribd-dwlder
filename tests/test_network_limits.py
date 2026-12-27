@@ -8,7 +8,7 @@ from unittest import mock
 
 import requests
 
-from scribd_dwlder import core
+from scribd_dwlder import core, network
 
 
 class StreamResponse:
@@ -49,7 +49,7 @@ class ResponseLimitTests(unittest.TestCase):
     def test_streamed_response_is_read_and_closed(self) -> None:
         response = StreamResponse([b"abc", b"def"])
 
-        data = core._read_response_bytes(response, threading.Event(), 10)
+        data = network._read_response_bytes(response, threading.Event(), 10)
 
         self.assertEqual(data, b"abcdef")
         self.assertTrue(response.closed)
@@ -58,7 +58,7 @@ class ResponseLimitTests(unittest.TestCase):
         response = StreamResponse([b"123456", b"789012"])
 
         with self.assertRaises(core.DownloadError):
-            core._read_response_bytes(response, threading.Event(), 10)
+            network._read_response_bytes(response, threading.Event(), 10)
 
         self.assertTrue(response.closed)
 
@@ -72,7 +72,7 @@ class ResponseLimitTests(unittest.TestCase):
 
         response = StreamResponse(chunks())
         with self.assertRaises(core.CancelledError):
-            core._read_response_bytes(response, cancel, 100)
+            network._read_response_bytes(response, cancel, 100)
         self.assertTrue(response.closed)
 
     def test_cancellation_interrupts_a_blocked_read(self) -> None:
@@ -81,7 +81,7 @@ class ResponseLimitTests(unittest.TestCase):
         cancel.set()
         started = time.monotonic()
         with self.assertRaises(core.CancelledError):
-            core._read_response_bytes(response, cancel, 100)
+            network._read_response_bytes(response, cancel, 100)
         self.assertLess(time.monotonic() - started, 2)
         self.assertTrue(response.closed)
 
@@ -90,7 +90,7 @@ class ResponseLimitTests(unittest.TestCase):
         response._scribd_deadline = time.monotonic() + 0.05
         started = time.monotonic()
         with self.assertRaises(requests.Timeout):
-            core._read_response_bytes(response, threading.Event(), 100)
+            network._read_response_bytes(response, threading.Event(), 100)
         self.assertLess(time.monotonic() - started, 2)
         self.assertTrue(response.closed)
 
@@ -99,7 +99,7 @@ class ResponseLimitTests(unittest.TestCase):
         response._scribd_deadline = time.monotonic() - 1
 
         with self.assertRaises(requests.Timeout):
-            core._read_response_bytes(response, threading.Event(), 100)
+            network._read_response_bytes(response, threading.Event(), 100)
         self.assertTrue(response.closed)
 
     def test_http_requests_are_streamed_with_deadline(self) -> None:
@@ -107,8 +107,8 @@ class ResponseLimitTests(unittest.TestCase):
         session = mock.Mock()
         session.get.return_value = response
 
-        with mock.patch.object(core, "_http", return_value=session):
-            returned = core._http_get(
+        with mock.patch.object(network, "_http", return_value=session):
+            returned = network._http_get(
                 "https://html.scribd.com/start",
                 threading.Event(),
                 timeout=5,
@@ -120,9 +120,9 @@ class ResponseLimitTests(unittest.TestCase):
 
     def test_shared_document_budget_is_charged_while_streaming(self) -> None:
         response = StreamResponse([b"123456", b"789012"])
-        budget = core._ByteBudget(10, "doc.response_budget")
+        budget = network._ByteBudget(10, "doc.response_budget")
         with self.assertRaises(core.DownloadError):
-            core._read_response_bytes(response, threading.Event(), 100, budget=budget)
+            network._read_response_bytes(response, threading.Event(), 100, budget=budget)
         self.assertEqual(budget.used, 6)
         self.assertTrue(response.closed)
 
@@ -131,8 +131,8 @@ class ResponseLimitTests(unittest.TestCase):
             [b"@font-face{font-family:x;src:url(data:font/ttf;base64,AA==);}"]
         )
         response.status_code = 200
-        budget = core._ByteBudget(5, "doc.response_budget")
-        with mock.patch.object(core, "_http_get", return_value=response):
+        budget = network._ByteBudget(5, "doc.response_budget")
+        with mock.patch.object(network, "_http_get", return_value=response):
             with self.assertRaises(core.DownloadError):
                 core._fetch_font_group(
                     ["f1"],
@@ -156,7 +156,7 @@ class ResponseLimitTests(unittest.TestCase):
             content_url="https://www.scribd.com/page/1",
         )
         response = StreamResponse([b"x" * 20])
-        with mock.patch.object(core, "_http_get", return_value=response):
+        with mock.patch.object(network, "_http_get", return_value=response):
             with self.assertRaises(core.DownloadError):
                 core._fetch_page_body(
                     page, threading.Event(), retries=1, timeout=1, max_bytes=10
@@ -174,7 +174,7 @@ class ResponseLimitTests(unittest.TestCase):
         )
         first = StreamResponse([b"x" * 20])
         second = StreamResponse([b"unused"])
-        with mock.patch.object(core, "_http_get", side_effect=[first, second]) as get:
+        with mock.patch.object(network, "_http_get", side_effect=[first, second]) as get:
             with self.assertRaises(core.DownloadError):
                 core._fetch_page_body(
                     page, threading.Event(), retries=3, timeout=1, max_bytes=10
@@ -193,7 +193,7 @@ class ResponseLimitTests(unittest.TestCase):
             content_url="https://www.scribd.com/page/1",
         )
         with mock.patch.object(
-            core, "_http_get", side_effect=core.DownloadError("unsafe")
+            network, "_http_get", side_effect=core.DownloadError("unsafe")
         ) as get:
             with self.assertRaises(core.DownloadError):
                 core._fetch_page_body(
@@ -226,11 +226,11 @@ class ResponseLimitTests(unittest.TestCase):
             thread.start()
             try:
                 cancel = threading.Event()
-                with mock.patch.object(core, "_require_safe_asset_url"):
-                    response = core._http_get(
+                with mock.patch.object(network, "_require_safe_asset_url"):
+                    response = network._http_get(
                         f"http://127.0.0.1:{server.server_port}/initial", cancel, timeout=3
                     )
-                self.assertEqual(core._read_response_bytes(response, cancel, 10), b"ok")
+                self.assertEqual(network._read_response_bytes(response, cancel, 10), b"ok")
                 self.assertTrue(received_final_request.is_set())
             finally:
                 received_final_request.set()
@@ -260,8 +260,8 @@ class ResponseLimitTests(unittest.TestCase):
                 timeout = 0.2 if mode == "deadline" else 10
                 started = time.monotonic()
                 try:
-                    with mock.patch.object(core, "_require_safe_asset_url"):
-                        response = core._http_get(
+                    with mock.patch.object(network, "_require_safe_asset_url"):
+                        response = network._http_get(
                             f"http://127.0.0.1:{server.server_port}/",
                             cancel,
                             timeout=timeout,
@@ -272,7 +272,7 @@ class ResponseLimitTests(unittest.TestCase):
                     else:
                         expected = requests.Timeout
                     with self.assertRaises(expected):
-                        core._read_response_bytes(response, cancel, 1000)
+                        network._read_response_bytes(response, cancel, 1000)
                     self.assertLess(time.monotonic() - started, 2.0)
                 finally:
                     server.shutdown()
@@ -299,13 +299,13 @@ class ResponseLimitTests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            with mock.patch.object(core, "_require_safe_asset_url"):
-                response = core._http_get(
+            with mock.patch.object(network, "_require_safe_asset_url"):
+                response = network._http_get(
                     f"http://127.0.0.1:{server.server_port}/",
                     threading.Event(),
                     timeout=5,
                 )
-            data = core._read_response_bytes(response, threading.Event(), 1000)
+            data = network._read_response_bytes(response, threading.Event(), 1000)
             self.assertEqual(data, b"firstsecond")
         finally:
             server.shutdown()
@@ -338,14 +338,14 @@ class ResponseLimitTests(unittest.TestCase):
             try:
                 cancel = threading.Event()
                 url = f"http://127.0.0.1:{server.server_port}"
-                with mock.patch.object(core, "_require_safe_asset_url"):
+                with mock.patch.object(network, "_require_safe_asset_url"):
                     for _ in range(2):
-                        response = core._http_get(url, cancel, timeout=5)
-                        self.assertEqual(core._read_response_bytes(response, cancel, 4), b"ok")
+                        response = network._http_get(url, cancel, timeout=5)
+                        self.assertEqual(network._read_response_bytes(response, cancel, 4), b"ok")
                     self.assertEqual(clients[0], clients[1])
-                    response = core._http_get(url + "/partial", cancel, timeout=5)
+                    response = network._http_get(url + "/partial", cancel, timeout=5)
                     with self.assertRaises(requests.ConnectionError):
-                        core._read_response_bytes(response, cancel, 4)
+                        network._read_response_bytes(response, cancel, 4)
             finally:
                 server.shutdown()
                 thread.join(timeout=2)
@@ -373,12 +373,12 @@ class ResponseLimitTests(unittest.TestCase):
             try:
                 cancel = threading.Event()
                 url = f"http://127.0.0.1:{server.server_port}/"
-                with mock.patch.object(core, "_require_safe_asset_url"):
-                    response = core._http_get(url, cancel, timeout=5)
-                    self.assertEqual(core._read_response_bytes(response, cancel, len(body)), body)
-                    response = core._http_get(url, cancel, timeout=5)
+                with mock.patch.object(network, "_require_safe_asset_url"):
+                    response = network._http_get(url, cancel, timeout=5)
+                    self.assertEqual(network._read_response_bytes(response, cancel, len(body)), body)
+                    response = network._http_get(url, cancel, timeout=5)
                     with self.assertRaises(core.DownloadError):
-                        core._read_response_bytes(response, cancel, len(body) - 1)
+                        network._read_response_bytes(response, cancel, len(body) - 1)
             finally:
                 server.shutdown()
                 thread.join(timeout=2)
@@ -386,7 +386,7 @@ class ResponseLimitTests(unittest.TestCase):
     def test_invalid_limit_is_rejected(self) -> None:
         response = StreamResponse([])
         with self.assertRaises(ValueError):
-            core._read_response_bytes(response, threading.Event(), 0)
+            network._read_response_bytes(response, threading.Event(), 0)
         self.assertTrue(response.closed)
 
 
@@ -419,11 +419,11 @@ def test_header_wait_is_distinct_from_body_polling():
         try:
             base = f"http://127.0.0.1:{server.server_port}"
             cancel = threading.Event()
-            with mock.patch.object(core, "_require_safe_asset_url"):
-                response = core._http_get(base + "/ok", cancel, timeout=5)
-                assert core._read_response_bytes(response, cancel, 4) == b"ok"
+            with mock.patch.object(network, "_require_safe_asset_url"):
+                response = network._http_get(base + "/ok", cancel, timeout=5)
+                assert network._read_response_bytes(response, cancel, 4) == b"ok"
                 with pytest.raises(requests.Timeout):
-                    core._http_get(base + "/stall", cancel, timeout=0.3)
+                    network._http_get(base + "/stall", cancel, timeout=0.3)
                 started.clear()
                 def interrupt():
                     started.wait(1)
@@ -432,7 +432,7 @@ def test_header_wait_is_distinct_from_body_polling():
                 interrupter.start()
                 before = time.monotonic()
                 with pytest.raises(core.CancelledError):
-                    core._http_get(base + "/cancel", cancel, timeout=5)
+                    network._http_get(base + "/cancel", cancel, timeout=5)
                 interrupter.join()
                 assert time.monotonic() - before < 2
         finally:

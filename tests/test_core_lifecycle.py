@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from scribd_dwlder import core
+from scribd_dwlder import core, network
 
 
 def _page(number: int) -> core.Page:
@@ -314,7 +314,7 @@ def test_bounded_results_limit_queued_submission():
 
 
 def test_document_response_budget_is_thread_safe():
-    budget = core._ByteBudget(10, "doc.response_budget")
+    budget = network._ByteBudget(10, "doc.response_budget")
     barrier = threading.Barrier(2)
     outcomes = []
 
@@ -334,7 +334,7 @@ def test_document_response_budget_is_thread_safe():
     assert sorted(outcomes) == ["charged", "rejected"]
     assert budget.used == 6
     with pytest.raises(core.DownloadError):
-        core._ByteBudget(10, "doc.temp_budget").enforce_total(11)
+        network._ByteBudget(10, "doc.temp_budget").enforce_total(11)
 
 
 def test_document_page_and_response_limits_fail_before_rendering(tmp_path):
@@ -379,7 +379,7 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
             tmp_path,
             options=core.DownloadOptions(retries=7, timeout=9, render_timeout=17),
         )
-    assert isinstance(seen.pop("budget"), core._ByteBudget)
+    assert isinstance(seen.pop("budget"), network._ByteBudget)
     assert seen == {
         "retries": 7,
         "timeout": 9,
@@ -406,7 +406,7 @@ def test_document_options_reach_main_fetch_and_render_timeout(tmp_path):
 
 def test_render_split_discards_parent_files_and_reclaims_budget(tmp_path):
     pages = [_page(1), _page(2)]
-    budget = core._ByteBudget(100_000, "doc.temp_budget")
+    budget = network._ByteBudget(100_000, "doc.temp_budget")
 
     def print_batch(html, pdf, *_args, **_kwargs):
         pdf.write_bytes(b"0" * 600)
@@ -432,9 +432,9 @@ def test_main_fetch_uses_configured_attempt_count_and_timeout():
     response.iter_content.return_value = iter([b""])
     session = mock.Mock()
     with (
-        mock.patch.object(core.cffi_requests, "Session", return_value=session),
-        mock.patch.object(core, "_cffi_get", return_value=response) as get,
-        mock.patch.object(core, "_sleep_cancel"),
+        mock.patch.object(network.cffi_requests, "Session", return_value=session),
+        mock.patch.object(network, "_cffi_get", return_value=response) as get,
+        mock.patch.object(network, "_sleep_cancel"),
         pytest.raises(core.DownloadError),
     ):
         core._fetch_document_html(
