@@ -59,8 +59,6 @@ def _read_settings(path: Path) -> tuple[dict[str, Any], str, bool]:
         with open(path, "rb") as fh:
             raw = fh.read(MAX_SETTINGS_BYTES + 1)
             revision = hashlib.sha256(raw)
-            for block in iter(lambda: fh.read(1024 * 1024), b""):
-                revision.update(block)
     except OSError:
         return {}, "", False
     try:
@@ -69,7 +67,9 @@ def _read_settings(path: Path) -> tuple[dict[str, Any], str, bool]:
         data = json.loads(raw.decode("utf-8"))
     except (ValueError, TypeError, RecursionError):
         return {}, revision.hexdigest(), False
-    return (data if isinstance(data, dict) else {}), revision.hexdigest(), True
+    if not isinstance(data, dict):
+        return {}, revision.hexdigest(), False
+    return data, revision.hexdigest(), True
 
 
 def load_settings() -> dict[str, Any]:
@@ -115,7 +115,7 @@ def _settings_lock(path: Path):
 
 def _backup_existing_settings(path: Path) -> None:
     """Best-effort atomic backup of the last settings file."""
-    if not path.is_file():
+    if not path.is_file() or path.stat().st_size > MAX_SETTINGS_BYTES:
         return
     backup = path.with_name(path.name + ".bak")
     fd, temporary = tempfile.mkstemp(

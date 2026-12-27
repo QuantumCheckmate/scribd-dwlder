@@ -1,6 +1,7 @@
 """Tests for persistent settings."""
 
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,19 @@ def test_load_returns_defaults_when_file_cannot_be_read(config_path, monkeypatch
     monkeypatch.setattr("builtins.open", fail_open)
     assert settings.load_settings() == {}
 
+
+def test_oversized_settings_read_stops_at_the_limit(config_path, monkeypatch):
+    reads = []
+
+    class TrackingFile(BytesIO):
+        def read(self, amount=-1):
+            reads.append(amount)
+            return super().read(amount)
+
+    monkeypatch.setattr(settings, "MAX_SETTINGS_BYTES", 16)
+    monkeypatch.setattr("builtins.open", lambda *_: TrackingFile(b"x" * 100))
+    assert settings.load_settings() == {}
+    assert reads == [17]
 
 def test_save_creates_parents_and_round_trips_unicode(config_path):
     data = {"language": "ro", "title": "Carte și manual", "queue": [1, 2]}

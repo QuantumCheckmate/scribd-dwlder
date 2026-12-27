@@ -98,7 +98,7 @@ class CoreFilesystemTests(unittest.TestCase):
                 )
                 return [page], {}, None, [], "Same title"
 
-            def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress):
+            def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress, budget):
                 both_assembling.wait(timeout=10)
                 _write_pdf(path)
 
@@ -159,7 +159,7 @@ class CoreFilesystemTests(unittest.TestCase):
                 )
                 return [page], {}, None, [], "Collision"
 
-            def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress):
+            def fake_assemble(path, pages, rendered, work_dir, title, cancel, progress, budget):
                 _write_pdf(path)
                 # Simulate another process winning the name after selection but
                 # immediately before this operation publishes its completed PDF.
@@ -190,3 +190,8 @@ class CoreFilesystemTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+def test_unicode_filename_leaves_room_for_output_suffixes():
+    name = core.sanitize_filename("漢" * 120, "fallback")
+    assert name == "漢" * 66
+    assert len((name + " (5000).pdf").encode("utf-8")) < 255
+

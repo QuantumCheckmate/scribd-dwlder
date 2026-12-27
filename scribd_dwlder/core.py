@@ -195,6 +195,8 @@ def sanitize_filename(title: str, fallback: str) -> str:
         name = "_" + name
     if len(name) > 120:
         name = name[:120].rstrip(" .")
+    # Leave room for collision and temporary suffixes on byte-limited filesystems.
+    name = name.encode("utf-8")[:200].decode("utf-8", errors="ignore").rstrip(" .")
     return name or fallback
 
 
@@ -1790,7 +1792,7 @@ def _create_sibling_temp(output_path: Path) -> Path:
     """Exclusively create a unique temporary file beside ``output_path``."""
     fd, name = tempfile.mkstemp(
         dir=str(output_path.parent),
-        prefix=f".{output_path.name}.",
+        prefix=".scribd-",
         suffix=".part",
     )
     os.close(fd)
