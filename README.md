@@ -99,7 +99,7 @@ launcher falls back to stderr where available. Missing Tkinter has specific
 installation guidance, and the Windows launcher has a native error-dialog
 fallback for `pythonw`.
 
-The VBScript launcher checks `python` and then `py -3` for Python 3.10+,
+The VBScript launcher checks `python` and then `py -3` in the background for Python 3.10+,
 Tkinter, and all runtime dependencies. It prefers the matching `pythonw.exe`
 beside the selected interpreter. It therefore uses an environment where the packages are
 actually installed rather than always selecting the newest Python. If none is

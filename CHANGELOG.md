@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- Hide the console window during Python checks when opening the GUI from the Windows VBScript launcher.
+
 ## [1.3.0] - 2026-12-27
 
 ### Changed
