@@ -26,6 +26,7 @@ from .core import (
     DownloadError,
     DownloadJob,
     DownloadOptions,
+    _reject_source_aliases,
     default_download_dir,
     download_document,
     download_documents,
@@ -300,6 +301,13 @@ def _apply_output_actions(
     """Run optional --pages / --merge actions after downloads finish."""
     if not merge_target and not page_spec:
         return 0
+
+    if merge_target and page_spec and len(paths) >= 2:
+        try:
+            _reject_source_aliases(Path(merge_target), paths)
+        except DownloadError as exc:
+            print(t("cli.error", message=exc), file=sys.stderr)
+            return 1
 
     exported: list[Path] = []
     if page_spec:

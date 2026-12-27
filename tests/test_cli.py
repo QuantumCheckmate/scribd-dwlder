@@ -177,6 +177,23 @@ class CliTests(unittest.TestCase):
         )
         merge.assert_called_once_with(exported, "merged.pdf")
 
+    def test_combined_actions_reject_original_and_hard_link_before_export(self) -> None:
+        import os
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as folder:
+            first, second, alias = (cli.Path(folder) / f"{name}.pdf" for name in ("a", "b", "alias"))
+            first.write_bytes(b"first original")
+            second.write_bytes(b"second original")
+            os.link(first, alias)
+            for target in (first, alias):
+                with self.subTest(target=target), redirect_stderr(io.StringIO()) as stderr:
+                    self.assertEqual(cli._apply_output_actions([first, second], str(target), "1"), 1)
+                    self.assertIn(cli.t("pdf.source_alias"), stderr.getvalue())
+            self.assertEqual(first.read_bytes(), b"first original")
+            self.assertEqual(second.read_bytes(), b"second original")
+            self.assertEqual(set(cli.Path(folder).iterdir()), {first, second, alias})
+
     def test_nonpositive_numeric_options_are_argparse_errors(self) -> None:
         for option in ("--parallel", "--workers", "--batch-size"):
             for value in ("0", "-1"):
