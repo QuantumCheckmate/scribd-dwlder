@@ -1,13 +1,12 @@
-## v1.2.2 download reliability update
+## v1.2.3 Queue and PDF tools
 
-- Reject gaps and conflicting page records. Detect missing trailing pages when the source declares a reliable total.
-- Validate downloaded and inline images before saving. A required image that cannot be decoded or exceeds 64 million pixels stops the download if alternatives fail.
-- Preserve page dimensions with styled borders, retry missing font families on alternate hosts and report unresolved fonts.
-- Allow normal response header latency while retaining cancellation and transfer deadlines.
-- Write Windows queue settings within the same 4 MiB limit used when restoring them. Advance filename suffixes after repeated collisions.
-- Wait for native PDF work before cleanup. Interrupted CLI PDF actions now return exit code 130.
+- Keep queue actions accessible on short displays and preserve completed work when closing during a download.
+- Match new GUI links by document ID. Existing duplicate rows keep their names and destinations.
+- Preserve rotated and cropped PDF links and promote surviving bookmarks when a parent is omitted. PyMuPDF 1.24.14 or newer is required.
+- Reserve the requested merge filename before naming page exports. Automatic exports receive unique names. An explicit merge replaces an existing non-source destination only after success.
+- Verify scan and searchable text output in both the built and extracted Windows applications.
 
-See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.2.2/CHANGELOG.md) for details. Offline fixtures cover the release checks. Live site compatibility remains unverified.
+See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.2.3/CHANGELOG.md) for details. Offline fixtures cover the release checks. Live site compatibility remains unverified.
 
 ## Windows installation
 

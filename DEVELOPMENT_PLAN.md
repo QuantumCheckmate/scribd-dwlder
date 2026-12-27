@@ -219,7 +219,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** a main-branch build verifies both copies without publishing, and failed offline PDF generation prevents a release candidate from being uploaded as tested.
 
-### [ ] C22 · release · Prepare 1.2.3 and run checkpoint B
+### [x] C22 · release · Prepare 1.2.3 and run checkpoint B
 
 1. Update the version, changelog and Windows release notes. Document the compact layout, document identity rule, treatment of historical duplicates, rotated links, promoted bookmarks and export naming. Explain the behavior of existing explicit merge destinations.
 2. Perform one upgrade using a copy of 1.2.1 settings and another using 1.2.2 settings. Verify queue restoration, selected download, retry, per-item cancellation, change of language, close during completion, merge, export and reopen. Check a short display with Advanced expanded.

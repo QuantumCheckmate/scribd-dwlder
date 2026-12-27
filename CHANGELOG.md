@@ -3,6 +3,16 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.3] - 2026-12-27
+
+### Fixed
+
+- Keep queue actions accessible on short displays and preserve completed work when closing during a download.
+- Match new GUI links by document ID. Existing duplicate rows keep their names and destinations.
+- Preserve rotated and cropped PDF links and promote surviving bookmarks when a parent is omitted. PyMuPDF 1.24.14 or newer is required.
+- Reserve the requested merge filename before naming page exports. Automatic exports receive unique names. An explicit merge replaces an existing non-source destination only after success.
+- Verify scan and searchable text output in both the built and extracted Windows applications.
+
 ## [1.2.2] - 2026-12-27
 
 ### Fixed

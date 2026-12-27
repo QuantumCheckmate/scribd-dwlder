@@ -272,9 +272,9 @@ the original (`1-3,5,8-` means pages 1–3, page 5 and page 8 to the end);
 `--merge FILE` merges the downloaded PDFs in URL order into `FILE`, adding a
 bookmark per document and nesting each source PDF's existing table of contents.
 At least two successful PDFs are required, and a known one-URL merge is
-rejected before downloading. Existing non-source merge/export targets are
-replaced only after successful completion; outputs that alias any source PDF
-are rejected. Original downloaded PDFs are kept. If both actions are given, the
+rejected before downloading. A successful merge can replace an existing file at the requested path.
+The requested path must be distinct from every input PDF. Automatic page exports
+avoid existing files and the merge path by adding a numeric suffix. Original downloaded PDFs are kept. If both actions are given, the
 page-range exports are merged. Exports remap internal links and bookmarks to
 retained pages. A repeated target points to its first copy. Links to omitted
 pages are dropped.
@@ -360,3 +360,10 @@ The downloader checks consecutive page numbers and rejects conflicting page reco
 Downloaded and inline raster images must decode successfully and contain at most 64 million pixels each. A required image that fails validation after the available alternatives stops the document.
 
 If an older Windows queue file exceeds 4 MiB, copy it and its .bak file to a safe location before accepting any overwrite. Recover from a readable backup or remove redundant whitespace from a copy of valid JSON before restoring it with the application closed.
+
+## Queue and export behavior
+
+On short screens, scroll the workspace to reach Advanced and the log. The action
+bar stays visible. Adding another URL for the same document ID skips the new
+entry. Existing duplicate rows in saved queues retain their individual settings.
+When exporting pages, retained child bookmarks move up if a parent was removed.
