@@ -1,10 +1,10 @@
 # Development progress
 
-**39 / 41 steps**  ███████████████████░  **95%**
+**40 / 41 steps**  ████████████████████  **98%**
 
-Latest step · C39 · Compare the refactor against the patched baseline
+Latest step · C40 · Verify every distribution after the module moves
 
-Next · Verify every distribution after the module moves
+Next · Prepare 1.3.0 and run checkpoint C
 
 [Detailed checklist](DEVELOPMENT_PLAN.md) · [GitHub Actions](https://github.com/QuantumCheckmate/scribd-dwlder/actions) · [Published releases](https://github.com/QuantumCheckmate/scribd-dwlder/releases)
 
@@ -12,6 +12,6 @@ Next · Verify every distribution after the module moves
 |---|---|
 | 1.2.2 · Reliability | 12 / 12 |
 | 1.2.3 · GUI and PDF tools | 10 / 10 |
-| 1.3.0 · Architecture | 17 / 19 |
+| 1.3.0 · Architecture | 18 / 19 |
 
 Counts track implementation commits. Publication is verified separately after the tagged build. See [validation notes](VALIDATION.md).

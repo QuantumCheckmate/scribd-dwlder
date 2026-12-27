@@ -40,3 +40,10 @@ def test_sdist_extraction_accepts_a_symlinked_parent(tmp_path):
     extracted = CHECK.extract_sdist(archive, alias / "source")
 
     assert (extracted / "run.py").read_text(encoding="utf-8") == "print('ok')\n"
+
+
+@pytest.mark.parametrize("name", ["scribd_dwlder/gui/widgets.py", "scribd_dwlder/locales/ro.py",
+                                  "packaging/windows/notices/sources.json"])
+def test_missing_distribution_member_names_the_omission(name):
+    with pytest.raises(RuntimeError, match=name):
+        CHECK.check_members("test archive", {"LICENSE"}, {"LICENSE", name})

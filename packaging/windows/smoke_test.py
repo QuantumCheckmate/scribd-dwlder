@@ -110,7 +110,7 @@ def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
         if not executable.is_file():
             raise RuntimeError(f"Packaged executable not found: {executable}")
 
-    with tempfile.TemporaryDirectory(prefix="scribd_package_smoke_") as temporary:
+    with tempfile.TemporaryDirectory(prefix="scribd smoke \u00e9 ") as temporary:
         base = Path(temporary)
         environment = _isolated_environment(base)
         result = subprocess.run(
@@ -153,37 +153,48 @@ def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
         print("Packaged CLI help and argument validation passed without network access.")
 
         _check_frozen_pdf(cli, base, environment)
-        process = subprocess.Popen(
-            [str(gui)],
-            cwd=base,
-            env=environment,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        try:
-            deadline = time.monotonic() + 60
-            handle = None
-            while time.monotonic() < deadline:
-                if process.poll() is not None:
-                    raise RuntimeError(
-                        f"Packaged GUI exited during startup with code {process.returncode}."
-                    )
-                handle = _window_handle(process.pid)
-                if handle is not None:
-                    break
-                time.sleep(0.25)
-            if handle is None:
-                raise RuntimeError("The packaged GUI did not show its main window.")
-            print("Packaged GUI started and displayed its main window.")
-            _close_gui(process, handle)
+        for theme in ("dark", "light"):
             settings = Path(environment["SCRIBD_CONFIG_PATH"])
-            if not settings.is_file():
-                raise RuntimeError("The packaged GUI did not persist isolated settings.")
-            print("Packaged GUI closed cleanly and saved isolated user settings.")
-        finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait(timeout=10)
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text(json.dumps({"theme": theme, "language": "en"}), encoding="utf-8")
+            _check_gui(gui, base, environment)
+            saved = json.loads(settings.read_text(encoding="utf-8"))
+            if saved.get("theme") != theme or "queue" not in saved:
+                raise RuntimeError(f"Packaged GUI did not save the {theme} theme and queue.")
+
+
+def _check_gui(gui: Path, base: Path, environment: dict[str, str]) -> None:
+    process = subprocess.Popen(
+        [str(gui)],
+        cwd=base,
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 60
+        handle = None
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError(
+                    f"Packaged GUI exited during startup with code {process.returncode}."
+                )
+            handle = _window_handle(process.pid)
+            if handle is not None:
+                break
+            time.sleep(0.25)
+        if handle is None:
+            raise RuntimeError("The packaged GUI did not show its main window.")
+        print("Packaged GUI started and displayed its main window.")
+        _close_gui(process, handle)
+        settings = Path(environment["SCRIBD_CONFIG_PATH"])
+        if not settings.is_file():
+            raise RuntimeError("The packaged GUI did not persist isolated settings.")
+        print("Packaged GUI closed cleanly and saved isolated user settings.")
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
 
 
 if __name__ == "__main__":

@@ -405,7 +405,7 @@ scribd_dwlder/
 
 **Done when** the branch has a written before/after table, no unexplained resource or output regression and evidence for any proposed default change. Retain existing defaults unless a separate change is justified.
 
-### [ ] C40 · build · Verify every distribution after the module moves
+### [x] C40 · build · Verify every distribution after the module moves
 
 1. Check wheel and source archive membership for all extracted modules, GUI package files, locale catalogs, launchers, tests, notices and workflow sources where applicable. Confirm an install imports from its environment outside the source tree. Check module, console, GUI and VBS startup.
 2. Build clean Windows x64 GUI and CLI artifacts. Check that dynamic imports and required native libraries are collected, the CLI still excludes Tk, and the GUI supports both themes. Repeat C20 against the build directory and an independently extracted ZIP.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_SDIST_FILES = (
+    "LICENSE",
+    "pyproject.toml",
+    "MANIFEST.in",
     "run.py",
     ".gitattributes",
     "Scribd Downloader.vbs",
@@ -23,7 +27,39 @@ REQUIRED_SDIST_FILES = (
     ".github/workflows/windows-release.yml",
     "tests/test_launcher.py",
     "tests/test_windows_packaging.py",
+    "packaging/windows/requirements-release.lock",
+    "packaging/windows/THIRD_PARTY_NOTICES.md",
+    "packaging/windows/gui.spec",
+    "packaging/windows/cli.spec",
+    "packaging/windows/notices/sources.json",
 )
+
+
+def members(*patterns: str) -> set[str]:
+    return {path.relative_to(ROOT).as_posix() for pattern in patterns
+            for path in ROOT.glob(pattern) if path.is_file()}
+
+
+def check_members(label: str, actual: set[str], required: set[str]) -> None:
+    if missing := sorted(required - actual):
+        raise RuntimeError(f"Incomplete {label}, missing {', '.join(missing)}")
+
+
+INSTALLED_CHECK = """
+import importlib
+import importlib.metadata
+import sys
+from pathlib import Path
+import scribd_dwlder as package
+
+for name in sys.argv[1:]:
+    module = importlib.import_module(name)
+    if not Path(module.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):
+        raise RuntimeError(f"Unexpected import location for {name}: {module.__file__}")
+assert package.__version__ == importlib.metadata.version("scribd-pdf-downloader")
+assert callable(package.download_documents)
+print(package.APP_NAME, package.__version__)
+"""
 
 
 def run(command: list[str], **kwargs) -> None:
@@ -52,7 +88,7 @@ def extract_sdist(archive: Path, destination: Path) -> Path:
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="scribd_dist_check_") as temporary:
+    with tempfile.TemporaryDirectory(prefix="scribd dist \u00e9 ") as temporary:
         base = Path(temporary)
         output = base / "packages"
         run([sys.executable, "-m", "build", "--outdir", str(output), str(ROOT)], cwd=ROOT)
@@ -62,15 +98,22 @@ def main() -> None:
             raise RuntimeError("Expected exactly one wheel and one sdist.")
 
         source_root = extract_sdist(sdists[0], base / "source")
-        missing = [name for name in REQUIRED_SDIST_FILES if not (source_root / name).is_file()]
-        if missing:
-            raise RuntimeError(f"Incomplete sdist; missing: {', '.join(missing)}")
+        modules = members("scribd_dwlder/**/*.py")
+        required = set(REQUIRED_SDIST_FILES) | modules | members(
+            "packaging/**/*.py", "packaging/windows/notices/**/*", "tests/**/*.py",
+            ".github/workflows/*.yml",
+        )
+        check_members("sdist", {p.relative_to(source_root).as_posix()
+                               for p in source_root.rglob("*") if p.is_file()}, required)
         run(
             [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
             cwd=source_root,
         )
 
         with zipfile.ZipFile(wheels[0]) as wheel:
+            check_members("wheel", set(wheel.namelist()), modules)
+            if any(name.startswith(("tests/", "packaging/", ".github/")) for name in wheel.namelist()):
+                raise RuntimeError("Development files in runtime wheel")
             metadata_name = next(
                 name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")
             )
@@ -87,9 +130,22 @@ def main() -> None:
         command = environment / (
             "Scripts/scribd-downloader.exe" if windows else "bin/scribd-downloader"
         )
-        run([str(python), "-m", "pip", "install", "--no-deps", str(wheels[0])])
-        run([str(command), "--version"], cwd=base)
-        print("Wheel, sdist contents, extracted tests, and installed CLI validated.")
+        env = os.environ.copy()
+        env.pop("PYTHONPATH", None)
+        run([str(python), "-I", "-m", "pip", "install", "--ignore-installed", "--no-deps",
+             str(wheels[0])], cwd=base, env=env)
+        names = sorted(name[:-3].replace("/", ".").removesuffix(".__init__")
+                       for name in modules if not name.endswith("/__main__.py"))
+
+        def output_of(*args: str) -> str:
+            return subprocess.check_output(args, cwd=base, env=env, text=True).strip()
+
+        expected = output_of(str(python), "-I", "-c", INSTALLED_CHECK, *names)
+        for invocation in ([str(command)], [str(python), "-I", "-m", "scribd_dwlder"]):
+            version = output_of(*invocation, "--version")
+            if version != expected:
+                raise RuntimeError(f"Expected {expected}, got {version}")
+        print(f"{expected} validated in sdist, wheel, installed modules and CLI.")
 
 
 if __name__ == "__main__":

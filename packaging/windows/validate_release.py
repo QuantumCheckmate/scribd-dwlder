@@ -48,6 +48,23 @@ def _verify_inventory(zipped: zipfile.ZipFile, names: set[str]) -> None:
             raise RuntimeError(f"Native inventory mismatch: {info.filename}")
 
 
+def _verify_notices(zipped: zipfile.ZipFile, build_info: dict) -> None:
+    prefix = f"{BUNDLE_NAME}/licenses/native/"
+    manifest = zipped.read(prefix + "sources.json")
+    reviewed = Path(__file__).with_name("notices") / "sources.json"
+    if manifest != reviewed.read_bytes() or (
+        hashlib.sha256(manifest).hexdigest() != build_info.get("native_notice_sources_sha256")
+    ):
+        raise RuntimeError("Native notice manifest differs from the reviewed source")
+    for name, source in json.loads(manifest).items():
+        try:
+            payload = zipped.read(prefix + name)
+        except KeyError as exc:
+            raise RuntimeError(f"Missing native notice: {name}") from exc
+        if hashlib.sha256(payload).hexdigest() != source["sha256"]:
+            raise RuntimeError(f"Native notice hash mismatch: {name}")
+
+
 def validate_release(
     directory: Path, expected_tag: str | None = None, expected_revision: str | None = None
 ) -> str:
@@ -85,6 +102,7 @@ def validate_release(
         if expected_revision and build_info.get("source_revision") != expected_revision:
             raise RuntimeError("Source revision does not match checkout")
         _verify_inventory(zipped, names)
+        _verify_notices(zipped, build_info)
     if build_info.get("version") != version:
         raise RuntimeError("Bundle and release versions do not match.")
     return version

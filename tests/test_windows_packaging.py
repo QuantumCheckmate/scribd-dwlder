@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -92,8 +93,12 @@ class WindowsArchiveTests(unittest.TestCase):
             for path in self.bundle.rglob("*") if path.suffix in {".exe", ".dll"}
         ]
         (self.bundle / "native-inventory.json").write_text(json.dumps(inventory), encoding="utf-8")
+        notices = self.bundle / "licenses" / "native"
+        shutil.copytree(BUILD.WINDOWS_DIR / "notices", notices, dirs_exist_ok=True)
+        info = {"version": "1.2.3", "source_revision": "abc",
+                "native_notice_sources_sha256": BUILD.sha256_file(notices / "sources.json")}
         (self.bundle / "BUILD-INFO.json").write_text(
-            json.dumps({"version": "1.2.3", "source_revision": "abc"}), encoding="utf-8"
+            json.dumps(info), encoding="utf-8"
         )
         archive, checksum = BUILD.create_release_archive(
             self.bundle, self.base / "dist", "1.2.3"
@@ -121,6 +126,12 @@ class WindowsArchiveTests(unittest.TestCase):
             output.write(b"modified after upload")
         with self.assertRaisesRegex(RuntimeError, "checksum"):
             VALIDATE.validate_release(self.base / "dist", "v1.2.3")
+
+        notice = notices / "curl-8.23.0" / "COPYING"
+        notice.write_bytes(b"changed")
+        BUILD.create_release_archive(self.bundle, self.base / "dist", "1.2.3")
+        with self.assertRaisesRegex(RuntimeError, "notice hash"):
+            VALIDATE.validate_release(self.base / "dist")
 
         (self.bundle / BUILD.GUI_EXECUTABLE).write_bytes(b"changed")
         BUILD.create_release_archive(self.bundle, self.base / "dist", "1.2.3")

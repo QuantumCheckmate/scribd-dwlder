@@ -19,11 +19,15 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        "pytest", "ruff", "numpy", "cryptography", "fontTools", "yaml", "psutil", "lxml"
+        "pytest", "ruff", "mypy", "coverage", "numpy", "cryptography", "fontTools", "yaml", "psutil", "lxml"
     ],
     noarchive=False,
     optimize=1,
 )
+forbidden = {"mypy", "coverage", "pytest", "ruff"}
+unexpected = {entry[0].split(".")[0] for entry in a.pure} & forbidden
+if unexpected:
+    raise RuntimeError(f"Unexpected bundled modules: {sorted(unexpected)}")
 pyz = PYZ(a.pure)
 
 exe = EXE(

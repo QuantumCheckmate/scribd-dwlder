@@ -42,6 +42,8 @@ flowchart TD
     MODULE["python -m scribd_dwlder"] --> CLI["CLI"]
     INSTALLED["scribd-downloader"] --> CLI
 
+    GUI --> VIEW["gui.widgets + gui.themes"]
+    GUI --> STATE["gui_state.QueueState and typed events"]
     GUI --> SETTINGS["Atomic JSON settings and queue"]
     GUI --> CONTROLLER["Queue controller"] --> BATCH["download_documents()"]
     CLI --> BATCH
@@ -52,14 +54,14 @@ flowchart TD
     PAGES --> SAFE["Validate URLs and sanitize HTML/CSS"]
     SAFE --> IMAGE["Image-only pages"]
     SAFE --> TEXT["HTML/text pages"]
-    TEXT --> BROWSER["Offline headless Chromium rendering"]
+    TEXT --> PROFILE["renderer profile lease"] --> BROWSER["Offline headless Chromium rendering"]
     IMAGE --> ASSEMBLE["PyMuPDF assembly"]
     BROWSER --> ASSEMBLE
-    ASSEMBLE --> PUBLISH["Temporary-file transaction and no-clobber publication"]
+    ASSEMBLE --> WORKER["pdfworker single thread"] --> PUBLISH["Temporary-file transaction and no-clobber publication"]
 
     GUI --> PDFTOOLS["Merge / page-range export"]
     CLI --> PDFTOOLS
-    PUBLISH --> PDFTOOLS
+    PDFTOOLS --> WORKER
 ```
 
 ## Download pipeline

@@ -48,6 +48,23 @@ For real widget coverage, run `python -m pytest tests/test_gui_widgets.py` with
 a display. These tests isolate settings and suppress clipboard access. On
 headless Linux a virtual display can be supplied with `xvfb-run -a`.
 
+## Test map
+
+| Area | Focused tests under tests/ |
+|---|---|
+| Imports, commands and defaults | test_public_contract.py, test_cli.py, test_launcher.py, test_models.py |
+| Download and storage | test_core_lifecycle.py, test_network_limits.py, test_core_filesystem.py, test_tempclean.py |
+| Parsing and rendering | test_htmlsafe.py, test_core_security.py, test_browser_integration.py |
+| PDF | test_pdfworker.py, test_pdf_fidelity.py, test_url_pdf_ranges.py |
+| GUI | test_gui_state.py, test_gui_reliability.py, test_gui_widgets.py, test_i18n.py, test_settings.py |
+| Packages | test_distribution.py, test_windows_packaging.py |
+
+The distribution check compares the archive inventories, runs the extracted
+suite and imports the installed wheel outside the checkout. The temporary
+environment shares runtime dependencies and verifies each application module's
+location. The Windows workflow also starts both themes and validates a generated
+scan and text PDF in the build folder and again after unpacking the ZIP.
+
 ## Change guidelines
 
 - Keep each commit focused on one behavioral or structural improvement.
