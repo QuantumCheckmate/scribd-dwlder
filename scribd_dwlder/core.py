@@ -421,9 +421,14 @@ def _iter_response_content(response):
             yield b""
             continue
         if not data:
+            if http_response.length:
+                raise requests.ConnectionError("Incomplete HTTP response body")
             tail = decode(b"", True, True)
             if tail:
                 yield tail
+            # We consumed the complete body outside urllib3's normal read loop.
+            # Return the live connection before Response.close() discards it.
+            raw.release_conn()
             return
         decoded = decode(data, True, False)
         if decoded:

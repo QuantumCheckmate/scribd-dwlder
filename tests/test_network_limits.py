@@ -312,6 +312,44 @@ class ResponseLimitTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
+    def test_complete_responses_reuse_one_connection_and_truncation_fails(self) -> None:
+        clients = []
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                clients.append(self.client_address)
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                if self.path == "/partial":
+                    self.wfile.write(b"x")
+                    self.close_connection = True
+                else:
+                    self.wfile.write(b"ok")
+
+            def log_message(self, *_args):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                cancel = threading.Event()
+                url = f"http://127.0.0.1:{server.server_port}"
+                with mock.patch.object(core, "_require_safe_asset_url"):
+                    for _ in range(2):
+                        response = core._http_get(url, cancel, timeout=5)
+                        self.assertEqual(core._read_response_bytes(response, cancel, 4), b"ok")
+                    self.assertEqual(clients[0], clients[1])
+                    response = core._http_get(url + "/partial", cancel, timeout=5)
+                    with self.assertRaises(requests.ConnectionError):
+                        core._read_response_bytes(response, cancel, 4)
+            finally:
+                server.shutdown()
+                thread.join(timeout=2)
+
     def test_real_gzip_response_is_decoded_before_it_is_budgeted(self) -> None:
         import gzip
 
