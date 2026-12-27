@@ -3,6 +3,32 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.1] - 2026-12-27
+
+### Fixed
+
+- Decode compressed page and asset responses before parsing and byte accounting.
+  Reject incomplete responses, avoid reading intermediate redirect bodies, and
+  share the transfer deadline across redirects.
+- Protect original downloads when combining `--pages` with `--merge`. Page
+  exports preserve navigation to retained pages.
+- Keep captions and styled images in browser layout, and compensate for
+  sub-point browser rounding when matching scanned and rendered pages.
+- Serialize application PyMuPDF calls on a dedicated worker. Network requests
+  and independent browser jobs remain parallel.
+- Check Python dependencies in the Windows launcher, bound UTF-8 filenames and
+  settings reads, and handle malformed theme values at startup.
+- Account for temporary files throughout rendering and discard superseded
+  render batches unless temporary files were requested.
+
+### Performance and verification
+
+- Reuse complete HTTP connections, copy contiguous PDF pages together, and
+  use 40 pages per browser pass by default. Existing GUI settings are retained.
+- Parse mixed links and numeric IDs in input order with a single pass over lines.
+- Add real widget, compressed HTTP, and mixed-document integration tests. Check
+  release provenance and native inventory against each Windows archive.
+
 ## [1.2.0] - 2026-12-27
 
 ### Security

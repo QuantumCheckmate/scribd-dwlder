@@ -1,6 +1,8 @@
-## v1.2.0 security and reliability update
+## v1.2.1 download reliability and performance update
 
-This release supersedes v1.1.0. It closes local-file inclusion paths in sanitized CSS/font handling, sets CLI cancellation before executor cleanup, adds document-wide resource limits and real offline Chromium tests, and completes native-runtime notices and provenance. Source distributions, extracted release archives, and artifact checksums are now validated explicitly. See `CHANGELOG.md` for the full list of fixes.
+This update fixes downloads that failed with “unexpected page data format” on compressed responses. It also protects original PDFs when combining page export and merge, preserves captions and navigation, and runs native PDF operations on one dedicated worker.
+
+Downloads reuse HTTP connections. The browser now renders 40 pages per pass by default. Existing GUI preferences are preserved; reduce this setting on systems with limited memory. See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.2.1/CHANGELOG.md) for details.
 
 ## Windows installation
 
