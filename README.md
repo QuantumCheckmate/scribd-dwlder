@@ -95,9 +95,9 @@ launcher falls back to stderr where available. Missing Tkinter has specific
 installation guidance, and the Windows launcher has a native error-dialog
 fallback for `pythonw`.
 
-The VBScript launcher checks `python`, `py -3`, and their windowless
-counterparts for Python 3.10+, Tkinter, and all runtime dependencies before
-starting the GUI. It therefore uses an environment where the packages are
+The VBScript launcher checks `python` and then `py -3` for Python 3.10+,
+Tkinter, and all runtime dependencies. It prefers the matching `pythonw.exe`
+beside the selected interpreter. It therefore uses an environment where the packages are
 actually installed rather than always selecting the newest Python. If none is
 complete, the fallback error identifies the exact interpreter and gives the
 matching `python -m pip` command.
@@ -172,20 +172,24 @@ Active downloads are cancelled before shutdown; cancelled or otherwise
 unfinished items remain runnable and are restored on the next launch.
 If settings cannot be written, the application reports the error instead of
 closing silently with unsaved queue changes. The previous file is retained as
-`settings.json.bak`. If another running instance changed the settings since they
+`settings.json.bak` when the previous file fits the 4 MiB limit and the backup succeeds.
+If another running instance changed the settings since they
 were loaded, the application asks before overwriting those newer changes.
 
 Click **Load links…** to import Scribd links from a `.txt` file into the
 **Document links** box (you can then review or edit them before clicking
 **Add to queue**). Use the **Advanced** toggle above the queue to change how
 downloads run: **Parallel documents** (default 2), **Workers per document**
-(default 8), **Pages per browser pass** (default 20), an optional **Browser
+(default 8), **Pages per browser pass** (default 40), an optional **Browser
 path** to `msedge.exe`/`chrome.exe`, and **Keep temporary files** for
 debugging. The chosen values apply to the next batch and are remembered
 between launches. The core API also limits each document to 5,000 pages,
 512 MiB of downloaded response data, and 1 GiB of temporary assets by default;
 `DownloadOptions` can adjust these limits for unusually large authorized
-documents.
+documents. The temporary budget covers the working folder. Chromium output and
+converted images are checked after creation, so allow additional free space for
+these files, the browser profile, and the destination PDF. Existing GUI settings
+retain their saved batch size. Try 20 pages per pass on memory-constrained PCs.
 
 Progress, page counts and errors are shown in the Activity panel.
 
@@ -254,7 +258,7 @@ rest; the final results list shows which succeeded and why any failed.
 Other useful options: `--lang {en,ro,fr,de}` (interface language, default `en`;
 short form `-l`), `--browser PATH` (choose Edge/Chrome/Chromium explicitly),
 `--workers N` (concurrent page/image downloads per document, default 8),
-`--batch-size N` (pages per browser render pass, default 20), `--keep-temp`
+`--batch-size N` (pages per browser render pass, default 40), `--keep-temp`
 (keep temporary files for debugging), `--quiet`. Numeric worker, parallelism,
 and batch-size options must be positive integers.
 
@@ -271,7 +275,9 @@ At least two successful PDFs are required, and a known one-URL merge is
 rejected before downloading. Existing non-source merge/export targets are
 replaced only after successful completion; outputs that alias any source PDF
 are rejected. Original downloaded PDFs are kept. If both actions are given, the
-page-range exports are merged.
+page-range exports are merged. Exports remap internal links and bookmarks to
+retained pages. A repeated target points to its first copy. Links to omitted
+pages are dropped.
 
 On a legacy Windows code page, terminal output replaces unsupported characters.
 For complete localized messages and Unicode paths, use a UTF-8 terminal or set
@@ -329,6 +335,9 @@ have the right to download; see [CONTRIBUTING.md](CONTRIBUTING.md).
   spaces). If a file with that name already exists (including from another
   document in the same batch), ` (2)`, ` (3)`, … is appended instead of
   overwriting it.
+- **Saving on Linux/macOS** – download into a filesystem that supports hard links.
+  Some external drives and network shares lack this feature. Save locally and
+  copy the completed PDF to the drive in that case.
 
 ## License
 

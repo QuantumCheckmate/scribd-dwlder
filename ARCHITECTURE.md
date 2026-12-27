@@ -10,12 +10,13 @@ The application has no server, account database, telemetry service, or backgroun
 
 | Component | Role |
 | --- | --- |
-| `Scribd Downloader.vbs` | Windows launcher. Prefers the Python launcher and starts the GUI without a console. |
+| `Scribd Downloader.vbs` | Tests `python` then `py -3` and starts the GUI with the matching windowless interpreter when available. |
 | `run.py` | GUI bootstrap, Python-version checks, dependency/Tkinter diagnostics, and startup error display. |
 | `scribd_dwlder/__main__.py` | Runs the CLI through `python -m scribd_dwlder`. |
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
 | `scribd_dwlder/gui.py` | Tkinter view, queue model, run coordination, settings restoration, and asynchronous PDF actions. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
+| `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |
 | `scribd_dwlder/core.py` | URL handling, Scribd parsing, HTTP transfers, browser rendering, PDF assembly, batch scheduling, merging, and page export. |
 | `scribd_dwlder/htmlsafe.py` | Allowlist sanitizing for page HTML, inline CSS, font CSS, and Scribd asset URLs. |
 | `scribd_dwlder/settings.py` | Platform-specific settings location and atomic JSON persistence. |
@@ -91,7 +92,7 @@ flowchart TD
 - The batch executor bounds the number of active documents (`max_parallel`, default 2).
 - Each document uses bounded executors for page bodies and images (`workers`, default 8).
 - Queued futures are cancelled on shutdown, and running futures are joined before temporary state is cleaned or a terminal summary is returned.
-- Browser rendering is sequential within a document and uses bounded page batches.
+- Browser rendering is sequential within a document and uses bounded page batches (default 40). Separate documents can render concurrently. The PDF worker serializes native calls across all documents and copies contiguous runs of rendered pages together.
 - A shared browser-profile lock prevents profile conflicts. Contended downloads use private fallback profiles.
 - Windows browser processes are managed with Job Objects. POSIX processes use an isolated process session/group for timeout and cancellation cleanup.
 
@@ -103,14 +104,17 @@ The rendering boundary includes:
 
 - Full-input Scribd URL validation and lookalike-host rejection.
 - HTTP/HTTPS asset allowlists for Scribd and Scribd Assets hosts.
-- Manual redirect handling so every target is validated before a request is made.
+- Manual redirect handling so every target is validated before a request is made. The asset session skips Requests' automatic preparation of the next request, closes redirect responses unread and uses the remaining time for subsequent hops.
 - Streamed response bodies with a default 128 MiB decompressed per-asset limit,
   cancellation checks, response-closing watchdogs for blocked reads, total transfer
   deadlines, and deterministic response closure. Limits are configurable through
   `DownloadOptions`.
 - Per-document defaults of 512 MiB downloaded response data, 1 GiB temporary assets,
   and 5,000 pages. Page/image executor queues are bounded, byte accounting is
-  thread-safe, and converted/rendered files are reconciled against actual disk use.
+  thread-safe. HTML, font CSS and image downloads are charged before writing.
+  Converted images and browser PDFs are checked after each file is created, so
+  this is a working-directory budget with possible transient overshoot. Browser
+  profiles, diagnostic streams and the destination PDF require separate space.
 - Parser-based HTML element/attribute allowlists rather than regex-only script removal.
 - Removal of event handlers, active elements, navigation, forms, unsafe CSS properties,
   and resource-bearing functions such as `image-set()`/`cross-fade()`.
@@ -157,7 +161,9 @@ build provenance, the AGPL license, Python distribution notices, versioned nativ
 notices, and a SHA-256 inventory of every native executable/DLL/extension. Unused
 optional native packages are excluded. A detached SHA-256 file accompanies the
 ZIP, and the publish job repeats checksum, CRC, layout, metadata, and tag checks
-after downloading the build artifact. Settings, browser profiles, temporary files,
+after downloading the build artifact. It also verifies the checkout revision,
+embedded Python runtime, native inventory membership, file sizes and hashes.
+Settings, browser profiles, temporary files,
 and PDF output continue to use the same user and temporary directories as the
 source workflow; none is redirected into the program folder.
 
