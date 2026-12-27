@@ -1856,6 +1856,7 @@ def _unique_output_path(
     doc_id: str,
     reserved_names: Optional[set[str]] = None,
     output_name: Optional[str] = None,
+    cancel: threading.Event | None = None,
 ) -> Path:
     """Pick a non-existing PDF path, reserving it for parallel downloads.
 
@@ -1873,10 +1874,12 @@ def _unique_output_path(
         candidate = output_dir / f"{name}.pdf"
         counter = 2
         while (
-            candidate.exists()
+            os.path.lexists(candidate)
             or _output_name_key(candidate) in reserved_names
             or _output_name_key(candidate) in _ACTIVE_OUTPUT_NAMES
         ):
+            if cancel is not None:
+                _check_cancel(cancel)
             candidate = output_dir / f"{name} ({counter}).pdf"
             counter += 1
         key = _output_name_key(candidate)
@@ -2455,8 +2458,10 @@ def download_document(
 
         # ---- 5. Assemble the final PDF -----------------------------------
         _check_cancel(cancel)
+        if reserved_names is None:
+            reserved_names = set()
         final_path = _unique_output_path(
-            out_dir, title, doc_id, reserved_names, output_name=output_name
+            out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
         )
         part_path = _create_sibling_temp(final_path)
         progress(94.0, t("doc.assembling_progress"))
@@ -2479,8 +2484,10 @@ def download_document(
                 # Another process may have selected the same name while this
                 # download was running.  Keep its file and take the next suffix.
                 _release_output_path(final_path)
+                final_path = None
+                _check_cancel(cancel)
                 final_path = _unique_output_path(
-                    out_dir, title, doc_id, reserved_names, output_name=output_name
+                    out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
                 )
         finally:
             _cleanup_owned_temp(part_path)

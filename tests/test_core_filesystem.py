@@ -205,3 +205,24 @@ def test_unicode_filename_leaves_room_for_output_suffixes():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_dangling_link_is_occupied_and_reservations_advance(tmp_path):
+    import pytest
+    link = tmp_path / "Title.pdf"
+    try:
+        link.symlink_to(tmp_path / "missing.pdf")
+    except OSError:
+        pytest.skip("No symlink support")
+    reserved = set()
+    for suffix in (2, 3):
+        path = core._unique_output_path(tmp_path, "Title", "123", reserved)
+        try:
+            assert path.name == f"Title ({suffix}).pdf"
+        finally:
+            core._release_output_path(path)
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(core.CancelledError):
+        core._unique_output_path(tmp_path, "Title", "123", reserved, cancel=cancel)
+    assert link.is_symlink()

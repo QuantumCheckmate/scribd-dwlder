@@ -107,7 +107,7 @@ One additional CLI case reproduced during the review is tracked in C19. It is se
 
 **Done when** the previously observed 4,099,662-byte payload remains within the limit on disk, without expanding to 4,275,213 bytes. A successful save must reload with the same queue.
 
-### [ ] C08 · fix · Advance the output suffix after every collision [M4]
+### [x] C08 · fix · Advance the output suffix after every collision [M4]
 
 1. In _unique_output_path treat occupied directory entries, including broken symlinks, as unavailable. Use a per-operation set for the whole publication loop when the caller supplied no batch set. Preserve the caller's shared set even when it starts empty.
 2. Advance the suffix on every failed create-if-absent attempt. Check cancellation while scanning and retrying. Release only the current operation's reservation. Keep hard-link publication and the Windows no-replace fallback. Propagate other I/O errors clearly.
