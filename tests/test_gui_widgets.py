@@ -96,6 +96,9 @@ def _check_workspace(directory, language, theme, dpi):
         for width, height in ((1000, 688), (1100, 900), (1400, 1000), (1000, 688)):
             root.geometry(f"{width}x{height}+0+0")
             root.update()
+            # Window managers cap oversized requests on small hosted desktops.
+            # Check against the mapped client area before and after toggling.
+            width, height = root.winfo_width(), root.winfo_height()
             for _ in range(2):
                 app._toggle_advanced()
                 root.update()
