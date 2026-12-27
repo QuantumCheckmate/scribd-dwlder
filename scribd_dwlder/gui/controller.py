@@ -1,0 +1,1024 @@
+"""Queue operations, worker adapters and typed event dispatch on the Tk thread."""
+
+from __future__ import annotations
+
+import os
+import queue
+import threading
+import tkinter as tk
+import traceback
+from pathlib import Path
+from tkinter import messagebox
+
+from ..core import (
+    APP_NAME,
+    BatchDownloadSummary,
+    CancelledError,
+    DownloadError,
+    DownloadJob,
+    DownloadOptions,
+    download_documents,
+    extract_scribd_links,
+    normalize_scribd_url,
+)
+from ..gui_state import (
+    RUNNABLE_STATUSES,
+    BatchCancelledEvent,
+    BatchDoneEvent,
+    BatchErrorEvent,
+    BatchEvent,
+    BatchProgressEvent,
+    ItemProgressEvent,
+    ItemStatusEvent,
+    LogEvent,
+    PdfOperationDoneEvent,
+    PdfOperationErrorEvent,
+    PdfOperationEvent,
+    QueueState,
+    QueueTask,
+)
+from ..i18n import t
+
+
+class QueueController:
+    def _ensure_queue_state(self) -> QueueState:
+        """Support lightweight test harnesses that bypass ``__init__``."""
+        state = getattr(self, "queue_state", None)
+        if state is None:
+            state = QueueState()
+            self.queue_state = state
+        return state
+
+    @property
+    def tasks(self) -> list[QueueTask]:
+        return self._ensure_queue_state().tasks
+
+    @tasks.setter
+    def tasks(self, tasks: list[QueueTask]) -> None:
+        state = self._ensure_queue_state()
+        state.tasks = tasks
+        state.rebuild_index()
+
+    @property
+    def task_by_id(self) -> dict[int, QueueTask]:
+        return self._ensure_queue_state().task_by_id
+
+    @task_by_id.setter
+    def task_by_id(self, task_by_id: dict[int, QueueTask]) -> None:
+        self._ensure_queue_state().task_by_id = task_by_id
+
+    @property
+    def _next_task_id(self) -> int:
+        return self._ensure_queue_state().next_task_id
+
+    @_next_task_id.setter
+    def _next_task_id(self, next_task_id: int) -> None:
+        self._ensure_queue_state().next_task_id = next_task_id
+
+    def _restore_queue(self, saved_queue) -> int:
+        if not isinstance(saved_queue, list):
+            return 0
+        restored = 0
+        for record in saved_queue:
+            task = self.queue_state.restore_record(record)
+            if task is None:
+                continue
+            iid = str(task.id)
+            self.tree.insert(
+                "",
+                "end",
+                iid=iid,
+                values=(
+                    task.id,
+                    task.url,
+                    self._task_dest_display(task),
+                    self._task_filename_display(task),
+                    t("gui.queued"),
+                    "0%",
+                ),
+                tags=("pending",),
+            )
+            self._refresh_task_row(task)
+            restored += 1
+
+        if restored:
+            for task in reversed(self.tasks):
+                if (
+                    task.status == "Done"
+                    and task.result_path
+                    and task.result_path.is_file()
+                ):
+                    self.last_pdf = task.result_path
+                    break
+            self._append_log_key("gui.restored_log", tag="muted", count=restored)
+            self._set_status_key("gui.queue_count_status", count=len(self.tasks))
+        return restored
+
+    def _add_links_from_box(self, clear: bool = True, silent: bool = False) -> int:
+        text = self.links_text.get("1.0", "end").strip()
+        if not text:
+            return 0
+        links = extract_scribd_links(text)
+        if not links:
+            if not silent:
+                messagebox.showwarning(
+                    t("gui.no_links_title"),
+                    t("gui.no_links_message"),
+                    parent=self.root,
+                )
+            return 0
+        # Preserve all historical records. A new paste indexes the current
+        # queue once, so removing the last copy automatically permits re-add.
+        existing = self.queue_state.document_ids()
+        added = 0
+        shared = self._shared_folder_text()
+        for url in links:
+            document_id = normalize_scribd_url(url)[1]
+            if document_id in existing:
+                self._append_log_key(
+                    "gui.skipped_duplicate", tag="muted", url=url
+                )
+                continue
+            task = self.queue_state.add(url)
+            existing.add(document_id)
+            iid = str(task.id)
+            self.tree.insert(
+                "",
+                "end",
+                iid=iid,
+                values=(
+                    task.id,
+                    task.url,
+                    shared,
+                    t("gui.default_name_label"),
+                    t("gui.queued"),
+                    "0%",
+                ),
+                tags=("pending",),
+            )
+            added += 1
+        if clear and added:
+            self.links_text.delete("1.0", "end")
+        if added:
+            self._update_queue_controls()
+            self._update_footer_buttons()
+            if added == 1:
+                self._append_log_key("gui.added_one")
+            else:
+                self._append_log_key("gui.added_many", count=added)
+            count = len(self.tasks)
+            self._set_status_key("gui.queue_count_status", count=count)
+            if hasattr(self, "workspace_view"):
+                self.root.after_idle(self._show_queue)
+        return added
+
+    def _add_links_clicked(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        if not self.links_text.get("1.0", "end").strip():
+            messagebox.showinfo(
+                APP_NAME,
+                t("gui.links_empty"),
+                parent=self.root,
+            )
+            self.links_text.focus_set()
+            return
+        self._add_links_from_box(clear=True, silent=False)
+
+    def _selected_tasks(self) -> list[QueueTask]:
+        selected: list[QueueTask] = []
+        try:
+            for iid in self.tree.selection():
+                try:
+                    task = self.task_by_id.get(int(iid))
+                except ValueError:
+                    task = None
+                if task is not None:
+                    selected.append(task)
+        except tk.TclError:
+            pass
+        return selected
+
+    def _editable_selected_tasks(self) -> list[QueueTask]:
+        """Selected tasks whose output settings can still affect a download."""
+        return [t for t in self._selected_tasks() if t.status != "Done"]
+
+    def _cancel_selected_downloads(self) -> None:
+        if not self.busy or self.cancel_event.is_set():
+            return
+        targets = [
+            task
+            for task in self._selected_tasks()
+            if task.id in self.item_cancel_events
+            and task.status in ("Pending", "Running")
+        ]
+        if not targets:
+            return
+        for task in targets:
+            event = self.item_cancel_events.get(task.id)
+            if event is not None:
+                event.set()
+            task.status = "Cancelled"
+            task.message = "Cancelled"
+            task.error = None
+            self._refresh_task_row(task)
+            self._append_log_key(
+                "gui.cancelled_log", tag="muted", id=task.id
+            )
+        self._update_queue_controls()
+        self._update_footer_buttons()
+
+    def _remove_selected(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        selected = self._selected_tasks()
+        if not selected:
+            return
+        self.queue_state.remove(task.id for task in selected)
+        for task in selected:
+            if self.tree.exists(str(task.id)):
+                self.tree.delete(str(task.id))
+        self._update_queue_controls()
+        self._update_footer_buttons()
+        self._append_log_key(
+            "gui.removed_items", tag="muted", count=len(selected)
+        )
+
+    def _clear_tasks(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        count = len(self.tasks)
+        if not count:
+            return
+        self.queue_state.clear()
+        for iid in self.tree.get_children():
+            self.tree.delete(iid)
+        self._update_queue_controls()
+        self._update_footer_buttons()
+        self._append_log_key("gui.cleared_items", tag="muted", count=count)
+        self._set_status_key("gui.queue_cleared")
+
+    def _retry_failed(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        targets = [
+            task
+            for task in self.tasks
+            if task.status in ("Failed", "Cancelled")
+        ]
+        if not targets:
+            messagebox.showinfo(
+                APP_NAME,
+                t("gui.no_failed_info"),
+                parent=self.root,
+            )
+            return
+        self._start_tasks(targets)
+
+    def _remove_finished(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        done = [task for task in self.tasks if task.status == "Done"]
+        if not done:
+            return
+        self.queue_state.remove(task.id for task in done)
+        for task in done:
+            if self.tree.exists(str(task.id)):
+                self.tree.delete(str(task.id))
+        if not any(task.status == "Done" for task in self.tasks):
+            self.last_pdf = None
+        self._update_queue_controls()
+        self._update_footer_buttons()
+        self._append_log_key(
+            "gui.removed_finished_log", tag="muted", count=len(done)
+        )
+        if not self.tasks:
+            self._set_status_key("gui.queue_cleared")
+
+    def _first_missing_selected_pdf(self) -> Path | None:
+        for task in self._selected_tasks():
+            path = task.result_path
+            if task.status == "Done" and path is not None and not path.is_file():
+                return path
+        return None
+
+    def _selected_done_pdfs(self) -> list[Path]:
+        paths: list[Path] = []
+        seen: set[str] = set()
+        for task in self._selected_tasks():
+            path = task.result_path
+            if (
+                task.status != "Done"
+                or path is None
+                or not path.is_file()
+            ):
+                continue
+            key = os.path.normcase(str(path))
+            if key in seen:
+                continue
+            seen.add(key)
+            paths.append(path)
+        return paths
+
+    def start_download(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        box_text = self.links_text.get("1.0", "end").strip()
+        if box_text:
+            added = self._add_links_from_box(clear=True, silent=False)
+            if added == 0 and not any(
+                t.status in RUNNABLE_STATUSES for t in self.tasks
+            ):
+                return
+
+        runnable = [t for t in self.tasks if t.status in RUNNABLE_STATUSES]
+        if not runnable:
+            if self.tasks:
+                messagebox.showinfo(
+                    APP_NAME,
+                    t("gui.all_done_info"),
+                    parent=self.root,
+                )
+            else:
+                messagebox.showinfo(
+                    APP_NAME,
+                    t("gui.need_link_info"),
+                    parent=self.root,
+                )
+                self.links_text.focus_set()
+            return
+        self._start_tasks(runnable)
+
+    def start_selected_download(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        selected_ids = {task.id for task in self._selected_tasks()}
+        runnable = [
+            task
+            for task in self.tasks
+            if task.id in selected_ids and task.status in RUNNABLE_STATUSES
+        ]
+        if not runnable:
+            messagebox.showinfo(
+                APP_NAME,
+                t("gui.no_runnable_selected"),
+                parent=self.root,
+            )
+            return
+        self._start_tasks(runnable)
+
+    def _start_tasks(self, runnable: list[QueueTask]) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        shared_text = self._shared_folder_text()
+        shared_dir = Path(shared_text).expanduser()
+        if any(not task.custom_dir for task in runnable):
+            try:
+                shared_dir.mkdir(parents=True, exist_ok=True)
+                shared_dir = shared_dir.resolve()
+            except OSError as exc:
+                messagebox.showerror(
+                    APP_NAME,
+                    t("gui.shared_folder_error", path=shared_dir, error=exc),
+                    parent=self.root,
+                )
+                return
+            if not shared_dir.is_dir():
+                messagebox.showerror(
+                    APP_NAME,
+                    t("gui.shared_not_folder", path=shared_dir),
+                    parent=self.root,
+                )
+                return
+            self.shared_folder_var.set(str(shared_dir))
+
+        # Validate/create every custom destination for the runnable tasks.
+        for task in runnable:
+            if task.custom_dir:
+                custom = Path(task.custom_dir).expanduser()
+                try:
+                    custom.mkdir(parents=True, exist_ok=True)
+                    custom = custom.resolve()
+                except OSError as exc:
+                    messagebox.showerror(
+                        APP_NAME,
+                        t(
+                            "gui.custom_folder_error",
+                            id=task.id,
+                            path=custom,
+                            error=exc,
+                        ),
+                        parent=self.root,
+                    )
+                    return
+                if not custom.is_dir():
+                    messagebox.showerror(
+                        APP_NAME,
+                        t("gui.custom_not_folder", id=task.id, path=custom),
+                        parent=self.root,
+                    )
+                    return
+                task.custom_dir = str(custom)
+
+        for task in runnable:
+            task.status = "Pending"
+            task.progress = 0.0
+            task.message = ""
+            task.error = None
+            task.result_path = None
+            task.page_count = 0
+            task.size_mb = 0.0
+            self._refresh_task_row(task)
+
+        self.cancel_event = threading.Event()
+        self.pause_event = threading.Event()
+        self.paused = False
+        self._run_id += 1
+        run_id = self._run_id
+        self.run_task_ids = [t.id for t in runnable]
+        self.item_cancel_events = {
+            t.id: threading.Event() for t in runnable
+        }
+        items = [
+            (t.id, t.url, t.custom_dir, t.custom_name) for t in runnable
+        ]
+
+        self._set_busy(True)
+        self._clear_log()
+        count = len(runnable)
+        options = self._advanced_options()
+        parallel = options.max_parallel
+        self.run_parallel = parallel
+        self._set_progress(0.0, t("gui.preparing", count=count))
+        self._set_status_key("gui.preparing", count=count)
+        self._append_log_key(
+            "gui.starting_log",
+            count=count,
+            folder=shared_dir,
+            parallel=parallel,
+        )
+        worker = threading.Thread(
+            target=self._worker,
+            args=(
+                items,
+                str(shared_dir),
+                options,
+                self.cancel_event,
+                self.pause_event,
+                dict(self.item_cancel_events),
+                run_id,
+            ),
+            daemon=True,
+        )
+        self.worker = worker
+        worker.start()
+
+    def cancel_download(self) -> None:
+        if not self.busy:
+            return
+        self.cancel_event.set()
+        self.paused = False
+        self.pause_event.clear()
+        self.cancel_btn.state(["disabled"])
+        self.pause_btn.state(["disabled"])
+        self.pause_btn.configure(text=t("gui.pause"))
+        self._set_status_key("gui.cancelling")
+        self._append_log_key("gui.cancelling_log", tag="muted")
+
+    def toggle_pause(self) -> None:
+        if not self.busy or self.cancel_event.is_set():
+            return
+        if not self.paused:
+            self.paused = True
+            self.pause_event.set()
+            self.pause_btn.configure(text=t("gui.resume"))
+            self._set_status_key("gui.paused_status")
+            self._append_log_key("gui.paused_log", tag="muted")
+        else:
+            self.paused = False
+            self.pause_event.clear()
+            self.pause_btn.configure(text=t("gui.pause"))
+            self._set_status_key(
+                "gui.downloading_status",
+                count=len(self.run_task_ids),
+                parallel=self.run_parallel,
+            )
+            self._append_log_key("gui.resumed_log", tag="muted")
+
+    def _worker(
+        self,
+        items: list[tuple[int, str, str | None, str | None]],
+        shared_folder: str,
+        options: DownloadOptions,
+        cancel: threading.Event,
+        pause: threading.Event,
+        item_events: dict[int, threading.Event],
+        run_id: int,
+    ) -> None:
+        index_to_task = {
+            i: tid
+            for i, (tid, _url, _custom, _name) in enumerate(items, 1)
+        }
+        item_cancel_events = {
+            i: item_events[tid]
+            for i, (tid, _url, _custom, _name) in enumerate(items, 1)
+            if tid in item_events
+        }
+        jobs = [
+            DownloadJob(url, custom, name)
+            for _tid, url, custom, name in items
+        ]
+
+        def item_progress(index: int, percent: float, message: str) -> None:
+            self.queue.put(
+                ItemProgressEvent(
+                    run_id=run_id,
+                    task_id=index_to_task[index],
+                    percent=float(percent),
+                    message=str(message),
+                )
+            )
+
+        def item_status(index: int, message: str) -> None:
+            self.queue.put(
+                ItemStatusEvent(
+                    run_id=run_id,
+                    task_id=index_to_task[index],
+                    message=str(message),
+                )
+            )
+
+        def log(index: int, message: str) -> None:
+            self.queue.put(
+                LogEvent(
+                    run_id=run_id,
+                    message=f"[{index_to_task[index]}] {message}",
+                )
+            )
+
+        def progress(index: int, total: int, overall: float, message: str) -> None:
+            self.queue.put(
+                BatchProgressEvent(
+                    run_id=run_id,
+                    overall=float(overall),
+                    index=int(index),
+                    total=int(total),
+                    message=str(message),
+                )
+            )
+
+        try:
+            summary = download_documents(
+                jobs,
+                shared_folder,
+                options=options,
+                progress=progress,
+                item_progress=item_progress,
+                log=log,
+                status=item_status,
+                cancel_event=cancel,
+                pause_event=pause,
+                item_cancel_events=item_cancel_events,
+            )
+            self.queue.put(BatchDoneEvent(run_id=run_id, summary=summary))
+        except CancelledError:
+            self.queue.put(BatchCancelledEvent(run_id=run_id))
+        except DownloadError as exc:
+            self.queue.put(
+                BatchErrorEvent(run_id=run_id, message=str(exc), details=None)
+            )
+        except Exception as exc:  # unexpected bug / environment error
+            self.queue.put(
+                BatchErrorEvent(
+                    run_id=run_id,
+                    message=t("gui.worker_unexpected", error=exc),
+                    details=traceback.format_exc(),
+                )
+            )
+
+    def _dispatch_events(self) -> None:
+        terminal_event_types = (
+            BatchDoneEvent,
+            BatchCancelledEvent,
+            BatchErrorEvent,
+        )
+        while True:
+            try:
+                event = self.queue.get_nowait()
+            except queue.Empty:
+                break
+            terminal = False
+            pdf_terminal = False
+            try:
+                if isinstance(event, BatchEvent):
+                    if event.run_id != self._run_id:
+                        continue
+                    terminal = isinstance(event, terminal_event_types)
+                    if terminal:
+                        run_ids = list(self.run_task_ids)
+                    if isinstance(event, ItemProgressEvent):
+                        self._handle_item_progress(
+                            event.task_id, event.percent, event.message
+                        )
+                    elif isinstance(event, ItemStatusEvent):
+                        self._handle_item_status(event.task_id, event.message)
+                    elif isinstance(event, LogEvent):
+                        self._append_log(event.message)
+                    elif isinstance(event, BatchProgressEvent):
+                        self._handle_batch_progress(event.overall)
+                    elif isinstance(event, BatchDoneEvent):
+                        self._handle_batch_done(event.summary)
+                    elif isinstance(event, BatchCancelledEvent):
+                        self._handle_batch_cancelled()
+                    elif isinstance(event, BatchErrorEvent):
+                        self._handle_batch_error(event.message, event.details)
+                elif isinstance(event, PdfOperationEvent):
+                    pdf_terminal = True
+                    if isinstance(event, PdfOperationDoneEvent):
+                        self._handle_pdf_operation_done(
+                            event.operation_id,
+                            event.operation,
+                            event.result,
+                            event.context,
+                        )
+                    elif isinstance(event, PdfOperationErrorEvent):
+                        self._handle_pdf_operation_error(
+                            event.operation_id,
+                            event.operation,
+                            event.message,
+                            event.details,
+                        )
+            except Exception as exc:
+                try:
+                    self._append_log_key(
+                        "gui.worker_unexpected", tag="error", error=exc
+                    )
+                    self._append_log(traceback.format_exc(), "muted")
+                except Exception:
+                    pass
+                if terminal:
+                    self._recover_failed_terminal_event(exc, run_ids)
+                elif pdf_terminal and self._pdf_operation_busy:
+                    self._pdf_operation_busy = False
+                    self._update_queue_controls()
+                    self._update_footer_buttons()
+            finally:
+                if terminal or pdf_terminal:
+                    self._finish_pending_close()
+    def _recover_failed_terminal_event(self, error: Exception, run_ids: list[int]) -> None:
+        """Consume a broken terminal event without leaving the UI busy."""
+        message = t("gui.worker_unexpected", error=error)
+        self._finalize_running_tasks()
+        self._set_busy(False)
+        for task_id in run_ids:
+            task = self.task_by_id.get(task_id)
+            if task is not None and task.status not in ("Done", "Failed", "Cancelled"):
+                task.status = "Failed"
+                task.message = "Failed"
+                task.error = message
+                self._refresh_task_row(task)
+        self._set_status_text(message)
+        self._update_queue_controls()
+        self._update_footer_buttons()
+
+    def _handle_item_status(self, task_id: int, message: str) -> None:
+        task = self.task_by_id.get(task_id)
+        if task is None:
+            return
+        if task.status in ("Pending", "Running"):
+            task.status = "Running"
+            task.message = message
+            self._refresh_task_row(task)
+
+    def _handle_item_progress(
+        self, task_id: int, percent: float, message: str
+    ) -> None:
+        task = self.task_by_id.get(task_id)
+        if task is None:
+            return
+        if task.status in ("Pending", "Running"):
+            task.status = "Running"
+            task.progress = max(0.0, min(100.0, percent))
+            task.message = message
+            self._refresh_task_row(task)
+
+    def _handle_batch_progress(self, overall: float) -> None:
+        overall = max(0.0, min(100.0, overall))
+        self.progress["value"] = overall
+        self.percent_label.configure(text=f"{overall:.0f}%")
+        if self.busy and not self.paused and not self.cancel_event.is_set():
+            self._set_status_key(
+                "gui.downloading_status",
+                count=len(self.run_task_ids),
+                parallel=self.run_parallel,
+            )
+
+    def _finalize_running_tasks(self) -> None:
+        self.run_task_ids = []
+        self.item_cancel_events = {}
+        self.worker = None
+
+    def _handle_batch_done(self, summary: BatchDownloadSummary) -> None:
+        run_ids = list(self.run_task_ids)
+        self._finalize_running_tasks()
+        self._set_busy(False)
+
+        run_tasks: list[QueueTask] = []
+        for index, (task_id, item) in enumerate(zip(run_ids, summary.items), 1):
+            task = self.task_by_id.get(task_id)
+            if task is None:
+                continue
+            run_tasks.append(task)
+            if item.ok and item.result is not None:
+                path = Path(item.result.path)
+                task.status = "Done"
+                task.progress = 100.0
+                task.message = "Done"
+                task.result_path = path
+                task.error = None
+                task.page_count = item.result.page_count
+                try:
+                    task.size_mb = path.stat().st_size / (1024 * 1024)
+                except OSError:
+                    task.size_mb = 0.0
+                self.last_pdf = path
+                self._refresh_task_row(task)
+                self._append_log_key(
+                    "gui.saved_log",
+                    tag="success",
+                    id=task.id,
+                    path=path,
+                    pages=task.page_count,
+                    size=task.size_mb,
+                    elapsed=item.result.elapsed,
+                )
+            elif item.cancelled:
+                already_cancelled = task.status == "Cancelled"
+                task.status = "Cancelled"
+                task.message = "Cancelled"
+                task.error = None
+                self._refresh_task_row(task)
+                if not already_cancelled:
+                    self._append_log_key(
+                        "gui.cancelled_log", tag="muted", id=task.id
+                    )
+            else:
+                task.status = "Failed"
+                task.message = "Failed"
+                task.error = item.error or t("gui.unknown_error")
+                self._refresh_task_row(task)
+                err_text = task.error.strip()
+                self._append_log_key(
+                    "gui.failed_log", tag="error", id=task.id, error=err_text
+                )
+
+        succeeded = len(summary.succeeded)
+        failed = len(summary.failed)
+        cancelled = len(summary.cancelled_items)
+        total_run = len(run_ids)
+
+        self._update_queue_controls()
+        self._update_footer_buttons()
+
+        if summary.cancelled:
+            if succeeded:
+                self._status_spec = lambda: t(
+                    "gui.cancelled_status_note",
+                    saved=succeeded,
+                    total=total_run,
+                )
+            else:
+                self._status_spec = lambda: t("gui.cancelled_status")
+            self.status_label.configure(text=self._status_spec())
+            self._append_log_key(
+                "gui.cancelled_summary_log",
+                tag="muted",
+                saved=succeeded,
+                cancelled=cancelled,
+                failed=failed,
+            )
+            self._finish_pending_close()
+            return
+
+        self.progress["value"] = 100.0
+        self.percent_label.configure(text="100%")
+
+        def finished_text() -> str:
+            text = t("gui.finished_status", saved=succeeded, total=total_run)
+            if failed:
+                text += t("gui.finished_failed_part", failed=failed)
+            if cancelled:
+                text += t("gui.finished_cancelled_part", cancelled=cancelled)
+            return text
+
+        self._status_spec = finished_text
+        summary_text = finished_text()
+        self.status_label.configure(text=summary_text)
+        self._append_log_factory(
+            lambda: finished_text() + ".",
+            tag="error" if failed else ("muted" if cancelled else "success"),
+        )
+
+        try:
+            if failed:
+                lines = []
+                for task in run_tasks:
+                    if task.status == "Failed":
+                        first_line = (
+                            (task.error or t("gui.unknown_error"))
+                            .strip()
+                            .splitlines()[0]
+                        )
+                        lines.append(f"#{task.id}: {first_line}")
+                detail = "\n".join(lines[:6])
+                if len(lines) > 6:
+                    detail += t("gui.more_failures", count=len(lines) - 6)
+                messagebox.showwarning(
+                    t("gui.failed_dialog_title"),
+                    t(
+                        "gui.failed_dialog_body",
+                        saved=succeeded,
+                        failed=failed,
+                        detail=detail,
+                    ),
+                    parent=self.root,
+                )
+            else:
+                saved_tasks = [t for t in run_tasks if t.status == "Done"]
+                if len(saved_tasks) == 1:
+                    task = saved_tasks[0]
+                    messagebox.showinfo(
+                        t("gui.download_complete_title"),
+                        t(
+                            "gui.download_complete_body",
+                            path=task.result_path,
+                            pages=task.page_count,
+                            size=task.size_mb,
+                        ),
+                        parent=self.root,
+                    )
+                elif saved_tasks:
+                    listed = "\n".join(
+                        str(t.result_path) for t in saved_tasks[:8]
+                    )
+                    if len(saved_tasks) > 8:
+                        listed += t(
+                            "gui.more_files", count=len(saved_tasks) - 8
+                        )
+                    messagebox.showinfo(
+                        t("gui.downloads_complete_title"),
+                        t(
+                            "gui.downloads_complete_body",
+                            count=len(saved_tasks),
+                            listed=listed,
+                        ),
+                        parent=self.root,
+                    )
+        finally:
+            self._after_batch_complete(run_tasks)
+        self._finish_pending_close()
+
+    def _handle_batch_cancelled(self) -> None:
+        run_ids = list(self.run_task_ids)
+        self._finalize_running_tasks()
+        for task_id in run_ids:
+            task = self.task_by_id.get(task_id)
+            if task is not None and task.status not in ("Done", "Failed", "Cancelled"):
+                task.status = "Cancelled"
+                task.message = "Cancelled"
+                self._refresh_task_row(task)
+        self._set_busy(False)
+        self._append_log_key("gui.cancel_no_partial_log", tag="error")
+        self._set_status_key("gui.cancelled_status")
+        self._update_queue_controls()
+        self._update_footer_buttons()
+        self._finish_pending_close()
+
+    def _handle_batch_error(self, message: str, details: str | None) -> None:
+        run_ids = list(self.run_task_ids)
+        self._finalize_running_tasks()
+        for task_id in run_ids:
+            task = self.task_by_id.get(task_id)
+            if task is not None and task.status not in (
+                "Done",
+                "Failed",
+                "Cancelled",
+            ):
+                task.status = "Failed"
+                task.message = "Failed"
+                task.error = message
+                self._refresh_task_row(task)
+        self._set_busy(False)
+        self._set_status_key("gui.download_failed_status")
+        self._append_log_key("gui.error_log", tag="error", error=message)
+        if details:
+            self._append_log(details.strip(), "muted")
+        self._update_queue_controls()
+        self._update_footer_buttons()
+        messagebox.showerror(
+            t("gui.download_failed_status"), message, parent=self.root
+        )
+        self._finish_pending_close()
+
+    def _start_pdf_operation(self, operation: str, function, context: dict) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        self._pdf_operation_busy = True
+        self._pdf_operation_id += 1
+        operation_id = self._pdf_operation_id
+        self._set_status_key(
+            "gui.merging_status"
+            if operation == "merge"
+            else "gui.exporting_pages_status"
+        )
+        self._update_queue_controls()
+
+        def run() -> None:
+            try:
+                result = function()
+            except DownloadError as exc:
+                self.queue.put(
+                    PdfOperationErrorEvent(
+                        operation_id=operation_id,
+                        operation=operation,
+                        message=str(exc),
+                        details=None,
+                    )
+                )
+            except Exception as exc:
+                key = "gui.merge_error" if operation == "merge" else "gui.pages_error"
+                self.queue.put(
+                    PdfOperationErrorEvent(
+                        operation_id=operation_id,
+                        operation=operation,
+                        message=t(key, error=exc),
+                        details=traceback.format_exc(),
+                    )
+                )
+            else:
+                self.queue.put(
+                    PdfOperationDoneEvent(
+                        operation_id=operation_id,
+                        operation=operation,
+                        result=result,
+                        context=context,
+                    )
+                )
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _handle_pdf_operation_done(
+        self,
+        operation_id: int,
+        operation: str,
+        result: Path,
+        context: dict,
+    ) -> None:
+        if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
+            return
+        self._pdf_operation_busy = False
+        result = Path(result)
+        self._update_queue_controls()
+        if operation == "merge":
+            self._append_log_key(
+                "gui.merged_log",
+                tag="muted",
+                count=context["count"],
+                path=result,
+            )
+            self._set_status_key("gui.merged_title")
+            messagebox.showinfo(
+                t("gui.merged_title"),
+                t("gui.merged_body", path=result),
+                parent=self.root,
+            )
+        else:
+            self._append_log_key(
+                "gui.pages_exported_log",
+                tag="muted",
+                spec=context["spec"],
+                path=result,
+            )
+            self._set_status_key("gui.pages_exported_title")
+            messagebox.showinfo(
+                t("gui.pages_exported_title"),
+                t("gui.pages_exported_body", path=result),
+                parent=self.root,
+            )
+
+    def _handle_pdf_operation_error(
+        self,
+        operation_id: int,
+        operation: str,
+        message: str,
+        details: str | None,
+    ) -> None:
+        if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
+            return
+        self._pdf_operation_busy = False
+        self._update_queue_controls()
+        self._append_log(message, "error")
+        if details:
+            self._append_log(details.strip(), "muted")
+        self._set_status_text(message)
+        messagebox.showerror(APP_NAME, message, parent=self.root)

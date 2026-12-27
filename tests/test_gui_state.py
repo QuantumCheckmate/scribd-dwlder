@@ -213,3 +213,19 @@ class WorkerEventTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_restore_duplicate_history_and_rebuild_document_identity(tmp_path):
+    from scribd_dwlder.gui_state import QueueState
+
+    state = QueueState()
+    record = dict(id=5, url="123", status="Running", custom_name="Book")
+    first = state.restore_record(record)
+    second = state.restore_record(dict(record, url="https://scribd.com/doc/123", status="Done",
+                                       result_path=str(tmp_path / "missing.pdf")))
+    assert first.status == second.status == "Pending"
+    assert first.id != second.id and state.document_ids() == {"123"}
+    state.remove([first.id])
+    assert state.document_ids() == {"123"}
+    state.remove([second.id])
+    assert not state.document_ids()

@@ -7,8 +7,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scribd_dwlder.gui import application as gui
+from scribd_dwlder import gui_state
 from scribd_dwlder.core import DownloadError, DownloadOptions
+from scribd_dwlder.gui import application as gui
+from scribd_dwlder.gui import controller
 
 
 class Variable:
@@ -64,7 +66,7 @@ class GuiReliabilityTests(unittest.TestCase):
             kwargs["progress"](1, 1, 25.0, "working")
             return summary
 
-        with mock.patch.object(gui, "download_documents", side_effect=download):
+        with mock.patch.object(controller, "download_documents", side_effect=download):
             app._worker(
                 [(41, "https://www.scribd.com/document/123", None, None)],
                 str(Path("output")),
@@ -81,11 +83,11 @@ class GuiReliabilityTests(unittest.TestCase):
         self.assertEqual(
             [type(event) for event in events],
             [
-                gui.ItemProgressEvent,
-                gui.ItemStatusEvent,
-                gui.LogEvent,
-                gui.BatchProgressEvent,
-                gui.BatchDoneEvent,
+                gui_state.ItemProgressEvent,
+                gui_state.ItemStatusEvent,
+                gui_state.LogEvent,
+                gui_state.BatchProgressEvent,
+                gui_state.BatchDoneEvent,
             ],
         )
         self.assertTrue(all(event.run_id == 7 for event in events))
@@ -99,14 +101,14 @@ class GuiReliabilityTests(unittest.TestCase):
         app._append_log = mock.Mock()
         app._append_log_key = mock.Mock()
         app.queue.put(
-            gui.ItemStatusEvent(run_id=1, task_id=41, message="stale")
+            gui_state.ItemStatusEvent(run_id=1, task_id=41, message="stale")
         )
         app.queue.put(
-            gui.ItemProgressEvent(
+            gui_state.ItemProgressEvent(
                 run_id=2, task_id=41, percent=10.0, message="current"
             )
         )
-        app.queue.put(gui.LogEvent(run_id=2, message="still processed"))
+        app.queue.put(gui_state.LogEvent(run_id=2, message="still processed"))
 
         app._poll_queue()
 
@@ -120,7 +122,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app = self.make_gui()
         app.busy = True
         app._run_id = 2
-        task = gui.QueueTask(id=41, url="one", status="Running")
+        task = gui_state.QueueTask(id=41, url="one", status="Running")
         app.task_by_id = {41: task}
         app.run_task_ids = [41]
         # The real handler finalizes the run before it reads the summary.
@@ -131,7 +133,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._update_footer_buttons = mock.Mock()
         summary = mock.Mock()
         type(summary).items = mock.PropertyMock(side_effect=ValueError("terminal failure"))
-        app.queue.put(gui.BatchDoneEvent(run_id=2, summary=summary))
+        app.queue.put(gui_state.BatchDoneEvent(run_id=2, summary=summary))
 
         app._poll_queue()
 
@@ -167,11 +169,11 @@ class GuiReliabilityTests(unittest.TestCase):
 
                 def dialog(*args, **kwargs):
                     app._on_close()
-                    app.queue.put(gui.BatchCancelledEvent(run_id=-1))
+                    app.queue.put(gui_state.BatchCancelledEvent(run_id=-1))
                     app.queue.put({
-                        "error": gui.BatchErrorEvent(run_id=0, message="failed", details=None),
-                        "cancelled": gui.BatchCancelledEvent(run_id=0),
-                    }.get(outcome, gui.BatchDoneEvent(run_id=0, summary=None)))
+                        "error": gui_state.BatchErrorEvent(run_id=0, message="failed", details=None),
+                        "cancelled": gui_state.BatchCancelledEvent(run_id=0),
+                    }.get(outcome, gui_state.BatchDoneEvent(run_id=0, summary=None)))
                     app._poll_queue()
                     if outcome == "new":
                         app._run_id += 1
@@ -327,7 +329,7 @@ class GuiReliabilityTests(unittest.TestCase):
     def test_custom_only_run_does_not_validate_shared_folder(self) -> None:
         app = self.make_gui()
         with tempfile.TemporaryDirectory() as temp_dir:
-            task = gui.QueueTask(
+            task = gui_state.QueueTask(
                 id=1,
                 url="https://www.scribd.com/document/123",
                 custom_dir=temp_dir,
@@ -343,7 +345,7 @@ class GuiReliabilityTests(unittest.TestCase):
             app._set_status_key = mock.Mock()
             app._append_log_key = mock.Mock()
 
-            with mock.patch.object(gui.threading, "Thread", ThreadHarness):
+            with mock.patch.object(controller.threading, "Thread", ThreadHarness):
                 app._start_tasks([task])
                 app._start_tasks([task])
 
@@ -380,7 +382,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._handle_pdf_operation_done = mock.Mock()
         app._finish_pending_close = mock.Mock()
         app.queue.put(
-            gui.PdfOperationDoneEvent(
+            gui_state.PdfOperationDoneEvent(
                 operation_id=3,
                 operation="merge",
                 result=Path("merged.pdf"),
@@ -395,8 +397,8 @@ class GuiReliabilityTests(unittest.TestCase):
 
     def test_batch_error_preserves_cancelled_tasks(self) -> None:
         app = self.make_gui()
-        cancelled = gui.QueueTask(id=1, url="one", status="Cancelled", message="Cancelled")
-        running = gui.QueueTask(id=2, url="two", status="Running")
+        cancelled = gui_state.QueueTask(id=1, url="one", status="Cancelled", message="Cancelled")
+        running = gui_state.QueueTask(id=2, url="two", status="Running")
         app.task_by_id = {1: cancelled, 2: running}
         app.run_task_ids = [1, 2]
         app.item_cancel_events = {}
@@ -437,7 +439,7 @@ class GuiReliabilityTests(unittest.TestCase):
     def test_missing_completed_pdf_is_reported_without_opening(self) -> None:
         app = self.make_gui()
         missing = Path("definitely-missing.pdf")
-        task = gui.QueueTask(id=1, url="one", status="Done", result_path=missing)
+        task = gui_state.QueueTask(id=1, url="one", status="Done", result_path=missing)
         app._selected_tasks = mock.Mock(return_value=[task])
         app.last_pdf = missing
         app._update_footer_buttons = mock.Mock()
@@ -455,7 +457,7 @@ class GuiReliabilityTests(unittest.TestCase):
 
     def test_pending_selection_does_not_open_or_enable_previous_pdf(self) -> None:
         app = self.make_gui()
-        pending = gui.QueueTask(id=1, url="pending", status="Pending")
+        pending = gui_state.QueueTask(id=1, url="pending", status="Pending")
         app._selected_tasks = mock.Mock(return_value=[pending])
         app.last_pdf = Path("previous.pdf")
         app.open_pdf_btn = mock.Mock()
@@ -476,7 +478,7 @@ class GuiReliabilityTests(unittest.TestCase):
                 app._update_queue_controls = mock.Mock()
                 result = Path(f"{operation}.pdf")
                 function = mock.Mock(return_value=result)
-                with mock.patch.object(gui.threading, "Thread", ThreadHarness):
+                with mock.patch.object(controller.threading, "Thread", ThreadHarness):
                     app._start_pdf_operation(operation, function, {"spec": "1"})
                 function.assert_not_called()
                 worker = ThreadHarness.created[-1]
@@ -487,7 +489,7 @@ class GuiReliabilityTests(unittest.TestCase):
 
                 function.assert_called_once_with()
                 event = app.queue.get_nowait()
-                self.assertIsInstance(event, gui.PdfOperationDoneEvent)
+                self.assertIsInstance(event, gui_state.PdfOperationDoneEvent)
                 self.assertEqual(event.operation_id, 1)
                 self.assertEqual(event.operation, operation)
                 self.assertEqual(event.result, result)
@@ -497,14 +499,14 @@ class GuiReliabilityTests(unittest.TestCase):
         app._set_status_key = mock.Mock()
         app._update_queue_controls = mock.Mock()
         function = mock.Mock(side_effect=DownloadError("cannot merge"))
-        with mock.patch.object(gui.threading, "Thread", ThreadHarness):
+        with mock.patch.object(controller.threading, "Thread", ThreadHarness):
             app._start_pdf_operation("merge", function, {"count": 2})
         ThreadHarness.created[-1].target()
 
         event = app.queue.get_nowait()
         self.assertEqual(
             event,
-            gui.PdfOperationErrorEvent(
+            gui_state.PdfOperationErrorEvent(
                 operation_id=1,
                 operation="merge",
                 message="cannot merge",

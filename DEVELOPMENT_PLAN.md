@@ -357,7 +357,7 @@ scribd_dwlder/
 
 **Done when** constructing the view requires no network, PDF work or real clipboard access and the M6 regression stays green.
 
-### [ ] C34 · refactor · Move queue and worker coordination into a controller
+### [x] C34 · refactor · Move queue and worker coordination into a controller
 
 1. Move add, remove, retry, selected execution, per-item cancellation, pause, event dispatch and PDF-operation coordination into gui/controller.py. Put pure record transformations and identity lookups in gui_state.py. Keep the controller testable through a small view interface.
 2. Route all background messages through typed events. Preserve run and operation IDs, stale-event filtering, terminal reconciliation, queue order and deferred close. Pass snapshots of user options to workers. Keep prompts and widget access on the Tk thread.

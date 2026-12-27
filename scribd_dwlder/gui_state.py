@@ -6,6 +6,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
+from .filesystem import sanitize_filename
+from .i18n import t
+from .models import DownloadError
+from .parsing import normalize_scribd_url
+
 if TYPE_CHECKING:
     from .core import BatchDownloadSummary
 
@@ -91,6 +96,111 @@ class QueueState:
         self.task_by_id = rebuilt
         highest_id = max(rebuilt, default=0)
         self.next_task_id = max(self.next_task_id, highest_id + 1)
+
+    def document_ids(self) -> set[str]:
+        ids = set()
+        for task in self.tasks:
+            try:
+                ids.add(normalize_scribd_url(task.url)[1])
+            except DownloadError:
+                continue
+        return ids
+
+    def restore_record(self, record: object) -> QueueTask | None:
+        """Restore an independent saved row, including historical duplicates."""
+        if not isinstance(record, dict):
+            return None
+        url = record.get("url")
+        if not isinstance(url, str) or not url.strip():
+            return None
+        url = url.strip()
+        try:
+            task_id = int(record.get("id", 0))
+        except (TypeError, ValueError):
+            task_id = 0
+        if task_id <= 0 or task_id in self.task_by_id:
+            task_id = self.next_task_id
+        while task_id in self.task_by_id:
+            task_id += 1
+        if task_id >= self.next_task_id:
+            self.next_task_id = task_id + 1
+
+        status = record.get("status")
+        if status not in TASK_STATUSES:
+            status = "Pending"
+        if status == "Running":
+            status = "Pending"
+
+        custom_dir = record.get("custom_dir")
+        custom_dir = (
+            custom_dir.strip()
+            if isinstance(custom_dir, str) and custom_dir.strip()
+            else None
+        )
+        custom_name = record.get("custom_name")
+        custom_name = (
+            sanitize_filename(custom_name.strip(), "")
+            if isinstance(custom_name, str) and custom_name.strip()
+            else None
+        ) or None
+
+        progress = 0.0
+        if status in ("Failed", "Cancelled"):
+            try:
+                progress = max(0.0, min(100.0, float(record.get("progress", 0.0))))
+            except (TypeError, ValueError):
+                progress = 0.0
+        error = None
+        result_path: Path | None = None
+        page_count = 0
+        size_mb = 0.0
+        if status == "Done":
+            raw_path = record.get("result_path")
+            path = (
+                Path(raw_path).expanduser()
+                if isinstance(raw_path, str) and raw_path.strip()
+                else None
+            )
+            if path is not None and path.is_file():
+                result_path = path
+                try:
+                    page_count = max(0, int(record.get("page_count", 0)))
+                except (TypeError, ValueError):
+                    page_count = 0
+                try:
+                    size_mb = max(0.0, float(record.get("size_mb", 0.0)))
+                except (TypeError, ValueError):
+                    size_mb = 0.0
+                if size_mb == 0.0:
+                    try:
+                        size_mb = path.stat().st_size / (1024 * 1024)
+                    except OSError:
+                        size_mb = 0.0
+            else:
+                status = "Pending"
+        elif status == "Failed":
+            raw_error = record.get("error")
+            error = (
+                str(raw_error)
+                if isinstance(raw_error, str) and raw_error.strip()
+                else t("gui.unknown_error")
+            )
+
+        task = QueueTask(
+            id=task_id,
+            url=url,
+            custom_dir=custom_dir,
+            custom_name=custom_name,
+            status=status,
+            progress=progress,
+            message=status if status in ("Done", "Failed", "Cancelled") else "",
+            result_path=result_path,
+            error=error,
+            page_count=page_count,
+            size_mb=size_mb,
+        )
+        self.add_task(task)
+        return task
 
     def to_records(self) -> list[dict[str, Any]]:
         """Serialize tasks using the settings schema used by the GUI."""
