@@ -28,7 +28,8 @@ high-quality PDF files, including several documents at once.
 
 For component, concurrency, security, and persistence details, see
 [ARCHITECTURE.md](ARCHITECTURE.md). Contribution and test instructions are in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](CONTRIBUTING.md). See [development progress](https://github.com/QuantumCheckmate/scribd-dwlder/blob/main/PROGRESS.md)
+for the review checklist, current build status and verified releases.
 
 ## Windows installation without Python
 

@@ -73,4 +73,26 @@ Windows x64 with Python 3.12.10 passed 408 tests and 142 subtests without skips 
 
 Automated launch checks opened and closed the GUI through run.py, python -m scribd_dwlder.gui and the VBS launcher. All preserved an isolated queue and theme. Copies of settings written by v1.2.1, v1.2.2 and v1.2.3 retained Unicode destinations and custom names. Interrupted items returned to Pending. Failed and cancelled items retained their status. After a language change and shutdown, all three older readers loaded the saved queue and new language.
 
-The comparison above covers generated documents and local transports. Windows retained some reused browser cache files on both revisions. Fresh test profiles cleaned up. No authorized live document, physical multi-monitor setup or manual visual PDF review was available. Automated checks cover PDF geometry, pixels, text, navigation and simulated display sizes.
+The comparison above covers generated documents and local transports. Windows retained some reused browser cache files on both revisions. Fresh test profiles cleaned up. No live document or physical multi-monitor setup was tested. Automated checks cover PDF geometry, pixels, text, navigation and simulated display sizes.
+
+### Candidate verification
+
+[Development tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52173818060) passed before the fast-forward to main. The same revision passed the following jobs on main. Counts are per platform, without double counting the extracted source reruns.
+
+| Runner | Python | Passed | Skipped | Additional checks |
+|---|---|---:|---:|---|
+| Windows | 3.10, 3.12 | 408 each | 0 | Launcher, browser, widgets and Windows filesystem |
+| Ubuntu | 3.10, 3.12, 3.14 | 394 each | 14 each | All five display tests also passed under Xvfb on 3.12. Branch-aware coverage reached 59% against a 58% floor. |
+| macOS | 3.12 | 399 | 9 | Five SWIG deprecation warnings |
+
+Nine tests require Windows. The other five skips in the headless Ubuntu suite require a display. The separate mypy job checked six source files against the Python 3.10 target. All six platform jobs verified the installed wheel and tested the extracted source distribution.
+
+A visual check of generated pages at batch sizes 1 and 40 showed the same blue scan, captioned page and smaller final page with the embedded triangle glyph. The caption and final marker were also searchable. On a cropped 270-degree export, the outlines of the two retained links aligned with the visible markers. The third marker had no link after its destination was removed.
+
+The only change under scribd_dwlder between the comparison at abc82b5 and 7bce6c5 was the version number. Three more trials on each release with fresh profiles reproduced the same PDF content and dimensions, request counts, temporary bytes, one assembly thread and 1/1/2 browser launches for 39/40/41 pages. Median times for those runs were 1,415/1,278/2,507 ms on v1.2.3 and 1,419/1,278/2,674 ms on v1.3.0. The 41-page case took about 7% longer in this sample. The earlier warm-profile comparison differed by 5 ms. These measurements are diagnostic and defaults are unchanged.
+
+### Publication
+
+Published [v1.3.0](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.3.0) from 7bce6c5e18cdd8deb291ff0f3190bccf02a22ab6 after [main tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52174195872) and [packaging](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52174195787). The [tag workflow](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52174752873) built, tested and published ScribdPDFDownloader-v1.3.0-Windows-x64.zip and its .zip.sha256 companion. A fresh download matched SHA-256 11cce10756d9658ac95599d9c48503bde544e4b273991f6697d54c6177df3339. The extracted CLI reported 1.3.0.
+
+The [tag tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52174752887) passed. The public ZIP matched the original workflow artifact and GitHub asset digest. Revalidation against the workflow metadata confirmed the revision, CRC, native inventory and notice hashes. Running the downloaded package locally verified CLI help and argument handling, a scan and searchable browser PDF, and startup, persistence and clean shutdown in both GUI themes. The executables are unsigned.
