@@ -27,6 +27,7 @@ from concurrent.futures import (
     ThreadPoolExecutor,
     wait,
 )
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
@@ -214,6 +215,259 @@ def _bounded_results(executor, items, function, max_pending: int):
                 submit_one()
 
 
+@dataclass(frozen=True)
+class _DocumentContext:
+    options: DownloadOptions
+    cancel: threading.Event
+    progress: ProgressCallback
+    log: LogCallback
+    response_budget: network._ByteBudget
+    temp_budget: network._ByteBudget
+    temp_dir: Path
+
+
+def _prepare_pages(ctx: _DocumentContext, pages: list[Page]) -> tuple[list[Page], list[Page]]:
+    options, cancel, progress = ctx.options, ctx.cancel, ctx.progress
+    response_budget, log = ctx.response_budget, ctx.log
+    total = len(pages)
+    # ---- 1. Page bodies (JSONP) -------------------------------------
+    progress(4.0, t("doc.page_data_progress", done=0, total=total))
+    executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
+    done = 0
+
+    def fetch_page(page: Page) -> str:
+        return _fetch_page_body(
+            page,
+            cancel,
+            options.retries,
+            options.timeout,
+            options.max_response_bytes,
+            budget=response_budget,
+        )
+
+    try:
+        results = _bounded_results(
+            executor, pages, fetch_page, max_pending=options.workers * 2
+        )
+        for page, body in results:
+            _check_cancel(cancel)
+            page.body_html = body
+            done += 1
+            progress(
+                4.0 + 18.0 * done / total,
+                t("doc.page_data_progress", done=done, total=total),
+            )
+    finally:
+        _shutdown_executor(executor)
+
+    if done != total:
+        raise DownloadError(t("doc.page_data_missing"))
+
+    for page in pages:
+        parsing._prepare_page_body(page.body_html, page)
+        assets._validate_inline_images(page.body_html)
+
+    html_pages = [p for p in pages if p.is_html]
+    image_pages = [p for p in pages if not p.is_html]
+    log(
+        t(
+            "doc.pages_summary",
+            html=len(html_pages),
+            images=len(image_pages),
+        )
+    )
+
+    return html_pages, image_pages
+
+
+def _resolve_assets(ctx: _DocumentContext, pages: list[Page], html_pages: list[Page],
+                    fonts: dict[str, FontDef], asset_prefix: str | None, font_hosts: list[str]) -> None:
+    options, cancel, progress, log = ctx.options, ctx.cancel, ctx.progress, ctx.log
+    response_budget, temp_budget, temp_dir = ctx.response_budget, ctx.temp_budget, ctx.temp_dir
+    # ---- 2. Fonts ----------------------------------------------------
+    used_font_ids = assets.font_ids(html_pages)
+    font_css = ""
+    if used_font_ids:
+        progress(23.0, t("doc.fonts_progress", count=len(used_font_ids)))
+        log(t("doc.fonts_log", count=len(used_font_ids)))
+        font_css = assets.fetch_font_css(
+            used_font_ids,
+            fonts,
+            asset_prefix,
+            font_hosts,
+            cancel,
+            log,
+            retries=options.retries,
+            timeout=options.timeout,
+            max_bytes=options.max_response_bytes,
+            budget=response_budget,
+        )
+    font_rules = assets._build_font_rules(used_font_ids, fonts)
+    font_file_contents = ((font_css + "\n" + font_rules).strip() + "\n").encode("utf-8")
+    temp_budget.charge(len(font_file_contents))
+    (temp_dir / "fonts.css").write_bytes(font_file_contents)
+
+    # ---- 3. Images ---------------------------------------------------
+    all_image_urls = assets.image_sources(pages)
+    downloaded: dict[str, str] = {}
+    if all_image_urls:
+        log(t("doc.images_log", count=len(all_image_urls)))
+        progress(
+            27.0,
+            t("doc.images_progress", done=0, total=len(all_image_urls)),
+        )
+        executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
+        img_done = 0
+
+        def fetch_image(image_url: str) -> str:
+            return assets.download_image(
+                image_url,
+                temp_dir,
+                cancel,
+                options.retries,
+                options.timeout,
+                options.max_response_bytes,
+                budget=response_budget,
+                temp_budget=temp_budget,
+            )
+
+        try:
+            results = _bounded_results(
+                executor,
+                all_image_urls,
+                fetch_image,
+                max_pending=options.workers * 2,
+            )
+            for image_url, local_name in results:
+                _check_cancel(cancel)
+                downloaded[image_url] = local_name
+                img_done += 1
+                progress(
+                    27.0 + 29.0 * img_done / len(all_image_urls),
+                    t(
+                        "doc.images_progress",
+                        done=img_done,
+                        total=len(all_image_urls),
+                    ),
+                )
+        finally:
+            _shutdown_executor(executor)
+
+    assets.bind_images(pages, downloaded)
+
+
+
+def _render_pages(ctx: _DocumentContext, html_pages: list[Page], browser: str | None
+                  ) -> dict[int, tuple[Path, int]]:
+    options, cancel, progress, log = ctx.options, ctx.cancel, ctx.progress, ctx.log
+    temp_budget, temp_dir = ctx.temp_budget, ctx.temp_dir
+    # Make sure a browser exists if any page unexpectedly needs HTML.
+    if html_pages and not browser:
+        browser = renderer.find_browser(options.browser_path)
+        if not browser:
+            raise DownloadError(t("browser.missing"))
+
+    # ---- 4. Render text/HTML pages -----------------------------------
+    rendered: dict[int, tuple[Path, int]] = {}
+    if html_pages and browser:
+        batch_size = max(1, options.batch_size)
+        batches = [
+            html_pages[i:i + batch_size]
+            for i in range(0, len(html_pages), batch_size)
+        ]
+        log(
+            t(
+                "doc.rendering_log",
+                pages=len(html_pages),
+                browser=Path(browser).name,
+                batches=len(batches),
+            )
+        )
+        with renderer.profile_lease() as profile_dir:
+            rendered_pages = 0
+            for batch_index, group in enumerate(batches, 1):
+                _check_cancel(cancel)
+                progress(
+                    58.0 + 34.0 * rendered_pages / len(html_pages),
+                    t(
+                        "doc.rendering_batch",
+                        batch=batch_index,
+                        total=len(batches),
+                    ),
+                )
+                rendered_map = renderer._render_group(
+                    group,
+                    f"b{batch_index:03d}",
+                    temp_dir,
+                    browser,
+                    profile_dir,
+                    cancel,
+                    options,
+                    temp_budget,
+                )
+                _check_cancel(cancel)
+                rendered.update(rendered_map)
+                rendered_pages += len(group)
+                progress(
+                    58.0 + 34.0 * rendered_pages / len(html_pages),
+                    t(
+                        "doc.rendering_progress",
+                        done=rendered_pages,
+                        total=len(html_pages),
+                    ),
+                )
+        log(t("doc.rendered_log", count=len(rendered)))
+
+    return rendered
+
+
+def _assemble_and_publish(ctx: _DocumentContext, pages: list[Page],
+                          rendered: dict[int, tuple[Path, int]], out_dir: Path,
+                          title: str, doc_id: str, reserved_names: set[str] | None,
+                          output_name: str | None) -> Path:
+    cancel, progress, temp_budget, temp_dir = ctx.cancel, ctx.progress, ctx.temp_budget, ctx.temp_dir
+    final_path: Path | None = None
+    part_path: Path | None = None
+    try:
+        # ---- 5. Assemble the final PDF -----------------------------------
+        _check_cancel(cancel)
+        if reserved_names is None:
+            reserved_names = set()
+        final_path = filesystem._unique_output_path(
+            out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
+        )
+        part_path = filesystem._create_sibling_temp(final_path)
+        progress(94.0, t("doc.assembling_progress"))
+        pdf._assemble_pdf(
+            part_path,
+            pages,
+            rendered,
+            temp_dir,
+            title,
+            cancel,
+            progress,
+            temp_budget,
+        )
+        temp_budget.enforce_total(
+            sum(path.stat().st_size for path in temp_dir.rglob("*") if path.is_file())
+        )
+        _check_cancel(cancel)
+        while not filesystem._publish_download_no_replace(part_path, final_path):
+            # Another process may have selected the same name while this
+            # download was running.  Keep its file and take the next suffix.
+            filesystem._release_output_path(final_path)
+            final_path = None
+            _check_cancel(cancel)
+            final_path = filesystem._unique_output_path(
+                out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
+            )
+        return final_path
+    finally:
+        filesystem._cleanup_owned_temp(part_path)
+        if final_path is not None:
+            filesystem._release_output_path(final_path)
+
+
 def download_document(
     url_text: str,
     output_dir: str | os.PathLike,
@@ -289,239 +543,16 @@ def download_document(
             raise DownloadError(t("browser.missing"))
         log(t("doc.browser_log", browser=browser))
 
-    out_dir = Path(output_dir).expanduser()
-    try:
-        out_dir = out_dir.resolve()
-        out_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        raise DownloadError(
-            t("doc.output_error", path=out_dir, error=exc)
-        ) from exc
-    if not out_dir.is_dir():
-        raise DownloadError(t("doc.output_not_folder", path=out_dir))
-
+    out_dir = filesystem._check_output_dir(output_dir)
     temp_dir = Path(tempfile.mkdtemp(prefix="scribd_dl_"))
-    final_path: Optional[Path] = None
-    part_path: Optional[Path] = None
-    executor: Optional[ThreadPoolExecutor] = None
-
+    ctx = _DocumentContext(options, cancel, progress, log, response_budget, temp_budget, temp_dir)
     try:
-        # ---- 1. Page bodies (JSONP) -------------------------------------
-        progress(4.0, t("doc.page_data_progress", done=0, total=total))
-        executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
-        done = 0
-
-        def fetch_page(page: Page) -> str:
-            return _fetch_page_body(
-                page,
-                cancel,
-                options.retries,
-                options.timeout,
-                options.max_response_bytes,
-                budget=response_budget,
-            )
-
-        try:
-            results = _bounded_results(
-                executor, pages, fetch_page, max_pending=options.workers * 2
-            )
-            for page, body in results:
-                _check_cancel(cancel)
-                page.body_html = body
-                done += 1
-                progress(
-                    4.0 + 18.0 * done / total,
-                    t("doc.page_data_progress", done=done, total=total),
-                )
-        finally:
-            _shutdown_executor(executor)
-            executor = None
-
-        if done != total:
-            raise DownloadError(t("doc.page_data_missing"))
-
-        for page in pages:
-            parsing._prepare_page_body(page.body_html, page)
-            assets._validate_inline_images(page.body_html)
-
-        html_pages = [p for p in pages if p.is_html]
-        image_pages = [p for p in pages if not p.is_html]
-        log(
-            t(
-                "doc.pages_summary",
-                html=len(html_pages),
-                images=len(image_pages),
-            )
+        html_pages, image_pages = _prepare_pages(ctx, pages)
+        _resolve_assets(ctx, pages, html_pages, fonts, asset_prefix, font_hosts)
+        rendered = _render_pages(ctx, html_pages, browser)
+        final_path = _assemble_and_publish(
+            ctx, pages, rendered, out_dir, title, doc_id, reserved_names, output_name
         )
-
-        if not html_pages:
-            browser = None  # no browser needed for pure scanned documents
-
-        # ---- 2. Fonts ----------------------------------------------------
-        used_font_ids = assets.font_ids(html_pages)
-        font_css = ""
-        if used_font_ids:
-            progress(23.0, t("doc.fonts_progress", count=len(used_font_ids)))
-            log(t("doc.fonts_log", count=len(used_font_ids)))
-            font_css = assets.fetch_font_css(
-                used_font_ids,
-                fonts,
-                asset_prefix,
-                font_hosts,
-                cancel,
-                log,
-                retries=options.retries,
-                timeout=options.timeout,
-                max_bytes=options.max_response_bytes,
-                budget=response_budget,
-            )
-        font_rules = assets._build_font_rules(used_font_ids, fonts)
-        font_file_contents = ((font_css + "\n" + font_rules).strip() + "\n").encode("utf-8")
-        temp_budget.charge(len(font_file_contents))
-        (temp_dir / "fonts.css").write_bytes(font_file_contents)
-
-        # ---- 3. Images ---------------------------------------------------
-        all_image_urls = assets.image_sources(pages)
-        downloaded: dict[str, str] = {}
-        if all_image_urls:
-            log(t("doc.images_log", count=len(all_image_urls)))
-            progress(
-                27.0,
-                t("doc.images_progress", done=0, total=len(all_image_urls)),
-            )
-            executor = ThreadPoolExecutor(max_workers=max(1, options.workers))
-            img_done = 0
-
-            def fetch_image(image_url: str) -> str:
-                return assets.download_image(
-                    image_url,
-                    temp_dir,
-                    cancel,
-                    options.retries,
-                    options.timeout,
-                    options.max_response_bytes,
-                    budget=response_budget,
-                    temp_budget=temp_budget,
-                )
-
-            try:
-                results = _bounded_results(
-                    executor,
-                    all_image_urls,
-                    fetch_image,
-                    max_pending=options.workers * 2,
-                )
-                for image_url, local_name in results:
-                    _check_cancel(cancel)
-                    downloaded[image_url] = local_name
-                    img_done += 1
-                    progress(
-                        27.0 + 29.0 * img_done / len(all_image_urls),
-                        t(
-                            "doc.images_progress",
-                            done=img_done,
-                            total=len(all_image_urls),
-                        ),
-                    )
-            finally:
-                _shutdown_executor(executor)
-                executor = None
-
-        assets.bind_images(pages, downloaded)
-
-        # Make sure a browser exists if any page unexpectedly needs HTML.
-        if html_pages and not browser:
-            browser = renderer.find_browser(options.browser_path)
-            if not browser:
-                raise DownloadError(t("browser.missing"))
-
-        # ---- 4. Render text/HTML pages -----------------------------------
-        rendered: dict[int, tuple[Path, int]] = {}
-        if html_pages and browser:
-            batch_size = max(1, options.batch_size)
-            batches = [
-                html_pages[i:i + batch_size]
-                for i in range(0, len(html_pages), batch_size)
-            ]
-            log(
-                t(
-                    "doc.rendering_log",
-                    pages=len(html_pages),
-                    browser=Path(browser).name,
-                    batches=len(batches),
-                )
-            )
-            with renderer.profile_lease() as profile_dir:
-                rendered_pages = 0
-                for batch_index, group in enumerate(batches, 1):
-                    _check_cancel(cancel)
-                    progress(
-                        58.0 + 34.0 * rendered_pages / len(html_pages),
-                        t(
-                            "doc.rendering_batch",
-                            batch=batch_index,
-                            total=len(batches),
-                        ),
-                    )
-                    rendered_map = renderer._render_group(
-                        group,
-                        f"b{batch_index:03d}",
-                        temp_dir,
-                        browser,
-                        profile_dir,
-                        cancel,
-                        options,
-                        temp_budget,
-                    )
-                    _check_cancel(cancel)
-                    rendered.update(rendered_map)
-                    rendered_pages += len(group)
-                    progress(
-                        58.0 + 34.0 * rendered_pages / len(html_pages),
-                        t(
-                            "doc.rendering_progress",
-                            done=rendered_pages,
-                            total=len(html_pages),
-                        ),
-                    )
-            log(t("doc.rendered_log", count=len(rendered)))
-
-        # ---- 5. Assemble the final PDF -----------------------------------
-        _check_cancel(cancel)
-        if reserved_names is None:
-            reserved_names = set()
-        final_path = filesystem._unique_output_path(
-            out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
-        )
-        part_path = filesystem._create_sibling_temp(final_path)
-        progress(94.0, t("doc.assembling_progress"))
-        try:
-            pdf._assemble_pdf(
-                part_path,
-                pages,
-                rendered,
-                temp_dir,
-                title,
-                cancel,
-                progress,
-                temp_budget,
-            )
-            temp_budget.enforce_total(
-                sum(path.stat().st_size for path in temp_dir.rglob("*") if path.is_file())
-            )
-            _check_cancel(cancel)
-            while not filesystem._publish_download_no_replace(part_path, final_path):
-                # Another process may have selected the same name while this
-                # download was running.  Keep its file and take the next suffix.
-                filesystem._release_output_path(final_path)
-                final_path = None
-                _check_cancel(cancel)
-                final_path = filesystem._unique_output_path(
-                    out_dir, title, doc_id, reserved_names, output_name=output_name, cancel=cancel
-                )
-        finally:
-            filesystem._cleanup_owned_temp(part_path)
-
         elapsed = time.monotonic() - started
         try:
             size_mb = final_path.stat().st_size / (1024 * 1024)
@@ -547,12 +578,6 @@ def download_document(
         )
 
     finally:
-        if executor is not None:
-            _shutdown_executor(executor)
-            executor = None
-        filesystem._cleanup_owned_temp(part_path)
-        if final_path is not None:
-            filesystem._release_output_path(final_path)
         if options.keep_temp:
             log(t("doc.kept_temp", path=temp_dir))
         else:

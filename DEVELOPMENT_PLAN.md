@@ -333,7 +333,7 @@ scribd_dwlder/
 
 **Done when** the scheduler is testable with a fake document callable, and results retain input order regardless of completion order.
 
-### [ ] C31 · refactor · Reduce core to public orchestration
+### [x] C31 · refactor · Reduce core to public orchestration
 
 1. Leave the stable public API and readable sequence of stages in core.py. Pass a small per-document context for resources that have the same lifetime, including options, limits, callbacks, cancellation and workspace. Keep per-batch state separate.
 2. Make stage transitions explicit from metadata through page preparation, assets, rendering, assembly, publication and cleanup. Avoid a new abstraction for every helper. Preserve defaults of 8 asset workers, 2 documents, 40 pages per browser pass, 5,000 pages, 128 MiB per response, 512 MiB per document and 1 GiB of temporary assets.

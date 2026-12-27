@@ -17,7 +17,11 @@ The application has no server, account database, telemetry service, or backgroun
 | `scribd_dwlder/gui.py` | Tkinter view, queue model, run coordination, settings restoration, and asynchronous PDF actions. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |
-| `scribd_dwlder/core.py` | URL handling, Scribd parsing, HTTP transfers, browser rendering, PDF assembly, batch scheduling, merging, and page export. |
+| core.py | Public compatibility imports and one document context for preparation, assets, rendering and publication. |
+| batch.py | Bounded scheduling, combined cancellation and ordered summaries. |
+| network.py and parsing.py | Transfer deadlines and budgets, then deterministic metadata and page parsing. |
+| assets.py and renderer.py | Image and font resolution, profile leases and Chromium rendering. |
+| pdf.py and filesystem.py | Serialized native work and atomic output transactions. |
 | `scribd_dwlder/htmlsafe.py` | Allowlist sanitizing for page HTML, inline CSS, font CSS, and Scribd asset URLs. |
 | `scribd_dwlder/settings.py` | Platform-specific settings location and atomic JSON persistence. |
 | `scribd_dwlder/i18n.py`, `scribd_dwlder/locales/` | Runtime language selection, English fallback, and translated catalogs. |
@@ -40,8 +44,8 @@ flowchart TD
     GUI --> BATCH["download_documents()"]
     CLI --> BATCH
 
-    BATCH --> DOCUMENT["download_document()"]
-    DOCUMENT --> METADATA["Fetch and parse document metadata"]
+    BATCH --> SCHEDULE["batch.schedule"] --> DOCUMENT["core.download_document"]
+    DOCUMENT --> METADATA["network + parsing"]
     METADATA --> PAGES["Fetch page JSONP, images, and fonts"]
     PAGES --> SAFE["Validate URLs and sanitize HTML/CSS"]
     SAFE --> IMAGE["Image-only pages"]
