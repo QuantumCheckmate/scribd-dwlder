@@ -206,7 +206,7 @@ def _native_component(relative: str) -> str:
     if name.startswith("scribd") and name.endswith(".exe"):
         return "pyinstaller"
     # Remaining extension modules and interpreter DLLs belong to Python.
-    if "/" not in lowered.strip("_internal/") or lowered.count("/") == 1:
+    if "/" not in lowered.removeprefix("_internal/"):
         return "python"
     raise RuntimeError(f"Unclassified native runtime: {relative}")
 

@@ -158,6 +158,8 @@ class WindowsNativeNoticeTests(unittest.TestCase):
                 self.assertEqual(BUILD._native_component(relative), component)
         with self.assertRaisesRegex(RuntimeError, "Unclassified"):
             BUILD._native_component("_internal/unknown/custom.dll")
+        with self.assertRaises(RuntimeError):
+            BUILD._native_component("_internal/internal/custom.dll")
 
     def test_native_notice_sources_match_their_reviewed_hashes(self) -> None:
         root = ROOT / "packaging" / "windows" / "notices"
