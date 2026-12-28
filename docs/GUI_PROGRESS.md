@@ -1,0 +1,55 @@
+# GUI implementation progress
+
+[Plan](GUI_PLAN.md) · [Original review](GUI_REVIEW.md) · [Release guide](RELEASING.md)
+
+**Working branch** · gui-improvements from origin/main at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). No release has been published by this project phase.
+
+**How to maintain this file** · Mark work done only after its listed checks. Add the commit ID in the next update. Use the evidence log for local runs, upstream verification, workflow results, limitations and changes to scope. A pending checkpoint is not a release.
+
+| Step | Deliverable | State | Commit |
+|---|---|---|---|
+| A01 | Establish the review baseline and working agreement | Done | — |
+| A02 | Deliver a result for every scheduled document | Pending | — |
+| A03 | Apply each result on the Tk thread as soon as it arrives | Pending | — |
+| A04 | Separate queue-wide retry from cancelled work | Pending | — |
+| A05 | Preview input and preserve rejected drafts | Pending | — |
+| A06 | Make download scope explicit before starting | Pending | — |
+| A07 | Show processed work and live outcome counts | Pending | — |
+| A08 | Verify the reliability checkpoint | Pending | — |
+| B01 | Separate queue presentation from task identity | Pending | — |
+| B02 | Collapse input after successful intake | Pending | — |
+| B03 | Allocate space to the queue and resize Activity | Pending | — |
+| B04 | Make row details and selection actions visible | Pending | — |
+| B05 | Improve contrast and stage readability | Pending | — |
+| B06 | Reflow translated labels at different scales | Pending | — |
+| B07 | Support complete keyboard workflows | Pending | — |
+| B08 | Check the workspace across language and display settings | Pending | — |
+| C01 | Repair failures in place | Pending | — |
+| C02 | Distinguish missing files from runnable jobs | Pending | — |
+| C03 | Undo queue cleanup | Pending | — |
+| C04 | Notify without blocking completion | Pending | — |
+| C05 | Migrate notification and privacy preferences | Pending | — |
+| C06 | Validate performance settings and detect browsers | Pending | — |
+| C07 | Expose troubleshooting options with units | Pending | — |
+| C08 | Keep Activity useful across runs and language changes | Pending | — |
+| C09 | Exercise recovery and settings upgrades | Pending | — |
+| D01 | Preview page ranges and expose result actions | Pending | — |
+| D02 | Review merge order and bookmarks | Pending | — |
+| D03 | Filter and search without hidden actions | Pending | — |
+| D04 | Prioritize documents and preview bulk names | Pending | — |
+| D05 | Prepare the next batch while work runs | Pending | — |
+| D06 | Persist queue changes safely and transfer lists | Pending | — |
+| D07 | Offer optional PDF actions after download | Pending | — |
+| D08 | Measure large queues and slow storage | Pending | — |
+| D09 | Verify combined batch workflows | Pending | — |
+| E01 | Consolidate acceptance and release evidence | Pending | — |
+| E02 | Archive completed work and retire redundant output | Pending | — |
+
+## Evidence log
+
+### A01 · Baseline · December 28, 2026
+
+- Fetched origin/main and tags, confirmed 063abbc and created gui-improvements. The only untracked file at intake was the original GUI review. Windows NT 10.0.26300, Python 3.12.10, Tk 8.6.
+- Initial sandbox run blocked a hard link, a junction and Windows Script Host. Full Windows rerun passed 411 tests and 144 subtests. Ruff passed. Mypy 1.18.2 from the existing build/typecheck-tools passed all six configured modules. Coverage run with branch measurement passed at 73% on Windows. Data kept in ignored build/.coverage-gui.
+- Distribution validation passed the extracted source suite (411 tests, 144 subtests), wheel contents, installed modules and CLI. See the review for the earlier 92-test focused run and layout measurements. No external document downloads.
+- Inventory for E02, in MiB rounded. Local release-1.3.1-9d5f877 uses 1861, startup-verification 165, checkpoint-1.2.3 17, dist/windows 527 and dist/local-archive 110. The latter contains restore notes and two recovery archives. Size alone does not establish that output is redundant. No blanket deletion. Keep active records in docs until closeout.
