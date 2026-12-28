@@ -1,6 +1,10 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.processed": "Stapel verarbeitet {percent} %",
+    "gui.run_counts": "Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled} · Aktiv: {active} · Wartend: {waiting}",
+    "gui.run_paused": "Pausiert · Noch aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
+    "gui.run_cancelling": "Wird abgebrochen… Aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
     "gui.download_pending": "Warteschlange starten",
     "gui.add_download": "Hinzufügen und starten",
     "gui.queued_only": "Nur Warteschlange starten",
@@ -410,17 +414,11 @@ TRANSLATIONS = {
     "gui.pdf_missing": "Das fertige PDF wurde nicht gefunden:\n{path}",
     "gui.open_pdf_error": "Das PDF konnte nicht geöffnet werden:\n{error}",
     "gui.open_folder_error": "Der Ordner konnte nicht geöffnet werden:\n{error}",
-    "gui.all_done_info": (
-        "Alle Dokumente in der Warteschlange wurden bereits heruntergeladen.\n\n"
-        "Füge weitere Links hinzu oder entferne fertige Elemente, um sie "
-        "erneut herunterzuladen."
-    ),
     "gui.no_runnable_selected": (
         "Wähle ein oder mehrere Elemente in der Warteschlange, "
         "fehlgeschlagene oder abgebrochene Elemente zum Herunterladen aus.\n\n"
         "Fertige Dokumente sind bereits gespeichert."
     ),
-    "gui.need_link_info": "Füge zuerst mindestens einen Scribd-Link hinzu.",
     "gui.shared_folder_error": (
         "Der gemeinsame Ausgabeordner konnte nicht erstellt werden:\n"
         "{path}\n\n{error}"
@@ -448,17 +446,9 @@ TRANSLATIONS = {
         "Pausiert — bis zur Fortsetzung starten keine neuen Dokumente."
     ),
     "gui.resumed_log": "Fortgesetzt — die Warteschlange wird weiter abgearbeitet.",
-    "gui.paused_status": (
-        "Pausiert — laufende Downloads werden beendet, danach starten keine "
-        "neuen Dokumente"
-    ),
     "gui.cancel_this_document": "Dieses Dokument abbrechen",
     "gui.cancel_selected": "Ausgewählte abbrechen",
     "gui.worker_unexpected": "Unerwarteter Fehler: {error}",
-    "gui.downloading_status": (
-        "{count} Dokument(e) werden heruntergeladen… bis zu {parallel} "
-        "gleichzeitig"
-    ),
     "gui.saved_log": (
         "[{id}] Gespeichert: {path}  ({pages} Seiten, {size:.1f} MB, "
         "{elapsed:.0f}s)"
@@ -466,9 +456,6 @@ TRANSLATIONS = {
     "gui.cancelled_log": "[{id}] Abgebrochen.",
     "gui.failed_log": "[{id}] Fehlgeschlagen: {error}",
     "gui.cancelled_status": "Abgebrochen",
-    "gui.cancelled_status_note": (
-        "Abgebrochen — {saved} von {total} vor dem Abbruch gespeichert"
-    ),
     "gui.cancelled_summary_log": (
         "Abgebrochen: {saved} gespeichert, {cancelled} abgebrochen, "
         "{failed} fehlgeschlagen."

@@ -7,6 +7,7 @@ import queue
 import threading
 import tkinter as tk
 import traceback
+from collections import Counter
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
@@ -430,7 +431,6 @@ class QueueController:
         count = len(runnable)
         options = self._advanced_options()
         parallel = options.max_parallel
-        self.run_parallel = parallel
         self._set_progress(0.0, t("gui.preparing", count=count))
         self._set_status_key("gui.preparing", count=count)
         self._append_log_key(
@@ -464,7 +464,7 @@ class QueueController:
         self.cancel_btn.state(["disabled"])
         self.pause_btn.state(["disabled"])
         self.pause_btn.configure(text=t("gui.pause"))
-        self._set_status_key("gui.cancelling")
+        self._refresh_run_counts()
         self._append_log_key("gui.cancelling_log", tag="muted")
         for task_id in self.item_cancel_events:
             self._refresh_task_row(self.task_by_id[task_id])
@@ -477,18 +477,13 @@ class QueueController:
             self.paused = True
             self.pause_event.set()
             self.pause_btn.configure(text=t("gui.resume"))
-            self._set_status_key("gui.paused_status")
             self._append_log_key("gui.paused_log", tag="muted")
         else:
             self.paused = False
             self.pause_event.clear()
             self.pause_btn.configure(text=t("gui.pause"))
-            self._set_status_key(
-                "gui.downloading_status",
-                count=len(self.run_task_ids),
-                parallel=self.run_parallel,
-            )
             self._append_log_key("gui.resumed_log", tag="muted")
+        self._refresh_run_counts()
 
     def _worker(
         self,
@@ -605,7 +600,7 @@ class QueueController:
             pdf_terminal = False
             try:
                 if isinstance(event, BatchEvent):
-                    if event.run_id != self._run_id:
+                    if event.run_id != self._run_id or not self.busy:
                         continue
                     terminal = isinstance(event, terminal_event_types)
                     if terminal:
@@ -682,9 +677,12 @@ class QueueController:
         if task is None:
             return
         if task.status in ("Pending", "Running"):
+            started = task.status == "Pending"
             task.status = "Running"
             task.message = message
             self._refresh_task_row(task)
+            if started:
+                self._refresh_run_counts()
 
     def _handle_item_progress(
         self, task_id: int, percent: float, message: str
@@ -693,21 +691,24 @@ class QueueController:
         if task is None:
             return
         if task.status in ("Pending", "Running"):
-            task.status = "Running"
             task.progress = max(0.0, min(100.0, percent))
-            task.message = message
-            self._refresh_task_row(task)
+            self._handle_item_status(task_id, message)
+
+    def _refresh_run_counts(self) -> None:
+        if not self.busy or not self.run_task_ids:
+            return
+        statuses = Counter(self.task_by_id[key].status for key in self.run_task_ids)
+        key = "gui.run_paused" if self.paused else "gui.run_counts"
+        if self.cancel_event.is_set():
+            key = "gui.run_cancelling"
+        self._set_status_key(
+            key, saved=statuses["Done"], failed=statuses["Failed"],
+            cancelled=statuses["Cancelled"], active=statuses["Running"],
+            waiting=statuses["Pending"],
+        )
 
     def _handle_batch_progress(self, overall: float) -> None:
-        overall = max(0.0, min(100.0, overall))
-        self.progress["value"] = overall
-        self.percent_label.configure(text=f"{overall:.0f}%")
-        if self.busy and not self.paused and not self.cancel_event.is_set():
-            self._set_status_key(
-                "gui.downloading_status",
-                count=len(self.run_task_ids),
-                parallel=self.run_parallel,
-            )
+        self._show_processed(overall)
 
     def _finalize_running_tasks(self) -> None:
         self.run_task_ids = []
@@ -723,6 +724,7 @@ class QueueController:
             return
         self._apply_item_result(task, item)
         self.item_cancel_events.pop(task_id, None)
+        self._refresh_run_counts()
         self._update_queue_controls()
 
     def _apply_item_result(self, task: QueueTask, item: BatchDownloadItem) -> None:
@@ -788,20 +790,15 @@ class QueueController:
         failed = len(summary.failed)
         cancelled = len(summary.cancelled_items)
         total_run = len(run_ids)
+        self._show_processed(100)
 
         self._update_queue_controls()
         self._update_footer_buttons()
 
         if summary.cancelled:
-            if succeeded:
-                self._status_spec = lambda: t(
-                    "gui.cancelled_status_note",
-                    saved=succeeded,
-                    total=total_run,
-                )
-            else:
-                self._status_spec = lambda: t("gui.cancelled_status")
-            self.status_label.configure(text=self._status_spec())
+            self._set_status_key(
+                "gui.cancelled_summary_log", saved=succeeded, cancelled=cancelled, failed=failed
+            )
             self._append_log_key(
                 "gui.cancelled_summary_log",
                 tag="muted",
@@ -811,9 +808,6 @@ class QueueController:
             )
             self._finish_pending_close()
             return
-
-        self.progress["value"] = 100.0
-        self.percent_label.configure(text="100%")
 
         def finished_text() -> str:
             text = t("gui.finished_status", saved=succeeded, total=total_run)

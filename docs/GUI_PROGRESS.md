@@ -13,8 +13,8 @@
 | A03 | Apply each result on the Tk thread as soon as it arrives | Done | 8f4e5a5 |
 | A04 | Separate queue-wide retry from cancelled work | Done | ed921b8 |
 | A05 | Preview input and preserve rejected drafts | Done | 32e2e8b |
-| A06 | Make download scope explicit before starting | Done | — |
-| A07 | Show processed work and live outcome counts | Pending | — |
+| A06 | Make download scope explicit before starting | Done | 59f975c |
+| A07 | Show processed work and live outcome counts | Done | — |
 | A08 | Verify the reliability checkpoint | Pending | — |
 | B01 | Separate queue presentation from task identity | Pending | — |
 | B02 | Collapse input after successful intake | Pending | — |
@@ -86,3 +86,9 @@
 - Live preview and dispatch use pending rows plus new recognized links. An invalid or duplicate-only draft disables the main action. A mixed draft retains unmatched lines. Queued-only and selected actions leave all text untouched. Explicit selection can combine pending, failed and cancelled rows. Retry and restart remain separate queue commands.
 - Real Tk assertions in all four languages covered mixed selection, counts and exact start arguments. 64 focused tests and 11 subtests passed. Full Windows and extracted suites each passed 420 tests and 144 subtests. Ruff, mypy, 76% coverage, distribution and installed CLI passed with separate runs.
 - The GUI start default changed intentionally. Hold the combined GUI changes for a minor release. The CLI and Python defaults remain unchanged.
+
+### A07 · Batch progress · December 28, 2026
+
+- [A06 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52353301947) passed. Verified the remote SHA. The original paused label failed the new two-finishing, one-waiting scenario.
+- The meter now identifies processed work. Counts reflect transitions in this run alone. Percentage events preserve pause and cancellation messages. Terminal summaries include failed and cancelled outcomes and the idle dispatcher ignores stray progress. Removed obsolete status translations.
+- 64 focused tests with 11 subtests passed. Full and extracted Windows runs each passed 420 tests and 144 subtests. Ruff, mypy, coverage at 76%, package and installed CLI checks passed. Real Tk assertions include a selection-only run, pause, zero remaining work, progress bounds and 100% with no successes.

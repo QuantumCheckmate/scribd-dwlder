@@ -1,6 +1,10 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.processed": "Lot procesat {percent}%",
+    "gui.run_counts": "Salvate: {saved} · Erori: {failed} · Anulate: {cancelled} · Active: {active} · În așteptare: {waiting}",
+    "gui.run_paused": "Pauză · În curs de finalizare: {active} · În așteptare: {waiting} · Salvate: {saved} · Erori: {failed} · Anulate: {cancelled}",
+    "gui.run_cancelling": "Se anulează… Active: {active} · În așteptare: {waiting} · Salvate: {saved} · Erori: {failed} · Anulate: {cancelled}",
     "gui.download_pending": "Descarcă din coadă",
     "gui.add_download": "Adaugă și descarcă",
     "gui.queued_only": "Descarcă doar din coadă",
@@ -408,17 +412,11 @@ TRANSLATIONS = {
     "gui.pdf_missing": "PDF-ul finalizat nu a fost găsit:\n{path}",
     "gui.open_pdf_error": "Nu s-a putut deschide PDF-ul:\n{error}",
     "gui.open_folder_error": "Nu s-a putut deschide dosarul:\n{error}",
-    "gui.all_done_info": (
-        "Toate documentele din coadă sunt deja descărcate.\n\n"
-        "Adaugă mai multe linkuri sau elimină elementele finalizate pentru "
-        "a le descărca din nou."
-    ),
     "gui.no_runnable_selected": (
         "Selectează unul sau mai multe elemente în așteptare, eșuate sau "
         "anulate pentru descărcare.\n\n"
         "Documentele finalizate sunt deja salvate."
     ),
-    "gui.need_link_info": "Adaugă mai întâi cel puțin un link Scribd.",
     "gui.shared_folder_error": (
         "Nu s-a putut crea dosarul comun de salvare:\n{path}\n\n{error}"
     ),
@@ -444,25 +442,15 @@ TRANSLATIONS = {
         "Pauză — nu vor începe documente noi până la reluare."
     ),
     "gui.resumed_log": "Reluat — se continuă cu documentele din coadă.",
-    "gui.paused_status": (
-        "Pauză — descărcările în curs se vor termina, apoi nu vor mai "
-        "porni documente noi"
-    ),
     "gui.cancel_this_document": "Anulează acest document",
     "gui.cancel_selected": "Anulează selecția",
     "gui.worker_unexpected": "Eroare neașteptată: {error}",
-    "gui.downloading_status": (
-        "Se descarcă {count} document(e)… cel mult {parallel} simultan"
-    ),
     "gui.saved_log": (
         "[{id}] Salvat: {path}  ({pages} pagini, {size:.1f} MB, {elapsed:.0f}s)"
     ),
     "gui.cancelled_log": "[{id}] Anulat.",
     "gui.failed_log": "[{id}] Eșuat: {error}",
     "gui.cancelled_status": "Anulat",
-    "gui.cancelled_status_note": (
-        "Anulat — {saved} din {total} salvate înainte de anulare"
-    ),
     "gui.cancelled_summary_log": (
         "Anulat: {saved} salvate, {cancelled} anulate, {failed} eșuate."
     ),

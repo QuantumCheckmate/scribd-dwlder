@@ -52,6 +52,9 @@ class GuiReliabilityTests(unittest.TestCase):
         app._pdf_operation_busy = False
         app._pdf_operation_id = 0
         app._run_id = 0
+        app.run_task_ids = []
+        app.progress = {}
+        app.percent_label = mock.Mock()
         app.item_cancel_events = {}
         app._closing = False
         app._poll_after_id = "old-poll"
@@ -129,7 +132,6 @@ class GuiReliabilityTests(unittest.TestCase):
         app.busy = True
         app.paused = False
         app.cancel_event = threading.Event()
-        app.run_parallel = 1
         app.run_task_ids = [41, 56, 80]
         app.item_cancel_events = {i: threading.Event() for i in app.run_task_ids}
         app.tasks = [gui_state.QueueTask(i, str(i * 10)) for i in app.run_task_ids]
@@ -218,6 +220,7 @@ class GuiReliabilityTests(unittest.TestCase):
         result = DownloadResult(Path("saved.pdf"), "Saved", 1, 0.1, 1, 0)
         item = BatchDownloadItem("123", ".", result=result)
         app._handle_batch_done(BatchDownloadSummary([item], 0.1, cancelled=True))
+        self.assertEqual(app.progress["value"], 100)
         self.assertEqual(app.tasks[0].status, "Done")
         self.assertEqual(app.last_pdf, result.path)
         self.assertEqual(app.item_cancel_events, {})
@@ -264,6 +267,7 @@ class GuiReliabilityTests(unittest.TestCase):
 
     def test_poll_ignores_stale_events_and_survives_bad_event(self) -> None:
         app = self.make_gui()
+        app.busy = True
         app._run_id = 2
         app._handle_item_status = mock.Mock()
         app._handle_item_progress = mock.Mock(side_effect=ValueError("bad event"))
@@ -598,7 +602,6 @@ class GuiReliabilityTests(unittest.TestCase):
         app.percent_label = mock.Mock()
         app._set_status_key = mock.Mock()
         app.run_task_ids = [1]
-        app.run_parallel = 1
 
         app._handle_batch_progress(50.0)
 

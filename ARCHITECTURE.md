@@ -96,6 +96,10 @@ flowchart TD
   default run includes pending rows and accepted new links. Only explicit
   selection, retry or restart can schedule failed or cancelled rows. The
   queued-only and selection commands leave the draft intact.
+- Run counts use the stable IDs in the current batch. Row transitions and
+  pause or cancellation requests update the localized counts. Percentage
+  events only update the meter. A terminal summary accounts for all jobs,
+  and the dispatcher ignores later batch events once the worker is idle.
 - One outer worker thread supplies the core document operation to the internal
   scheduler. Its result callback maps each job index to a stable queue row.
   The Tk thread applies each outcome once and retires the row's cancellation

@@ -168,7 +168,6 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             value=bool(saved_advanced.get("keep_temp", False))
         )
         self.advanced_visible = False
-        self.run_parallel = MAX_PARALLEL_DOWNLOADS
 
         self._configure_window()
         self._build_ui(commands=self)

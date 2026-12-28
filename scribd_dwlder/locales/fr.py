@@ -1,6 +1,10 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.processed": "Lot traité à {percent} %",
+    "gui.run_counts": "Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled} · Actifs : {active} · En attente : {waiting}",
+    "gui.run_paused": "Pause · En cours : {active} · En attente : {waiting} · Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled}",
+    "gui.run_cancelling": "Annulation… Actifs : {active} · En attente : {waiting} · Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled}",
     "gui.download_pending": "Télécharger la file",
     "gui.add_download": "Ajouter et télécharger",
     "gui.queued_only": "Télécharger uniquement la file",
@@ -409,17 +413,11 @@ TRANSLATIONS = {
     "gui.pdf_missing": "Le PDF terminé est introuvable :\n{path}",
     "gui.open_pdf_error": "Impossible d’ouvrir le PDF :\n{error}",
     "gui.open_folder_error": "Impossible d’ouvrir le dossier :\n{error}",
-    "gui.all_done_info": (
-        "Tous les documents de la file sont déjà téléchargés.\n\n"
-        "Ajoutez d’autres liens ou retirez les éléments terminés pour les "
-        "télécharger à nouveau."
-    ),
     "gui.no_runnable_selected": (
         "Sélectionnez un ou plusieurs éléments en attente, échoués ou "
         "annulés à télécharger.\n\n"
         "Les documents terminés sont déjà enregistrés."
     ),
-    "gui.need_link_info": "Ajoutez d’abord au moins un lien Scribd.",
     "gui.shared_folder_error": (
         "Impossible de créer le dossier de sortie partagé :\n{path}\n\n{error}"
     ),
@@ -447,16 +445,9 @@ TRANSLATIONS = {
     "gui.resumed_log": (
         "Reprise — poursuite avec les documents en file d’attente."
     ),
-    "gui.paused_status": (
-        "En pause — les téléchargements en cours vont se terminer, puis "
-        "aucun nouveau document ne démarrera"
-    ),
     "gui.cancel_this_document": "Annuler ce document",
     "gui.cancel_selected": "Annuler la sélection",
     "gui.worker_unexpected": "Erreur inattendue : {error}",
-    "gui.downloading_status": (
-        "Téléchargement de {count} document(s)… {parallel} au maximum à la fois"
-    ),
     "gui.saved_log": (
         "[{id}] Enregistré : {path}  ({pages} pages, {size:.1f} Mo, "
         "{elapsed:.0f}s)"
@@ -464,9 +455,6 @@ TRANSLATIONS = {
     "gui.cancelled_log": "[{id}] Annulé.",
     "gui.failed_log": "[{id}] Échec : {error}",
     "gui.cancelled_status": "Annulé",
-    "gui.cancelled_status_note": (
-        "Annulé — {saved} sur {total} enregistrés avant l’annulation"
-    ),
     "gui.cancelled_summary_log": (
         "Annulé : {saved} enregistrés, {cancelled} annulés, {failed} échoués."
     ),

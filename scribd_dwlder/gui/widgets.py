@@ -105,6 +105,7 @@ class WidgetMixin:
             )
         )
         self._update_status()
+        self._show_processed(float(self.progress["value"]))
         for task in self.tasks:
             self._refresh_task_row(task)
         self._render_log_entries()
@@ -632,22 +633,25 @@ class WidgetMixin:
         )
         self.pause_btn.grid(row=0, column=3, padx=(6, 0))
         self.pause_btn.state(["disabled"])
+        meter = self._card_frame(transfer)
+        meter.grid(row=2, column=0, sticky="ew", pady=(4, 0))
+        meter.grid_columnconfigure(0, weight=1)
         self.percent_label = self._make_label(
-            action_row,
-            "0%",
+            meter,
+            t("gui.processed", percent=0),
             "card_percent",
-            font=(FONT_FAMILY, 12, "bold"),
+            font=(FONT_FAMILY, 10, "bold"),
         )
-        self.percent_label.grid(row=0, column=5, sticky="e")
+        self.percent_label.grid(row=0, column=1, sticky="e", padx=(10, 0))
 
         self.queued_only_btn = ttk.Button(
             transfer, command=lambda: commands.start_download(queued_only=True)
         )
         self.queued_only_btn.grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.progress = ttk.Progressbar(
-            transfer, mode="determinate", maximum=100.0, value=0.0
+            meter, mode="determinate", maximum=100.0, value=0.0
         )
-        self.progress.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.progress.grid(row=0, column=0, sticky="ew")
         self.status_label = self._make_label(
             transfer,
             self._status_spec(),
@@ -655,7 +659,10 @@ class WidgetMixin:
             font=(FONT_FAMILY, 9),
             anchor="w",
         )
-        self.status_label.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        self.status_label.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+        transfer.bind("<Configure>", lambda event: self.status_label.configure(
+            wraplength=max(200, event.width - 32), justify="left"
+        ))
 
         # Activity log.
         activity_card, activity = self._make_card(outer, padding=(14, 12))
@@ -767,7 +774,7 @@ class WidgetMixin:
             else:
                 sideways.grid_remove()
             buttons = (self.download_btn, self.download_selected_btn, self.cancel_btn,
-                       self.pause_btn, self.percent_label)
+                       self.pause_btn)
             wrap = sum(b.winfo_reqwidth() for b in buttons) + 100 > width
             for i, button in enumerate(buttons[2:4]):
                 if int(button.grid_info()["row"]) != int(wrap):
@@ -875,10 +882,13 @@ class WidgetMixin:
         except tk.TclError:
             pass
 
-    def _set_progress(self, percent: float, message: str) -> None:
+    def _show_processed(self, percent: float) -> None:
         percent = max(0.0, min(100.0, float(percent)))
         self.progress["value"] = percent
-        self.percent_label.configure(text=f"{percent:.0f}%")
+        self.percent_label.configure(text=t("gui.processed", percent=round(percent)))
+
+    def _set_progress(self, percent: float, message: str) -> None:
+        self._show_processed(percent)
         self._set_status_text(message)
 
     def _advanced_toggle_text(self) -> str:

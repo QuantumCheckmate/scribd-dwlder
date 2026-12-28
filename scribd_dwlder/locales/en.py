@@ -1,6 +1,10 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.processed": "Batch processed {percent}%",
+    "gui.run_counts": "{saved} saved · {failed} failed · {cancelled} cancelled · {active} active · {waiting} waiting",
+    "gui.run_paused": "Paused · {active} finishing · {waiting} waiting · {saved} saved · {failed} failed · {cancelled} cancelled",
+    "gui.run_cancelling": "Cancelling… {active} active · {waiting} waiting · {saved} saved · {failed} failed · {cancelled} cancelled",
     "gui.download_pending": "Download queued",
     "gui.add_download": "Add & download",
     "gui.queued_only": "Download queued only",
@@ -367,15 +371,10 @@ TRANSLATIONS = {
     "gui.pdf_missing": "The completed PDF could not be found:\n{path}",
     "gui.open_pdf_error": "Could not open the PDF:\n{error}",
     "gui.open_folder_error": "Could not open the folder:\n{error}",
-    "gui.all_done_info": (
-        "All documents in the queue are already downloaded.\n\n"
-        "Add more links or remove finished items to download them again."
-    ),
     "gui.no_runnable_selected": (
         "Select one or more queued, failed or cancelled items to download.\n\n"
         "Finished documents are already saved."
     ),
-    "gui.need_link_info": "Add at least one Scribd link first.",
     "gui.shared_folder_error": (
         "Could not create the shared output folder:\n{path}\n\n{error}"
     ),
@@ -397,24 +396,15 @@ TRANSLATIONS = {
     "gui.resume": "Resume",
     "gui.paused_log": "Paused — no new documents will start until you resume.",
     "gui.resumed_log": "Resumed — continuing with queued documents.",
-    "gui.paused_status": (
-        "Paused — running downloads will finish, then no new documents start"
-    ),
     "gui.cancel_this_document": "Cancel this document",
     "gui.cancel_selected": "Cancel selected",
     "gui.worker_unexpected": "Unexpected error: {error}",
-    "gui.downloading_status": (
-        "Downloading {count} document(s)… up to {parallel} at a time"
-    ),
     "gui.saved_log": (
         "[{id}] Saved: {path}  ({pages} pages, {size:.1f} MB, {elapsed:.0f}s)"
     ),
     "gui.cancelled_log": "[{id}] Cancelled.",
     "gui.failed_log": "[{id}] Failed: {error}",
     "gui.cancelled_status": "Cancelled",
-    "gui.cancelled_status_note": (
-        "Cancelled — {saved} of {total} saved before cancelling"
-    ),
     "gui.cancelled_summary_log": (
         "Cancelled: {saved} saved, {cancelled} cancelled, {failed} failed."
     ),

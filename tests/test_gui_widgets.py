@@ -156,6 +156,7 @@ def _check_workspace(directory, language, theme, dpi):
         root.update()
         assert app.tree.winfo_rooty() >= view.winfo_rooty()
         _check_queue_actions(app, root)
+        _check_run_counts(app)
     finally:
         i18n.set_language(previous)
         root.destroy()
@@ -231,3 +232,35 @@ def _check_start_scope(app, root):
         assert app.tasks[-1].url.endswith("/999")
         assert app.links_text.get("1.0", "end-1c") == "needs editing"
         app.clear_draft_btn.invoke()
+
+
+def _check_run_counts(app):
+    # Exclude the cancelled row from this run even though it remains in the queue.
+    app.run_task_ids = [2, 3, 4]
+    for task in app.tasks[1:]:
+        task.status = "Pending"
+    app.item_cancel_events = {key: threading.Event() for key in app.run_task_ids}
+    app._set_busy(True)
+    app._handle_item_status(2, "start")
+    app._handle_item_progress(3, 25, "page")
+    app.toggle_pause()
+    app._handle_batch_progress(-1)
+    assert float(app.progress["value"]) == 0
+    assert app.status_label.cget("text") == i18n.t(
+        "gui.run_paused", active=2, waiting=1, saved=0, failed=0, cancelled=0
+    )
+    app._handle_item_result(2, BatchDownloadItem("456", ".", error="fixture"))
+    assert app.status_label.cget("text") == i18n.t(
+        "gui.run_paused", active=1, waiting=1, saved=0, failed=1, cancelled=0
+    )
+    app.toggle_pause()
+    app._handle_item_result(3, BatchDownloadItem("789", ".", cancelled=True))
+    app._handle_item_result(4, BatchDownloadItem("999", ".", error="fixture"))
+    app._handle_batch_progress(110)
+    assert app.status_label.cget("text") == i18n.t(
+        "gui.run_counts", active=0, waiting=0, saved=0, failed=2, cancelled=1
+    )
+    assert app.percent_label.cget("text") == i18n.t("gui.processed", percent=100)
+    app.cancel_download()
+    app._handle_batch_progress(100)
+    assert app.status_label.cget("text").startswith(i18n.t("gui.cancelling"))

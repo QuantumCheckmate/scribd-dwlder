@@ -136,6 +136,9 @@ identifies the interpreter and gives the matching `python -m pip` command.
    items stay in the queue. Up to two documents download at the same time, each
    with its own status and progress in the queue, plus an overall progress bar.
    **Download Selected** leaves the draft unchanged.
+   **Batch processed** gives each document equal weight. It reaches 100% when
+   the run is accounted for, including failures and cancellations. Check the
+   saved count for successful PDFs. Active and waiting counts cover only this run.
 4. Double-click a finished item to open its PDF, or use **Open PDF** /
    **Open Folder** for the selected item. Double-clicking an item that is not
    finished opens the folder chooser for it. Right-click any queue row for a
