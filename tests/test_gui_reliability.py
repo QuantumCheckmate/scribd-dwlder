@@ -11,6 +11,7 @@ from scribd_dwlder import gui_state
 from scribd_dwlder.core import DownloadError, DownloadOptions
 from scribd_dwlder.gui import application as gui
 from scribd_dwlder.gui import controller
+from scribd_dwlder.models import BatchDownloadItem, BatchDownloadSummary, DownloadResult
 
 
 class Variable:
@@ -51,6 +52,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._pdf_operation_busy = False
         app._pdf_operation_id = 0
         app._run_id = 0
+        app.item_cancel_events = {}
         app._closing = False
         app._poll_after_id = "old-poll"
         return app
@@ -83,18 +85,114 @@ class GuiReliabilityTests(unittest.TestCase):
         self.root.after.assert_not_called()
         self.assertIsNone(app._poll_after_id)
 
+    def test_live_results_before_last_job_and_no_duplicate_summary(self):
+        app = self.make_gui()
+        app.busy = True
+        app.paused = False
+        app.cancel_event = threading.Event()
+        app.run_parallel = 1
+        app.run_task_ids = [41, 56, 80]
+        app.item_cancel_events = {i: threading.Event() for i in app.run_task_ids}
+        app.tasks = [gui_state.QueueTask(i, str(i * 10)) for i in app.run_task_ids]
+        app.tree = mock.Mock()
+        app.tree.selection.return_value = ("56",)
+        app.tree.identify_row.return_value = "56"
+        app.progress = {}
+        app.status_label = app.percent_label = mock.Mock()
+        app._refresh_task_row = app._update_queue_controls = mock.Mock()
+        app._update_footer_buttons = app._set_status_key = mock.Mock()
+        app._append_log_key = mock.Mock()
+        app._append_log = app._append_log_factory = mock.Mock()
+        app._after_batch_complete = mock.Mock()
+        app._set_busy = mock.Mock(side_effect=lambda value: setattr(app, "busy", value))
+        third_started = threading.Event()
+        release = threading.Event()
+
+        def download(url, folder, **kwargs):
+            if url.endswith("410"):
+                kwargs["progress"](25, "Looking for pages")
+                raise DownloadError("Sample error")
+            if url.endswith("800"):
+                third_started.set()
+                if not release.wait(10):
+                    raise DownloadError("timed out waiting for test")
+            path = folder / (url.split("/")[-1] + ".pdf")
+            path.write_bytes(b"fixture")
+            return DownloadResult(path, "Sample", 4, 1.0, 4, 0)
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch("scribd_dwlder.core.download_document", side_effect=download),
+            mock.patch.object(gui, "_open_path") as opened,
+            mock.patch.object(gui.messagebox, "showwarning") as warning,
+        ):
+            worker = threading.Thread(target=app._worker, args=(
+                [(t.id, t.url, None, None) for t in app.tasks], folder,
+                DownloadOptions(max_parallel=1), app.cancel_event, threading.Event(),
+                dict(app.item_cancel_events), app._run_id,
+            ))
+            worker.start()
+            try:
+                self.assertTrue(third_started.wait(10))
+                app._dispatch_events()
+                failed, saved, running = app.tasks
+                self.assertEqual((failed.status, failed.error), ("Failed", "Sample error"))
+                self.assertEqual((saved.status, saved.page_count), ("Done", 4))
+                self.assertGreater(saved.size_mb, 0)
+                self.assertEqual(running.status, "Running")
+                self.assertEqual(list(app.item_cancel_events), [80])
+                self.assertTrue(app.busy)
+                warning.assert_not_called()
+                app._open_pdf()
+                app._on_tree_double_click(mock.Mock(y=5))
+                self.assertEqual(opened.call_args_list, [mock.call(Path(folder) / "560.pdf")] * 2)
+                late = BatchDownloadItem("bad", folder, error="stale")
+                app.queue.put(gui_state.ItemResultEvent(-1, 80, late))
+                app.queue.put(gui_state.ItemResultEvent(0, 56, late))
+                app.queue.put(gui_state.ItemProgressEvent(0, 56, 23, "late"))
+                app._dispatch_events()
+                self.assertEqual((saved.status, running.status), ("Done", "Running"))
+            finally:
+                release.set()
+                worker.join(10)
+            self.assertFalse(worker.is_alive())
+            app._dispatch_events()
+            warning.assert_called_once()
+            self.assertFalse(app.busy)
+            self.assertEqual(app.tasks[2].status, "Done")
+            logged = [call.args[0] for call in app._append_log_key.call_args_list]
+            self.assertEqual(logged.count("gui.saved_log"), 2)
+            self.assertEqual(logged.count("gui.failed_log"), 1)
+
+    def test_summary_recovers_a_missed_result_after_cancel_request(self):
+        app = self.make_gui()
+        app.tasks = [gui_state.QueueTask(41, "123", status="Cancelled")]
+        app.run_task_ids = [41]
+        app.item_cancel_events = {41: threading.Event()}
+        app.item_cancel_events[41].set()
+        app._set_busy = app._refresh_task_row = mock.Mock()
+        app._update_queue_controls = app._update_footer_buttons = mock.Mock()
+        app.status_label = app._append_log_key = mock.Mock()
+        result = DownloadResult(Path("saved.pdf"), "Saved", 1, 0.1, 1, 0)
+        item = BatchDownloadItem("123", ".", result=result)
+        app._handle_batch_done(BatchDownloadSummary([item], 0.1, cancelled=True))
+        self.assertEqual(app.tasks[0].status, "Done")
+        self.assertEqual(app.last_pdf, result.path)
+        self.assertEqual(app.item_cancel_events, {})
+
     def test_worker_tags_every_batch_event_with_run_id(self) -> None:
         app = self.make_gui()
         summary = object()
 
-        def download(_jobs, _folder, **kwargs):
+        def download(_operation, _jobs, _folder, **kwargs):
             kwargs["item_progress"](1, 25.0, "working")
             kwargs["status"](1, "working")
             kwargs["log"](1, "log line")
             kwargs["progress"](1, 1, 25.0, "working")
+            kwargs["item_result"](1, BatchDownloadItem("123", "output", error="sample"))
             return summary
 
-        with mock.patch("scribd_dwlder.core.download_documents", side_effect=download):
+        with mock.patch("scribd_dwlder.batch.schedule", side_effect=download):
             app._worker(
                 [(41, "https://www.scribd.com/document/123", None, None)],
                 str(Path("output")),
@@ -115,6 +213,7 @@ class GuiReliabilityTests(unittest.TestCase):
                 gui_state.ItemStatusEvent,
                 gui_state.LogEvent,
                 gui_state.BatchProgressEvent,
+                gui_state.ItemResultEvent,
                 gui_state.BatchDoneEvent,
             ],
         )

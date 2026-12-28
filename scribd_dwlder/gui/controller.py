@@ -18,6 +18,7 @@ from ..gui_state import (
     BatchEvent,
     BatchProgressEvent,
     ItemProgressEvent,
+    ItemResultEvent,
     ItemStatusEvent,
     LogEvent,
     PdfOperationDoneEvent,
@@ -29,6 +30,7 @@ from ..gui_state import (
 from ..i18n import t
 from ..models import (
     APP_NAME,
+    BatchDownloadItem,
     BatchDownloadSummary,
     CancelledError,
     DownloadError,
@@ -546,6 +548,9 @@ class QueueController:
                 )
             )
 
+        def item_result(index: int, item: BatchDownloadItem) -> None:
+            self.queue.put(ItemResultEvent(run_id, index_to_task[index], item))
+
         def log(index: int, message: str) -> None:
             self.queue.put(
                 LogEvent(
@@ -567,9 +572,11 @@ class QueueController:
 
         try:
             # Load the network and PDF libraries on the worker, outside Tk startup.
-            from ..core import download_documents
+            from ..batch import schedule
+            from ..core import download_document
 
-            summary = download_documents(
+            summary = schedule(
+                download_document,
                 jobs,
                 shared_folder,
                 options=options,
@@ -580,6 +587,7 @@ class QueueController:
                 cancel_event=cancel,
                 pause_event=pause,
                 item_cancel_events=item_cancel_events,
+                item_result=item_result,
             )
             self.queue.put(BatchDoneEvent(run_id=run_id, summary=summary))
         except CancelledError:
@@ -623,6 +631,8 @@ class QueueController:
                         )
                     elif isinstance(event, ItemStatusEvent):
                         self._handle_item_status(event.task_id, event.message)
+                    elif isinstance(event, ItemResultEvent):
+                        self._handle_item_result(event.task_id, event.item)
                     elif isinstance(event, LogEvent):
                         self._append_log(event.message)
                     elif isinstance(event, BatchProgressEvent):
@@ -719,8 +729,64 @@ class QueueController:
         self.item_cancel_events = {}
         self.worker = None
 
+    def _handle_item_result(self, task_id: int, item: BatchDownloadItem) -> None:
+        # The cancellation map contains exactly the unresolved jobs in this run.
+        if task_id not in self.item_cancel_events:
+            return
+        task = self.task_by_id.get(task_id)
+        if task is None:
+            return
+        self._apply_item_result(task, item)
+        self.item_cancel_events.pop(task_id, None)
+        self._update_queue_controls()
+
+    def _apply_item_result(self, task: QueueTask, item: BatchDownloadItem) -> None:
+        if item.ok and item.result is not None:
+            path = Path(item.result.path)
+            task.status = "Done"
+            task.progress = 100.0
+            task.message = "Done"
+            task.result_path = path
+            task.error = None
+            task.page_count = item.result.page_count
+            try:
+                task.size_mb = path.stat().st_size / (1024 * 1024)
+            except OSError:
+                task.size_mb = 0.0
+            self.last_pdf = path
+            self._refresh_task_row(task)
+            self._append_log_key(
+                "gui.saved_log",
+                tag="success",
+                id=task.id,
+                path=path,
+                pages=task.page_count,
+                size=task.size_mb,
+                elapsed=item.result.elapsed,
+            )
+        elif item.cancelled:
+            already_cancelled = task.status == "Cancelled"
+            task.status = "Cancelled"
+            task.message = "Cancelled"
+            task.error = None
+            self._refresh_task_row(task)
+            if not already_cancelled:
+                self._append_log_key(
+                    "gui.cancelled_log", tag="muted", id=task.id
+                )
+        else:
+            task.status = "Failed"
+            task.message = "Failed"
+            task.error = item.error or t("gui.unknown_error")
+            self._refresh_task_row(task)
+            err_text = task.error.strip()
+            self._append_log_key(
+                "gui.failed_log", tag="error", id=task.id, error=err_text
+            )
+
     def _handle_batch_done(self, summary: BatchDownloadSummary) -> None:
         run_ids = list(self.run_task_ids)
+        unresolved = set(self.item_cancel_events)
         self._finalize_running_tasks()
         self._set_busy(False)
 
@@ -730,48 +796,8 @@ class QueueController:
             if task is None:
                 continue
             run_tasks.append(task)
-            if item.ok and item.result is not None:
-                path = Path(item.result.path)
-                task.status = "Done"
-                task.progress = 100.0
-                task.message = "Done"
-                task.result_path = path
-                task.error = None
-                task.page_count = item.result.page_count
-                try:
-                    task.size_mb = path.stat().st_size / (1024 * 1024)
-                except OSError:
-                    task.size_mb = 0.0
-                self.last_pdf = path
-                self._refresh_task_row(task)
-                self._append_log_key(
-                    "gui.saved_log",
-                    tag="success",
-                    id=task.id,
-                    path=path,
-                    pages=task.page_count,
-                    size=task.size_mb,
-                    elapsed=item.result.elapsed,
-                )
-            elif item.cancelled:
-                already_cancelled = task.status == "Cancelled"
-                task.status = "Cancelled"
-                task.message = "Cancelled"
-                task.error = None
-                self._refresh_task_row(task)
-                if not already_cancelled:
-                    self._append_log_key(
-                        "gui.cancelled_log", tag="muted", id=task.id
-                    )
-            else:
-                task.status = "Failed"
-                task.message = "Failed"
-                task.error = item.error or t("gui.unknown_error")
-                self._refresh_task_row(task)
-                err_text = task.error.strip()
-                self._append_log_key(
-                    "gui.failed_log", tag="error", id=task.id, error=err_text
-                )
+            if task_id in unresolved:
+                self._apply_item_result(task, item)
 
         succeeded = len(summary.succeeded)
         failed = len(summary.failed)

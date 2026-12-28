@@ -9,8 +9,8 @@
 | Step | Deliverable | State | Commit |
 |---|---|---|---|
 | A01 | Establish the review baseline and working agreement | Done | cfb52dc |
-| A02 | Deliver a result for every scheduled document | Done | — |
-| A03 | Apply each result on the Tk thread as soon as it arrives | Pending | — |
+| A02 | Deliver a result for every scheduled document | Done | 21d67f9 |
+| A03 | Apply each result on the Tk thread as soon as it arrives | Done | — |
 | A04 | Separate queue-wide retry from cancelled work | Pending | — |
 | A05 | Preview input and preserve rejected drafts | Pending | — |
 | A06 | Make download scope explicit before starting | Pending | — |
@@ -60,3 +60,9 @@
 - The four new cases failed before the callback existed. They now cover early failure, success before the next job, invalid destinations, cancelled work, shutdown and input order. 29 focused tests passed. Public API unchanged.
 - Full and extracted Windows suites passed 415 tests and 144 subtests each. Ruff, mypy, 73% branch-inclusive coverage, wheel, installed modules and CLI passed.
 - Retention dependency for E02 confirmed from RESTORE.md. The 1.0.0 ZIP under dist/windows is the base for a unique development overlay. Preserve that ZIP and the documented relative path along with both local archives.
+
+### A03 · Live GUI outcomes · December 28, 2026
+
+- Reproduced the original stale Running state before applying the GUI fix. The gated three-job regression now exposes the failure and opens the successful file by button and double-click before the final job finishes. It also checks late progress, duplicate results, old run IDs and single summary logging. A separate case exercises fallback after a missed result.
+- The worker subscribes directly to the internal scheduler using the same core document operation as the CLI. All row changes remain on the Tk thread. Public signatures and the serialized queue are unchanged.
+- 40 focused tests and 13 subtests passed. Full and extracted Windows suites each passed 417 tests and 144 subtests. Ruff, mypy, wheel and installed CLI passed. Branch-inclusive coverage reached 75%.

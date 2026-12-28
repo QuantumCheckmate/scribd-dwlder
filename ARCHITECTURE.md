@@ -45,8 +45,8 @@ flowchart TD
     GUI --> VIEW["gui.widgets + gui.themes"]
     GUI --> STATE["gui_state.QueueState and typed events"]
     GUI --> SETTINGS["Atomic JSON settings and queue"]
-    GUI --> CONTROLLER["Queue controller"] --> BATCH["download_documents()"]
-    CLI --> BATCH
+    GUI --> CONTROLLER["Queue controller"] --> SCHEDULE
+    CLI --> BATCH["download_documents()"]
 
     BATCH --> SCHEDULE["batch.schedule"] --> DOCUMENT["core.download_document"]
     DOCUMENT --> METADATA["network + parsing"]
@@ -88,7 +88,10 @@ flowchart TD
 ### GUI
 
 - Tk widgets are owned by the Tk main thread.
-- One outer worker thread invokes the core batch API.
+- One outer worker thread supplies the core document operation to the internal
+  scheduler. Its result callback maps each job index to a stable queue row.
+  The Tk thread applies each outcome once and retires the row's cancellation
+  event. The ordered summary fills any missing results before notifying users.
 - Core callbacks place events on a `queue.Queue`; the Tk thread polls it every 80 ms.
 - Every batch has a monotonically increasing run ID. Events from old runs are discarded.
 - Global cancellation, per-item cancellation, and pause use `threading.Event` objects.

@@ -352,7 +352,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._update_footer_buttons()
 
     def _on_tree_double_click(self, event):
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy:
             return "break"
         iid = self.tree.identify_row(event.y)
         if not iid:
@@ -375,7 +375,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                     )
             else:
                 self._show_missing_pdf(task.result_path)
-        else:
+        elif not self.busy:
             self.tree.selection_set(iid)
             self.tree.focus(iid)
             self._set_selected_folder()

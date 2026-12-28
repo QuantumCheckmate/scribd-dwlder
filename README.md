@@ -135,6 +135,8 @@ identifies the interpreter and gives the matching `python -m pip` command.
    finished opens the folder chooser for it. Right-click any queue row for a
    menu with download, folder, name and remove actions.
 
+Each row updates as soon as its document finishes. You can open a saved PDF
+with **Open PDF** or by double-clicking its row while other downloads continue.
 If one document fails (for example a removed or mistyped link), the other
 documents continue. Failed items are marked in red, the reason is shown in the
 Activity panel, and a summary lists them when the batch ends. Failed or

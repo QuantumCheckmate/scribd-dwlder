@@ -13,7 +13,7 @@ from .models import DownloadError
 from .parsing import normalize_scribd_url
 
 if TYPE_CHECKING:
-    from .core import BatchDownloadSummary
+    from .models import BatchDownloadItem, BatchDownloadSummary
 
 
 TASK_STATUSES = ("Pending", "Running", "Done", "Failed", "Cancelled")
@@ -252,6 +252,12 @@ class ItemStatusEvent(BatchEvent):
 
 
 @dataclass(frozen=True)
+class ItemResultEvent(BatchEvent):
+    task_id: int
+    item: BatchDownloadItem
+
+
+@dataclass(frozen=True)
 class LogEvent(BatchEvent):
     message: str
 
@@ -303,6 +309,7 @@ class PdfOperationErrorEvent(PdfOperationEvent):
 BatchWorkerEvent = (
     ItemProgressEvent
     | ItemStatusEvent
+    | ItemResultEvent
     | LogEvent
     | BatchProgressEvent
     | BatchDoneEvent
