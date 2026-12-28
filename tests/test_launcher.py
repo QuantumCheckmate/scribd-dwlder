@@ -200,8 +200,11 @@ class LauncherTests(unittest.TestCase):
                 self.assertEqual(probe.read_text(encoding="utf-8"), "0")
             else:
                 self.assertFalse(probe.exists(), "the direct launch should skip interpreter probes")
-            self.assertEqual(
-                Path(launched_interpreter), interpreter_dir / "pythonw.exe",
+            expected = interpreter_dir / "pythonw.exe"
+            # Windows may return a long path for the same file found via an 8.3 path.
+            self.assertTrue(
+                Path(launched_interpreter).samefile(expected),
+                f"Expected {expected}, but launched {launched_interpreter}",
             )
 
     def test_tk_failure_uses_native_windows_fallback_before_stderr(self) -> None:
