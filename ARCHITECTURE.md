@@ -88,6 +88,10 @@ flowchart TD
 ### GUI
 
 - Tk widgets are owned by the Tk main thread.
+- Draft parsing is local. The GUI reviews input against a snapshot of queued
+  document IDs and retains unmatched lines in the text editor. Only accepted
+  normalized links become queue entries. The public link extractor returns
+  the ordered list of unique links as before.
 - One outer worker thread supplies the core document operation to the internal
   scheduler. Its result callback maps each job index to a stable queue row.
   The Tk thread applies each outcome once and retires the row's cancellation

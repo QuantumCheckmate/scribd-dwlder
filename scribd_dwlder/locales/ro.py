@@ -237,6 +237,8 @@ TRANSLATIONS = {
     "cli.merged": "Unite {count} PDF-uri în: {path}",
     "cli.pages_saved": "Pagini {spec} salvate în: {path}",
     "gui.language": "Limbă:",
+    "gui.import_summary": "Adăugate: {added} · Duplicate: {duplicates} · Rânduri de verificat: {rejected}",
+    "gui.clear_draft": "Șterge textul",
     "gui.subtitle": (
         "Lipește unul sau mai multe linkuri Scribd și salvează-le ca PDF-uri "
         "de înaltă calitate."

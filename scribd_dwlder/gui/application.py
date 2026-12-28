@@ -231,14 +231,21 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _paste_links(self) -> None:
         try:
-            clip = self.root.clipboard_get().strip()
+            clip = self.root.clipboard_get()
         except Exception:
             clip = ""
-        if not clip:
+        if not clip.strip():
             return
-        current = self.links_text.get("1.0", "end").strip()
-        self.links_text.delete("1.0", "end")
-        self.links_text.insert("1.0", (current + "\n" + clip).strip() if current else clip)
+        self._append_draft(clip)
+
+    def _append_draft(self, text: str) -> None:
+        # Preserve existing draft text and keep the insertion undoable as a unit.
+        current = self.links_text.get("1.0", "end-1c")
+        separator = "\n" if current and not current.endswith("\n") else ""
+        self.links_text.edit_separator()
+        self.links_text.insert("end", separator + text.rstrip("\r\n"))
+        self.links_text.edit_separator()
+        self.links_text.see("end")
         self.links_text.focus_set()
 
     def _browse_advanced_browser(self) -> None:
@@ -312,7 +319,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 parent=self.root,
             )
             return
-        links = list(dict.fromkeys(extract_scribd_links(text)))
+        links = extract_scribd_links(text)
         name = os.path.basename(path)
         if not links:
             messagebox.showwarning(
@@ -320,14 +327,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 t("gui.file_no_links", name=name),
                 parent=self.root,
             )
-            return
-        current = self.links_text.get("1.0", "end").strip()
-        loaded = "\n".join(links)
-        self.links_text.delete("1.0", "end")
-        self.links_text.insert(
-            "1.0", (current + "\n" + loaded).strip() if current else loaded
-        )
-        self.links_text.focus_set()
+            if not text.strip():
+                return
+        self._append_draft(text)
         self._append_log_key(
             "gui.links_loaded_log", tag="muted", count=len(links), name=name
         )

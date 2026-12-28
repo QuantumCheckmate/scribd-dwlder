@@ -237,6 +237,8 @@ TRANSLATIONS = {
     "cli.merged": "{count} PDF fusionnés dans : {path}",
     "cli.pages_saved": "Pages {spec} enregistrées dans : {path}",
     "gui.language": "Langue :",
+    "gui.import_summary": "Ajouts : {added} · Doublons : {duplicates} · Lignes à vérifier : {rejected}",
+    "gui.clear_draft": "Effacer la saisie",
     "gui.subtitle": (
         "Collez un ou plusieurs liens Scribd et enregistrez-les en PDF de "
         "haute qualité."

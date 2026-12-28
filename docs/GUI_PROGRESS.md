@@ -11,8 +11,8 @@
 | A01 | Establish the review baseline and working agreement | Done | cfb52dc |
 | A02 | Deliver a result for every scheduled document | Done | 21d67f9 |
 | A03 | Apply each result on the Tk thread as soon as it arrives | Done | 8f4e5a5 |
-| A04 | Separate queue-wide retry from cancelled work | Done | — |
-| A05 | Preview input and preserve rejected drafts | Pending | — |
+| A04 | Separate queue-wide retry from cancelled work | Done | ed921b8 |
+| A05 | Preview input and preserve rejected drafts | Done | — |
 | A06 | Make download scope explicit before starting | Pending | — |
 | A07 | Show processed work and live outcome counts | Pending | — |
 | A08 | Verify the reliability checkpoint | Pending | — |
@@ -73,3 +73,9 @@
 - Retry failed and Restart cancelled have independent eligibility and counts. Cancel selected appears while busy. All four translations and pause, resume, cancellation and late-save handling are covered. Download All retains its previous scope until A06.
 - Local Windows full suite passed 419 tests and 144 subtests. Distribution validation, Ruff and mypy passed. Coverage reached 76%. Real Tk cases exercised counts, confirmed cancellation, late progress and re-enabling controls in each language.
 - Early local housekeeping removed three redundant extracted 1.3.1 test bundles after verifying all 3,712 files against the corresponding checksummed ZIPs (700,428,262 bytes). The three ZIPs remain in the original build/release-1.3.1-9d5f877 subdirectories. Re-extract source/dist/windows into extracted, github-candidate into its extracted directory and public-a683f3aa into its unpacked directory as needed. Nested checkout, tool environments, older archives and personal data were preserved. E02 remains pending for final retirement.
+
+### A05 · Draft review · December 28, 2026
+
+- [A04 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52337372068) passed. The remote branch matched ed921b8. No incoming main changes.
+- Text import and explicit Paste preserve unfinished lines and spaces. The parser recognizes whole-line numeric IDs, handles surrounding prose and counts duplicates by document ID across the queue and draft. Tk tests include mixed and entirely invalid UTF-8 BOM files, Ctrl+Enter, Clear input and the translated summary.
+- Full Windows suite passed 420 tests and 144 subtests. Ruff, mypy and distribution validation passed. One parallel coverage run saw an unmapped button in the French 120 DPI test. The standalone coverage rerun passed at 76%. Keep checking this case with isolated Tk runs.

@@ -211,6 +211,8 @@ TRANSLATIONS = {
     "cli.pages_saved": "Saved pages {spec} to: {path}",
     # ---- GUI ----
     "gui.language": "Language:",
+    "gui.import_summary": "{added} added · {duplicates} duplicates · {rejected} lines to review",
+    "gui.clear_draft": "Clear input",
     "gui.subtitle": (
         "Paste one or more Scribd links and save them as high-quality PDFs."
     ),

@@ -6,6 +6,7 @@ import html as html_mod
 import json
 import math
 import re
+from dataclasses import dataclass
 
 from .htmlsafe import is_safe_scribd_url, sanitize_page_html
 from .i18n import t
@@ -57,25 +58,43 @@ def extract_scribd_links(text: str) -> list[str]:
     Accepts one or more links separated by whitespace/newlines and also bare
     numeric document ids (when a whole line is just the id).
     """
-    raw = text or ""
-    found: list[str] = []
-    seen_ids: set[str] = set()
-    for line in raw.splitlines():
+    return review_links(text).links
+
+
+@dataclass
+class LinkReview:
+    links: list[str]
+    duplicates: int
+    rejected: list[str]
+
+
+def review_links(text: str, existing: set[str] | None = None) -> LinkReview:
+    """Count duplicate occurrences and retain lines without any recognized document."""
+    seen = set(existing or ())
+    review = LinkReview([], 0, [])
+    for line in (text or "").splitlines():
         candidate = line.strip()
-        if re.fullmatch(r"\d{3,}", candidate):
-            if candidate not in seen_ids:
-                seen_ids.add(candidate)
-                found.append(f"https://www.scribd.com/document/{candidate}")
+        if not candidate:
             continue
-        for match in _SCRIBD_LINK_RE.finditer(line):
+        if re.fullmatch(r"\d{3,}", candidate):
+            tokens = [candidate]
+        else:
+            tokens = [match.group(0).rstrip(").,;]}") for match in _SCRIBD_LINK_RE.finditer(line)]
+        recognized = False
+        for token in tokens:
             try:
-                url, doc_id = normalize_scribd_url(match.group(0).rstrip(").,;]}"))
+                url, doc_id = normalize_scribd_url(token)
             except DownloadError:
                 continue
-            if doc_id not in seen_ids:
-                seen_ids.add(doc_id)
-                found.append(url)
-    return found
+            recognized = True
+            if doc_id in seen:
+                review.duplicates += 1
+            else:
+                seen.add(doc_id)
+                review.links.append(url)
+        if not recognized:
+            review.rejected.append(line)
+    return review
 
 
 _ADD_PAGE_RE = re.compile(r"docManager\.addPage\(\s*\{(.*?)\}\s*\);", re.S)

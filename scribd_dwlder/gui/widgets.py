@@ -60,6 +60,7 @@ class WidgetMixin:
         self.language_label.configure(text=t("gui.language"))
         self.links_heading_label.configure(text=t("gui.links_heading"))
         self.load_links_btn.configure(text=t("gui.load_links"))
+        self.clear_draft_btn.configure(text=t("gui.clear_draft"))
         self.paste_btn.configure(text=t("gui.paste"))
         self.add_btn.configure(text=t("gui.add_queue"))
         self.links_hint_label.configure(text=t("gui.links_hint"))
@@ -275,7 +276,11 @@ class WidgetMixin:
             text=t("gui.load_links"),
             command=commands._load_links,
         )
-        self.load_links_btn.grid(row=0, column=1, sticky="e")
+        self.clear_draft_btn = ttk.Button(
+            links_header, text=t("gui.clear_draft"), command=commands._clear_draft
+        )
+        self.clear_draft_btn.grid(row=0, column=1, padx=(0, 6))
+        self.load_links_btn.grid(row=0, column=2, sticky="e")
 
         links_row = self._card_frame(source)
         links_row.grid(row=1, column=0, sticky="ew", pady=(8, 5))
@@ -1001,6 +1006,7 @@ class WidgetMixin:
         set_enabled(self.add_btn, idle)
         set_enabled(self.paste_btn, idle)
         set_enabled(self.load_links_btn, idle)
+        set_enabled(self.clear_draft_btn, idle)
         set_enabled(self.browse_btn, idle)
         set_enabled(self.download_selected_btn, idle and has_runnable)
         set_enabled(self.set_folder_btn, idle and has_editable)

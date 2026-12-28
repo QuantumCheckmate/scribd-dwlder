@@ -61,6 +61,20 @@ def test_normalize_scribd_url_rejects_invalid_or_lookalike_urls(raw):
         normalize_scribd_url(raw)
 
 
+def test_review_links_tracks_duplicates_rejected_lines_and_prose():
+    from scribd_dwlder.parsing import review_links
+
+    existing = {"123"}
+    draft = review_links(
+        "123\n456\nNext (https://ro.scribd.com/doc/456/title), www.scribd.com/doc/789.\n"
+        "bad link\n\n 123 456\nhttps://scribd.com/doc/oops", existing,
+    )
+    assert draft.links == ["https://www.scribd.com/document/456", "https://www.scribd.com/doc/789"]
+    assert draft.duplicates == 2
+    assert draft.rejected == ["bad link", " 123 456", "https://scribd.com/doc/oops"]
+    assert existing == {"123"}
+
+
 def test_extract_scribd_links_normalizes_orders_and_deduplicates():
     text = """First: (https://www.scribd.com/doc/111111/First),
 https://ro.scribd.com/document/222222/Second?secret=x#top

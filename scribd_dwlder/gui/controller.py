@@ -37,7 +37,7 @@ from ..models import (
     DownloadJob,
     DownloadOptions,
 )
-from ..parsing import extract_scribd_links, normalize_scribd_url
+from ..parsing import review_links
 
 
 class QueueController:
@@ -115,32 +115,19 @@ class QueueController:
         return restored
 
     def _add_links_from_box(self, clear: bool = True, silent: bool = False) -> int:
-        text = self.links_text.get("1.0", "end").strip()
-        if not text:
+        text = self.links_text.get("1.0", "end-1c")
+        if not text.strip():
             return 0
-        links = extract_scribd_links(text)
-        if not links:
+        review = review_links(text, self.queue_state.document_ids())
+        if not review.links and not review.duplicates:
             if not silent:
                 messagebox.showwarning(
-                    t("gui.no_links_title"),
-                    t("gui.no_links_message"),
-                    parent=self.root,
+                    t("gui.no_links_title"), t("gui.no_links_message"), parent=self.root,
                 )
             return 0
-        # Preserve all historical records. A new paste indexes the current
-        # queue once, so removing the last copy automatically permits re-add.
-        existing = self.queue_state.document_ids()
-        added = 0
         shared = self._shared_folder_text()
-        for url in links:
-            document_id = normalize_scribd_url(url)[1]
-            if document_id in existing:
-                self._append_log_key(
-                    "gui.skipped_duplicate", tag="muted", url=url
-                )
-                continue
+        for url in review.links:
             task = self.queue_state.add(url)
-            existing.add(document_id)
             iid = str(task.id)
             self.tree.insert(
                 "",
@@ -156,21 +143,29 @@ class QueueController:
                 ),
                 tags=("pending",),
             )
-            added += 1
-        if clear and added:
+        added = len(review.links)
+        if clear:
+            self.links_text.edit_separator()
             self.links_text.delete("1.0", "end")
-        if added:
-            self._update_queue_controls()
-            self._update_footer_buttons()
-            if added == 1:
-                self._append_log_key("gui.added_one")
-            else:
-                self._append_log_key("gui.added_many", count=added)
-            count = len(self.tasks)
-            self._set_status_key("gui.queue_count_status", count=count)
-            if hasattr(self, "workspace_view"):
-                self.root.after_idle(self._show_queue)
+            if review.rejected:
+                self.links_text.insert("1.0", "\n".join(review.rejected))
+                self.links_text.focus_set()
+            self.links_text.edit_separator()
+        counts = {"added": added, "duplicates": review.duplicates, "rejected": len(review.rejected)}
+        self._append_log_key("gui.import_summary", **counts)
+        self._set_status_key("gui.import_summary", **counts)
+        self._update_queue_controls()
+        if added and not review.rejected and hasattr(self, "workspace_view"):
+            self.root.after_idle(self._show_queue)
         return added
+
+    def _clear_draft(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        self.links_text.edit_separator()
+        self.links_text.delete("1.0", "end")
+        self.links_text.edit_separator()
+        self.links_text.focus_set()
 
     def _add_links_clicked(self) -> None:
         if self.busy or self._pdf_operation_busy:

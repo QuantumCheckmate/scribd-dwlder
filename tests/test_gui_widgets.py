@@ -47,10 +47,29 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
         app._set_busy(False)
         assert app._advanced_options().workers == 4
         assert app.tree.item("1", "values")[-2] == i18n.t("gui.queued")
+        source = tmp_path / "items.txt"
+        source.write_text("123\n789\n789\nbad link", encoding="utf-8-sig")
+        with mock.patch.object(gui.filedialog, "askopenfilename", return_value=str(source)):
+            app._load_links()
+        app._on_links_ctrl_enter()
+        assert app.links_text.get("1.0", "end-1c") == "bad link"
+        assert app.status_label.cget("text") == i18n.t(
+            "gui.import_summary", added=1, duplicates=2, rejected=1
+        )
+        app.clear_draft_btn.invoke()
+        assert not app.links_text.get("1.0", "end-1c")
+        source.write_text("  check this  \n", encoding="utf-8-sig")
+        with mock.patch.object(root, "clipboard_get", return_value="  unfinished"):
+            app._paste_links()
+        with mock.patch.object(gui.filedialog, "askopenfilename", return_value=str(source)), \
+                mock.patch.object(gui.messagebox, "showwarning") as warning:
+            app._load_links()
+            warning.assert_called_once()
+        assert app.links_text.get("1.0", "end-1c") == "  unfinished\n  check this  "
         app._on_close()
         saved = json.loads(config.read_text(encoding="utf-8"))
         assert saved["language"] == "fr" and saved["theme"] == "light"
-        assert len(saved["queue"]) == 2
+        assert len(saved["queue"]) == 3
     finally:
         i18n.set_language(previous)
         try:

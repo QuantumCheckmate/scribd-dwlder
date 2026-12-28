@@ -109,7 +109,11 @@ identifies the interpreter and gives the matching `python -m pip` command.
 1. Paste one or more Scribd links into **Document links** (one per line or
    separated by spaces). **Paste** reads links from your clipboard, and
    **Add to queue** (or `Ctrl+Enter`) puts them in the queue. Links that are
-   already queued are skipped.
+   already queued are skipped. Put each numeric ID on its own line.
+   Adding links reports how many were added, how many duplicates were skipped
+   and how many lines still need review. Lines without a recognized document
+   stay in the box. Edit them or choose **Clear input** to discard the draft.
+   A line containing a valid link is accepted even if it includes prose.
 2. Choose a **Shared save folder** for the queue (defaults to your Downloads
    folder). To save a document somewhere else, select it in the queue and click
    **Set folder…**; **Use shared** switches it back to the shared folder.
