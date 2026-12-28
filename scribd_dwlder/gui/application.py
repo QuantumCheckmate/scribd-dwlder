@@ -12,13 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
 from .. import settings as settings_store
-from ..core import (
-    APP_NAME,
-    DownloadOptions,
-    default_download_dir,
-    extract_scribd_links,
-    sanitize_filename,
-)
+from ..filesystem import default_download_dir, sanitize_filename
 from ..gui_state import (
     RUNNABLE_STATUSES,
     QueueState,
@@ -32,6 +26,8 @@ from ..i18n import (
     t,
 )
 from ..i18n import set_language as set_ui_language
+from ..models import APP_NAME, DownloadOptions
+from ..parsing import extract_scribd_links
 from .controller import QueueController
 from .themes import DEFAULT_THEME, THEMES, ThemeMixin
 from .widgets import DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, WidgetMixin

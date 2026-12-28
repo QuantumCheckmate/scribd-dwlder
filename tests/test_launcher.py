@@ -17,6 +17,20 @@ import run
 
 
 class LauncherTests(unittest.TestCase):
+    def test_gui_startup_does_not_load_download_or_pdf_libraries(self) -> None:
+        subprocess.run(
+            [sys.executable, "-c", (
+                "import sys, run\n"
+                "from scribd_dwlder import gui\n"
+                "gui.main = lambda: None\n"
+                "assert run.main() == 0\n"
+                "heavy = {'scribd_dwlder.core', 'pymupdf', 'requests', 'curl_cffi', 'PIL'}\n"
+                "assert not heavy.intersection(sys.modules), heavy.intersection(sys.modules)\n"
+            )],
+            check=True,
+            timeout=30,
+        )
+
     def test_vbs_probe_requires_runtime_imports(self) -> None:
         launcher = Path(__file__).parents[1] / "Scribd Downloader.vbs"
         probe = re.search(r'^checkCode = "([^"\n]+)"', launcher.read_text(), re.M)[1]
@@ -63,15 +77,10 @@ class LauncherTests(unittest.TestCase):
         show.assert_called_once_with("install tk")
 
     def test_other_missing_packages_keep_requirements_instructions(self) -> None:
-        original_import = builtins.__import__
-
-        def fake_import(name, *args, **kwargs):
-            if name == "scribd_dwlder.gui":
-                raise ModuleNotFoundError("No module named 'pymupdf'", name="pymupdf")
-            return original_import(name, *args, **kwargs)
-
         with (
-            mock.patch("builtins.__import__", side_effect=fake_import),
+            mock.patch.object(
+                run, "find_spec", side_effect=lambda name: None if name == "pymupdf" else True,
+            ),
             mock.patch.object(run, "_show_startup_error"),
             mock.patch.object(run, "_translate", return_value="install package") as translate,
         ):

@@ -7,14 +7,12 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
-from ..core import (
-    APP_NAME,
-)
 from ..gui_state import (
     RUNNABLE_STATUSES,
     QueueTask,
 )
 from ..i18n import LANGUAGES, t
+from ..models import APP_NAME
 from .themes import FONT_FAMILY, MONO_FONT
 
 MIN_WINDOW_WIDTH = 840

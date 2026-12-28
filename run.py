@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import traceback
+from importlib.util import find_spec
 
 
 def _translate(key: str, **kwargs) -> str:
@@ -82,6 +83,13 @@ def _show_startup_error(message: str) -> None:
         pass
 
 
+def _check_packages() -> None:
+    """Keep startup diagnostics without loading the download and PDF libraries."""
+    for name in ("curl_cffi", "pymupdf", "requests", "urllib3", "PIL"):
+        if find_spec(name) is None:
+            raise ModuleNotFoundError(f"No module named '{name}'", name=name)
+
+
 def main() -> int:
     if sys.version_info < (3, 10):
         version = ".".join(str(part) for part in sys.version_info[:3])
@@ -91,6 +99,8 @@ def main() -> int:
         return 1
     try:
         from scribd_dwlder.gui import main as gui_main
+
+        _check_packages()
     except ModuleNotFoundError as exc:
         key = (
             "run.missing_tkinter"

@@ -94,7 +94,7 @@ class GuiReliabilityTests(unittest.TestCase):
             kwargs["progress"](1, 1, 25.0, "working")
             return summary
 
-        with mock.patch.object(controller, "download_documents", side_effect=download):
+        with mock.patch("scribd_dwlder.core.download_documents", side_effect=download):
             app._worker(
                 [(41, "https://www.scribd.com/document/123", None, None)],
                 str(Path("output")),

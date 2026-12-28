@@ -10,19 +10,6 @@ import traceback
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
-from ..core import (
-    APP_NAME,
-    BatchDownloadSummary,
-    CancelledError,
-    DownloadError,
-    DownloadJob,
-    DownloadOptions,
-    download_documents,
-    extract_pdf_pages,
-    extract_scribd_links,
-    merge_pdfs,
-    normalize_scribd_url,
-)
 from ..gui_state import (
     RUNNABLE_STATUSES,
     BatchCancelledEvent,
@@ -40,6 +27,15 @@ from ..gui_state import (
     QueueTask,
 )
 from ..i18n import t
+from ..models import (
+    APP_NAME,
+    BatchDownloadSummary,
+    CancelledError,
+    DownloadError,
+    DownloadJob,
+    DownloadOptions,
+)
+from ..parsing import extract_scribd_links, normalize_scribd_url
 
 
 class QueueController:
@@ -570,6 +566,9 @@ class QueueController:
             )
 
         try:
+            # Load the network and PDF libraries on the worker, outside Tk startup.
+            from ..core import download_documents
+
             summary = download_documents(
                 jobs,
                 shared_folder,
@@ -1054,11 +1053,13 @@ class QueueController:
         )
         if not chosen:
             return
-        self._start_pdf_operation(
-            "merge",
-            lambda: merge_pdfs(paths, chosen),
-            {"count": len(paths)},
-        )
+
+        def merge() -> Path:
+            from ..pdf import merge_pdfs
+
+            return merge_pdfs(paths, chosen)
+
+        self._start_pdf_operation("merge", merge, {"count": len(paths)})
 
 
     def _export_pages(self) -> None:
@@ -1094,8 +1095,10 @@ class QueueController:
         )
         if not chosen:
             return
-        self._start_pdf_operation(
-            "pages",
-            lambda: extract_pdf_pages(source, chosen, spec),
-            {"spec": spec},
-        )
+
+        def export() -> Path:
+            from ..pdf import extract_pdf_pages
+
+            return extract_pdf_pages(source, chosen, spec)
+
+        self._start_pdf_operation("pages", export, {"spec": spec})
