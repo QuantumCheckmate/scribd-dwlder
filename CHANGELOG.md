@@ -3,6 +3,23 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Download queued starts pending documents. Add & download includes new links
+  with a live count. Use Download Selected, Retry failed or Restart cancelled
+  to explicitly restart previous attempts. CLI and Python defaults are unchanged.
+- Batch processed measures the share of work accounted for. The current run
+  shows saved, failed, cancelled, active and waiting counts, including while paused.
+
+### Fixed
+
+- Open a completed PDF or inspect a failed row while other documents are still
+  running. Cancellation requests remain visible until the worker responds.
+- Keep unmatched lines from pasted and imported text, count duplicates and
+  prevent unusable drafts from starting unrelated queued downloads.
+
 ## [1.3.1] - 2026-12-28
 
 ### Changed

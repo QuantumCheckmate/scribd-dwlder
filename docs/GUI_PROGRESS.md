@@ -14,8 +14,8 @@
 | A04 | Separate queue-wide retry from cancelled work | Done | ed921b8 |
 | A05 | Preview input and preserve rejected drafts | Done | 32e2e8b |
 | A06 | Make download scope explicit before starting | Done | 59f975c |
-| A07 | Show processed work and live outcome counts | Done | — |
-| A08 | Verify the reliability checkpoint | Pending | — |
+| A07 | Show processed work and live outcome counts | Done | 0b3bba1 |
+| A08 | Verify the reliability checkpoint | Done | — |
 | B01 | Separate queue presentation from task identity | Pending | — |
 | B02 | Collapse input after successful intake | Pending | — |
 | B03 | Allocate space to the queue and resize Activity | Pending | — |
@@ -92,3 +92,10 @@
 - [A06 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52353301947) passed. Verified the remote SHA. The original paused label failed the new two-finishing, one-waiting scenario.
 - The meter now identifies processed work. Counts reflect transitions in this run alone. Percentage events preserve pause and cancellation messages. Terminal summaries include failed and cancelled outcomes and the idle dispatcher ignores stray progress. Removed obsolete status translations.
 - 64 focused tests with 11 subtests passed. Full and extracted Windows runs each passed 420 tests and 144 subtests. Ruff, mypy, coverage at 76%, package and installed CLI checks passed. Real Tk assertions include a selection-only run, pause, zero remaining work, progress bounds and 100% with no successes.
+
+### A08 · Reliability checkpoint · December 28, 2026
+
+- The new real Tk fixture drives the scheduler through a mixed paste, double start, early error and saved PDF, pause, mixed cancellation, late events, retry and deferred close. The final settings contain exactly the four expected rows. No live downloads, desktop file opens or real clipboard access.
+- Windows 3.12 full and extracted suites passed 421 tests and 144 subtests each. Ruff, mypy, branch-inclusive coverage at 78%, installed CLI, wheel and source checks passed. After a sandbox denial for a hard link, all 44 required-browser, Tk, launcher, public-contract and CLI checks plus 36 subtests passed outside the sandbox.
+- Compared fresh source archives for cfb52dc and 0b3bba1. Median import through withdrawn Tk idle was 526 ms and 539 ms respectively, five alternating measurements after a warmup. One candidate sample reached 1580 ms. The sample is too noisy for a speed claim. Heavy libraries stayed unloaded. Public contract tests, models, CLI and core sources match A01. The baseline app opened and resaved a temporary copy of four queue states, theme, language and overrides unchanged.
+- Keep the checkpoint on the working branch. The new GUI start scope warrants a minor release. No tag, frozen release build or publication at this checkpoint. Check the integrated Actions result before starting the next checkpoint.

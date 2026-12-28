@@ -264,3 +264,112 @@ def _check_run_counts(app):
     app.cancel_download()
     app._handle_batch_progress(100)
     assert app.status_label.cget("text").startswith(i18n.t("gui.cancelling"))
+
+
+def test_download_lifecycle(tmp_path, monkeypatch):
+    """Real Tk, scheduler and event queue with no network or desktop actions."""
+    from scribd_dwlder.gui_state import BatchProgressEvent, ItemProgressEvent
+    from scribd_dwlder.models import CancelledError, DownloadError, DownloadResult
+
+    config = tmp_path / "settings.json"
+    monkeypatch.setenv("SCRIBD_CONFIG_PATH", str(config))
+    previous = i18n.get_language()
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        pytest.skip("No Tk display")
+    root.withdraw()
+    started = threading.Event()
+    release = threading.Event()
+    retrying = threading.Event()
+    stop = threading.Event()
+    calls = []
+    worker = None
+
+    def download(url, folder, **kwargs):
+        number = url.split("/")[-1]
+        calls.append(number)
+        kwargs["progress"](25, "fixture")
+        if number == "111":
+            if len(calls) == 1:
+                raise DownloadError("fixture failure")
+            retrying.set()
+            assert stop.wait(10) and kwargs["cancel_event"].is_set()
+            raise CancelledError("stopped")
+        if number == "333":
+            started.set()
+            assert release.wait(10)
+        path = folder / f"{number}.pdf"
+        path.write_bytes(b"fixture")
+        return DownloadResult(path, "Sample", 2, 0.5, 2, 0)
+
+    try:
+        with (
+            mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"),
+            mock.patch("scribd_dwlder.core.download_document", side_effect=download),
+            mock.patch.object(gui, "_open_path") as opened,
+            mock.patch.object(gui.messagebox, "showwarning"),
+            mock.patch.object(gui.messagebox, "showinfo"),
+            mock.patch.object(gui.messagebox, "askyesno", return_value=True),
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+            app.shared_folder_var.set(str(tmp_path))
+            app.parallel_var.set("1")
+            app.links_text.insert("1.0", "111\n222\n333\n444\n444\nfix me")
+            root.update()
+            app.download_btn.invoke()
+            worker = app.worker
+            assert worker and started.wait(10)
+            app.start_download()
+            assert worker is app.worker
+            app._dispatch_events()
+            assert [row.status for row in app.tasks] == ["Failed", "Done", "Running", "Pending"]
+            assert app.links_text.get("1.0", "end-1c") == "fix me"
+            app.tree.selection_set("2")
+            app._on_tree_select()
+            app.open_pdf_btn.invoke()
+            assert opened.call_args.args[0].samefile(tmp_path / "222.pdf")
+            app.pause_btn.invoke()
+            app.tree.selection_set("1", "2", "4")
+            app._on_tree_select()
+            app.cancel_selected_btn.invoke()
+            release.set()
+            worker.join(10)
+            assert not worker.is_alive()
+            app._dispatch_events()
+            assert not app.busy
+            assert [row.status for row in app.tasks] == ["Failed", "Done", "Done", "Cancelled"]
+            assert float(app.progress["value"]) == 100
+            old_run = app._run_id
+            app.queue.put(BatchProgressEvent(old_run, 12, 1, 4, "late"))
+            app._dispatch_events()
+            assert float(app.progress["value"]) == 100
+            app.retry_failed_btn.invoke()
+            worker = app.worker
+            assert worker and retrying.wait(10)
+            app.queue.put(ItemProgressEvent(old_run, 1, 99, "late"))
+            app._dispatch_events()
+            assert app.tasks[0].progress == 25
+            assert app.run_task_ids == [1]
+            app._on_close()
+            assert app._closing and not app._destroyed
+            stop.set()
+            worker.join(10)
+            assert not worker.is_alive()
+            app._dispatch_events()
+            assert app._destroyed and app._poll_after_id is None
+            assert calls == ["111", "222", "333", "111"]
+            records = json.loads(config.read_text(encoding="utf-8"))["queue"]
+            assert [r["status"] for r in records] == ["Cancelled", "Done", "Done", "Cancelled"]
+    finally:
+        release.set()
+        stop.set()
+        if worker:
+            worker.join(10)
+        i18n.set_language(previous)
+        try:
+            root.destroy()
+        except gui.tk.TclError:
+            pass
