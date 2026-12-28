@@ -8,8 +8,8 @@
 
 | Step | Deliverable | State | Commit |
 |---|---|---|---|
-| A01 | Establish the review baseline and working agreement | Done | — |
-| A02 | Deliver a result for every scheduled document | Pending | — |
+| A01 | Establish the review baseline and working agreement | Done | cfb52dc |
+| A02 | Deliver a result for every scheduled document | Done | — |
 | A03 | Apply each result on the Tk thread as soon as it arrives | Pending | — |
 | A04 | Separate queue-wide retry from cancelled work | Pending | — |
 | A05 | Preview input and preserve rejected drafts | Pending | — |
@@ -53,3 +53,10 @@
 - Initial sandbox run blocked a hard link, a junction and Windows Script Host. Full Windows rerun passed 411 tests and 144 subtests. Ruff passed. Mypy 1.18.2 from the existing build/typecheck-tools passed all six configured modules. Coverage run with branch measurement passed at 73% on Windows. Data kept in ignored build/.coverage-gui.
 - Distribution validation passed the extracted source suite (411 tests, 144 subtests), wheel contents, installed modules and CLI. See the review for the earlier 92-test focused run and layout measurements. No external document downloads.
 - Inventory for E02, in MiB rounded. Local release-1.3.1-9d5f877 uses 1861, startup-verification 165, checkpoint-1.2.3 17, dist/windows 527 and dist/local-archive 110. The latter contains restore notes and two recovery archives. Size alone does not establish that output is redundant. No blanket deletion. Keep active records in docs until closeout.
+
+### A02 · Scheduler results · December 28, 2026
+
+- A01 pushed and matched the remote SHA. [Tests on cfb52dc](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52326766284) passed. All 36 tracker entries match the plan and relative links resolve.
+- The four new cases failed before the callback existed. They now cover early failure, success before the next job, invalid destinations, cancelled work, shutdown and input order. 29 focused tests passed. Public API unchanged.
+- Full and extracted Windows suites passed 415 tests and 144 subtests each. Ruff, mypy, 73% branch-inclusive coverage, wheel, installed modules and CLI passed.
+- Retention dependency for E02 confirmed from RESTORE.md. The 1.0.0 ZIP under dist/windows is the base for a unique development overlay. Preserve that ZIP and the documented relative path along with both local archives.

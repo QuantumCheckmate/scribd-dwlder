@@ -97,6 +97,11 @@ flowchart TD
 
 ### Core
 
+- The internal scheduler can report each final outcome to an optional observer
+  on the scheduling thread. It sends a one-based index and the corresponding
+  summary item outside the progress lock, including validation failures and
+  cancelled work. Completion order may differ from the input-ordered summary.
+  The public batch API retains its existing signature.
 - The batch executor bounds the number of active documents (`max_parallel`, default 2).
 - Each document uses bounded executors for page bodies and images (`workers`, default 8).
 - Queued futures are cancelled on shutdown, and running futures are joined before temporary state is cleaned or a terminal summary is returned.

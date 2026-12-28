@@ -6,7 +6,7 @@ import os
 import threading
 import time
 import traceback
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
@@ -76,7 +76,15 @@ def schedule(
     cancel_event: threading.Event | None = None,
     pause_event: threading.Event | None = None,
     item_cancel_events: dict[int, threading.Event] | None = None,
+    *,
+    item_result: Callable[[int, BatchDownloadItem], None] | None = None,
 ) -> BatchDownloadSummary:
+    """Publish final outcomes on the scheduling thread, then return them in input order.
+
+    The optional internal observer receives the one-based job index and the
+    same item used in the summary. It must treat the item as read-only.
+    """
+    publish = item_result or _noop
     options = options or DownloadOptions()
     progress = progress or _noop
     log = log or _noop
@@ -139,6 +147,7 @@ def schedule(
             items[index] = BatchDownloadItem(
                 url=job.url, output_dir=target_text, error=errors[index]
             )
+            publish(index, items[index])
         else:
             items[index] = BatchDownloadItem(url=job.url, output_dir=target_text)
             if job.output_dir is None and resolved_default is not None:
@@ -302,6 +311,7 @@ def schedule(
                             output_dir=str(target),
                             cancelled=True,
                         )
+                        publish(index, items[index])
                         continue
                     log(index, t("batch.starting_log", url=url))
                     status(index, t("batch.starting_status"))
@@ -335,6 +345,7 @@ def schedule(
                         output_dir=str(target),
                         cancelled=True,
                     )
+                    publish(index, items[index])
                 if not remaining_live:
                     continue
                 # Paused with no active download: wait for resume or cancel.
@@ -356,6 +367,7 @@ def schedule(
                         output_dir=items[index].output_dir,
                         error=t("batch.unexpected_error", error=exc),
                     )
+                publish(index, items[index])
     finally:
         executor.shutdown(wait=True, cancel_futures=True)
 
@@ -374,12 +386,14 @@ def schedule(
                 output_dir=items[index].output_dir,
                 error=t("batch.unexpected_error", error=exc),
             )
+        publish(index, items[index])
 
     if cancel.is_set():
         for idx, item in items.items():
             if item.result is None and item.error is None and not item.cancelled:
                 item.cancelled = True
                 finish_progress(idx)
+                publish(idx, item)
 
     summary = BatchDownloadSummary(
         items=[items[i] for i in range(1, total_jobs + 1)],
