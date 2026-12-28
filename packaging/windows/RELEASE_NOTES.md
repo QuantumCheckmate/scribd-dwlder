@@ -1,22 +1,16 @@
-## v1.3.0 Compatibility and maintainability
+## v1.3.1 Faster Windows startup
 
-- Existing commands, Python 3.10 support, download defaults, queue format and output naming are unchanged. The GUI still starts through run.py, the VBS launcher or python -m scribd_dwlder.gui.
-- Windows package checks now verify both themes, the native notice files and offline PDF output. Unknown nested libraries fail packaging.
-
-### Internal changes
-
-- Keep the public scribd_dwlder, scribd_dwlder.core and scribd_dwlder.gui entry points. Private helpers moved into modules for parsing, transfers, assets, rendering, storage, PDF operations and scheduling. The GUI separates controls, themes and worker events from window lifetime.
-- Check public call signatures, callback types, branch coverage, installed imports and generated PDFs during development.
+- Double-clicking the VBScript launcher no longer flashes a console window during Python checks.
+- The launcher can open the GUI directly with the first Python installation on PATH. It still checks alternate installations when needed. In five trials per build on one Windows PC, median launch time fell from 2.47 seconds before the startup optimizations to 1.73 seconds afterward.
+- The GUI loads download and PDF libraries when you first use those features. This also reduces startup work for the bundled Windows executable.
 
 ### Upgrade and rollback
 
-1. Finish active work and close the app. Copy settings.json and keep the previous installation. Existing PDFs need no conversion.
-2. Extract the complete Windows ZIP into a new folder or install the new source package in a separate environment. Start it and check the saved queue, language and destinations. No settings migration is required.
-3. To roll back, close 1.3.0 and reopen v1.2.3. Use the saved settings copy if needed. Set SCRIBD_CONFIG_PATH to a copy to test recovery without touching current settings.
+1. Close the app and keep a copy of your settings file and previous installation.
+2. Extract the complete Windows ZIP into a new folder or update your source checkout. Your settings, queue and existing PDFs need no conversion.
+3. To roll back, close 1.3.1 and reopen v1.3.0. Restore the settings copy if needed.
 
-Windows may retain browser cache files after profile reuse. Automated checks use generated documents. Live site compatibility remains unverified.
-
-See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.3.0/CHANGELOG.md) for details.
+See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.3.1/CHANGELOG.md) for details.
 
 ## Windows installation
 

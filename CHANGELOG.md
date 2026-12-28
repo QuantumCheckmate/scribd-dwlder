@@ -3,7 +3,7 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.3.1] - 2026-12-28
 
 ### Changed
 
@@ -12,6 +12,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Hide the console window during Python checks when opening the GUI from the Windows VBScript launcher.
+
+### Upgrade and rollback
+
+1. Close the app and keep a copy of your settings file and previous installation.
+2. Extract the complete Windows ZIP into a new folder, or update your source checkout and reopen the VBScript launcher. Existing settings, queues and PDFs need no conversion.
+3. To roll back, close 1.3.1 and reopen v1.3.0. Restore the settings copy if needed.
 
 ## [1.3.0] - 2026-12-27
 
