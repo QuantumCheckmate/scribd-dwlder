@@ -5,6 +5,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Open the Windows GUI faster by skipping the separate Python check on a normal launch and loading download and PDF libraries on first use.
+
 ### Fixed
 
 - Hide the console window during Python checks when opening the GUI from the Windows VBScript launcher.

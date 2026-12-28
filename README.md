@@ -99,12 +99,12 @@ launcher falls back to stderr where available. Missing Tkinter has specific
 installation guidance, and the Windows launcher has a native error-dialog
 fallback for `pythonw`.
 
-The VBScript launcher checks `python` and then `py -3` in the background for Python 3.10+,
-Tkinter, and all runtime dependencies. It prefers the matching `pythonw.exe`
-beside the selected interpreter. It therefore uses an environment where the packages are
-actually installed rather than always selecting the newest Python. If none is
-complete, the fallback error identifies the exact interpreter and gives the
-matching `python -m pip` command.
+The VBScript launcher starts with the `pythonw.exe` beside the first `python.exe`
+on PATH, when available. If that environment is missing Python 3.10+, Tkinter,
+or a required package, it checks `python` and `py -3` in the background. The
+launcher checks that packages can be found. The app loads the download and PDF
+libraries when you first use them. If a package is missing, the error dialog
+identifies the interpreter and gives the matching `python -m pip` command.
 
 1. Paste one or more Scribd links into **Document links** (one per line or
    separated by spaces). **Paste** reads links from your clipboard, and

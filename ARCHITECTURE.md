@@ -10,13 +10,13 @@ The application has no server, account database, telemetry service, or backgroun
 
 | Component | Role |
 | --- | --- |
-| `Scribd Downloader.vbs` | Tests `python` then `py -3` and starts the GUI with the matching windowless interpreter when available. |
+| `Scribd Downloader.vbs` | Starts the GUI with the first PATH installation's `pythonw.exe` when available. Falls back to checking `python` and `py -3`. |
 | `run.py` | GUI bootstrap, Python-version checks, dependency/Tkinter diagnostics, and startup error display. |
 | `scribd_dwlder/__main__.py` | Runs the CLI through `python -m scribd_dwlder`. |
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
 | gui/application.py | Window lifetime, preferences, dialogs, polling timer and final close. |
 | gui/widgets.py and gui/themes.py | Responsive layout, commands, palettes, platform fonts and translated labels. |
-| gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. |
+| gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. Workers load the download and PDF libraries on demand. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |
 | core.py | Public compatibility imports and one document context for preparation, assets, rendering and publication. |
