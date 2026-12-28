@@ -98,6 +98,38 @@ Function StartInterpreter(ByVal interpreter)
     StartInterpreter = (Err.Number = 0)
 End Function
 
+Function FindPathPythonw()
+    Dim folder, pythonPath
+    FindPathPythonw = ""
+    ' Match the first PATH installation of python.exe and its windowless sibling.
+    For Each folder In Split(scriptDir & ";" & shell.ExpandEnvironmentStrings("%PATH%"), ";")
+        folder = Replace(Trim(folder), """", "")
+        If folder <> "" Then
+            pythonPath = fso.BuildPath(folder, "python.exe")
+            If fso.FileExists(pythonPath) Then
+                pythonPath = fso.BuildPath(folder, "pythonw.exe")
+                If fso.FileExists(pythonPath) Then FindPathPythonw = pythonPath
+                Exit Function
+            End If
+        End If
+    Next
+End Function
+
+Sub TryPathPythonw()
+    Dim pythonPath, exitCode
+    pythonPath = FindPathPythonw()
+    If pythonPath = "" Then Exit Sub
+
+    ' On a normal launch, run.py validates its environment and opens the GUI
+    ' in this process. If Python cannot run the app, try the probes below.
+    On Error Resume Next
+    exitCode = shell.Run("""" & pythonPath & """ """ & runPy & """ --try-environment", 0, True)
+    If Err.Number = 0 Then
+        If exitCode = 0 Then WScript.Quit 0
+        If exitCode = 3 Then WScript.Quit 1
+    End If
+End Sub
+
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
 runPy = fso.BuildPath(scriptDir, "run.py")
 
@@ -107,6 +139,7 @@ If Not fso.FileExists(runPy) Then
 End If
 
 shell.CurrentDirectory = scriptDir
+TryPathPythonw
 
 Dim consoleCommands, launcherArgs
 Dim checkCode, candidate, started, interpreterPath, firstPath, healthyPath
@@ -118,7 +151,7 @@ started = False
 
 ' Check the actual environment before launching. The newest Python is not
 ' necessarily the one where the user installed the dependencies.
-checkCode = "import sys; from pathlib import Path; Path(sys.argv[1]).write_text(sys.executable, encoding='utf-16'); sys.version_info >= (3, 10) or sys.exit(1); import tkinter; import curl_cffi; import pymupdf; import requests; import PIL"
+checkCode = "import sys; from pathlib import Path; Path(sys.argv[1]).write_text(sys.executable, encoding='utf-16'); sys.version_info >= (3, 10) or sys.exit(1); import tkinter, run; run._check_packages()"
 
 Function ProbeInterpreter(ByVal executable, ByRef interpreter)
     Dim probeFile, output, command, returnCode

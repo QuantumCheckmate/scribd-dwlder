@@ -31,7 +31,7 @@ class LauncherTests(unittest.TestCase):
             timeout=30,
         )
 
-    def test_vbs_probe_requires_runtime_imports(self) -> None:
+    def test_vbs_probe_reports_interpreter_even_when_packages_are_missing(self) -> None:
         launcher = Path(__file__).parents[1] / "Scribd Downloader.vbs"
         probe = re.search(r'^checkCode = "([^"\n]+)"', launcher.read_text(), re.M)[1]
         with tempfile.TemporaryDirectory() as temporary:
@@ -53,6 +53,22 @@ class LauncherTests(unittest.TestCase):
 
         translate.assert_called_once_with("run.unsupported_python", version="3.9.18")
         show.assert_called_once_with("unsupported")
+
+    def test_trial_start_returns_quietly_if_python_or_dependencies_are_missing(self) -> None:
+        with mock.patch.object(run, "_show_startup_error") as show:
+            with mock.patch.object(run.sys, "version_info", (3, 9, 18)):
+                self.assertEqual(run.main(try_environment=True), 2)
+            with mock.patch.object(run, "find_spec", return_value=None):
+                self.assertEqual(run.main(try_environment=True), 2)
+        show.assert_not_called()
+
+    def test_trial_start_reports_a_gui_crash_only_once(self) -> None:
+        with (
+            mock.patch("scribd_dwlder.gui.main", side_effect=RuntimeError("GUI failed")),
+            mock.patch.object(run, "_show_startup_error") as show,
+        ):
+            self.assertEqual(run.main(try_environment=True), 3)
+        show.assert_called_once()
 
     def test_missing_tkinter_has_specific_installation_message(self) -> None:
         original_import = builtins.__import__
@@ -103,15 +119,22 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("-m pip install -r requirements.txt", message)
 
     @unittest.skipUnless(sys.platform == "win32", "requires Windows Script Host")
-    def test_vbs_launches_sibling_of_health_checked_interpreter(self) -> None:
+    def test_vbs_launches_pythonw_directly_or_uses_a_hidden_probe(self) -> None:
+        for retry in (False, True):
+            with self.subTest(retry=retry):
+                self._check_vbs_launch(retry=retry)
+
+    def _check_vbs_launch(self, *, retry: bool) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             installation = root / "Python d'essai é"
             venv.create(installation, with_pip=False)
             interpreter_dir = installation / "Scripts"
-            # Isolate interpreter selection from the host's installed dependencies.
+            # Provide discoverable packages without relying on the host installation.
+            for name in ("curl_cffi", "pymupdf", "requests", "urllib3", "PIL"):
+                (root / f"{name}.py").touch()
             (root / "sitecustomize.py").write_text(
-                "import ctypes, sys, types\n"
+                "import ctypes, sys\n"
                 "from pathlib import Path\n"
                 "if sys.argv[0] == '-c':\n"
                 "    console = ctypes.windll.kernel32.GetConsoleWindow\n"
@@ -119,17 +142,21 @@ class LauncherTests(unittest.TestCase):
                 "    is_visible = ctypes.windll.user32.IsWindowVisible\n"
                 "    is_visible.argtypes = (ctypes.c_void_p,)\n"
                 "    visible = is_visible(console())\n"
-                "    Path('probe.txt').write_text(str(visible), encoding='utf-8')\n"
-                "for name in ('tkinter', 'curl_cffi', 'pymupdf', 'requests', 'PIL'):\n"
-                "    sys.modules[name] = types.ModuleType(name)\n",
+                "    Path('probe.txt').write_text(str(visible), encoding='utf-8')\n",
                 encoding="utf-8",
             )
             marker = root / "launched.txt"
             (root / "run.py").write_text(
                 "import os, sys\nfrom pathlib import Path\n"
-                "Path('launched.tmp').write_text(\n"
-                "    f'{os.getpid()}\\n{os.getppid()}\\n{sys.executable}', encoding='utf-8')\n"
-                "Path('launched.tmp').rename('launched.txt')\n",
+                "from importlib.util import find_spec\n"
+                "def _check_packages():\n"
+                "    assert find_spec('pymupdf') is not None\n"
+                "if __name__ == '__main__':\n"
+                "    if '--try-environment' in sys.argv and os.getenv('TEST_RETRY') == '1':\n"
+                "        sys.exit(2)\n"
+                "    Path('launched.tmp').write_text(\n"
+                "        f'{os.getpid()}\\n{os.getppid()}\\n{sys.executable}', encoding='utf-8')\n"
+                "    Path('launched.tmp').rename('launched.txt')\n",
                 encoding="utf-8",
             )
             launcher = root / "Scribd Downloader.vbs"
@@ -137,6 +164,7 @@ class LauncherTests(unittest.TestCase):
             environment = os.environ.copy()
             environment["PATH"] = str(interpreter_dir) + os.pathsep + environment["PATH"]
             environment["PYTHONPATH"] = str(root)
+            environment["TEST_RETRY"] = str(int(retry))
 
             result = subprocess.run(
                 ["wscript", "//b", str(launcher)],
@@ -167,7 +195,11 @@ class LauncherTests(unittest.TestCase):
                         self.assertEqual(kernel32.WaitForSingleObject(handle, 15000), 0)
                     finally:
                         kernel32.CloseHandle(handle)
-            self.assertEqual((root / "probe.txt").read_text(encoding="utf-8"), "0")
+            probe = root / "probe.txt"
+            if retry:
+                self.assertEqual(probe.read_text(encoding="utf-8"), "0")
+            else:
+                self.assertFalse(probe.exists(), "the direct launch should skip interpreter probes")
             self.assertEqual(
                 Path(launched_interpreter), interpreter_dir / "pythonw.exe",
             )

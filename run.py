@@ -90,8 +90,13 @@ def _check_packages() -> None:
             raise ModuleNotFoundError(f"No module named '{name}'", name=name)
 
 
-def main() -> int:
+def main(*, try_environment: bool = False) -> int:
+    # The VBS launcher retries interpreter selection if its first Python cannot
+    # run the app. A distinct exit code avoids showing an error dialog twice.
+    error_shown = 3 if try_environment else 1
     if sys.version_info < (3, 10):
+        if try_environment:
+            return 2
         version = ".".join(str(part) for part in sys.version_info[:3])
         _show_startup_error(
             _translate("run.unsupported_python", version=version)
@@ -102,6 +107,8 @@ def main() -> int:
 
         _check_packages()
     except ModuleNotFoundError as exc:
+        if try_environment:
+            return 2
         key = (
             "run.missing_tkinter"
             if exc.name in {"tkinter", "_tkinter"}
@@ -110,20 +117,20 @@ def main() -> int:
         _show_startup_error(
             _translate(key, name=exc.name, python=sys.executable)
         )
-        return 1
+        return error_shown
     except Exception:
         _show_startup_error(
             _translate("run.start_failed", details=traceback.format_exc())
         )
-        return 1
+        return error_shown
 
     try:
         gui_main()
     except Exception:
         _show_startup_error(_translate("run.crashed", details=traceback.format_exc()))
-        return 1
+        return error_shown
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(try_environment=sys.argv[1:] == ["--try-environment"]))
