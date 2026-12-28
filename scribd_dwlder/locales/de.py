@@ -1,6 +1,10 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.download_pending": "Warteschlange starten",
+    "gui.add_download": "Hinzufügen und starten",
+    "gui.queued_only": "Nur Warteschlange starten",
+    "gui.draft_preview": "Neu: {new} · Wartend: {pending} · Duplikate: {duplicates} · Zeilen prüfen: {rejected}",
     'image.invalid': 'Ungültiges oder unvollständiges Bild.',
     'doc.missing_page': 'Fehlende Angaben für Seite {page}.',
     'doc.conflicting_page': 'Widersprüchliche Angaben für Seite {page}.',
@@ -262,11 +266,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Temporäre Dateien behalten",
     "gui.paste": "Einfügen",
     "gui.add_queue": "Zur Warteschlange",
-    "gui.links_hint": (
-        "Füge mehrere Links auf einmal ein (einer pro Zeile oder durch "
-        "Leerzeichen getrennt). Jedes Element in der Warteschlange kann den "
-        "gemeinsamen Ordner oder einen eigenen Ordner verwenden."
-    ),
+    "gui.links_hint": "Links einfügen oder eine numerische ID pro Zeile eingeben · Strg+Eingabe zum Hinzufügen",
     "gui.shared_folder": "Gemeinsamer Speicherordner",
     "gui.browse": "Durchsuchen…",
     "gui.set_folder": "Ordner…",
@@ -280,7 +280,6 @@ TRANSLATIONS = {
     "gui.col_filename": "Dateiname",
     "gui.col_status": "Status",
     "gui.col_progress": "Fortschritt",
-    "gui.download_all": "Alle herunterladen",
     "gui.download_selected": "Auswahl herunterladen",
     "gui.download_this_document": "Dieses Dokument herunterladen",
     "gui.cancel": "Alle abbrechen",
@@ -331,10 +330,7 @@ TRANSLATIONS = {
     "gui.filetype_pdf": "PDF-Dateien",
     "gui.filetype_all": "Alle Dateien",
     "gui.activity": "Aktivität",
-    "gui.ready_status": (
-        "Bereit — füge oben Links ein, füge sie zur Warteschlange hinzu und "
-        "klicke auf Alle herunterladen."
-    ),
+    "gui.ready_status": "Füge zum Start einen Scribd-Link ein.",
     "gui.ready_log": (
         "Bereit. Füge oben einen oder mehrere Scribd-Links ein und klicke "
         "dann auf Zur Warteschlange."
@@ -371,10 +367,7 @@ TRANSLATIONS = {
         "{count} Element(e) der Warteschlange aus der letzten Sitzung "
         "wiederhergestellt."
     ),
-    "gui.queue_count_status": (
-        "{count} Element(e) in der Warteschlange — klicke auf Alle "
-        "herunterladen, um zu starten."
-    ),
+    "gui.queue_count_status": "Warteschlange · {count} Dokumente",
     "gui.removed_items": "{count} Element(e) aus der Warteschlange entfernt.",
     "gui.cleared_items": "{count} Element(e) aus der Warteschlange gelöscht.",
     "gui.queue_cleared": "Warteschlange geleert.",

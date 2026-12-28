@@ -1,6 +1,10 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.download_pending": "Télécharger la file",
+    "gui.add_download": "Ajouter et télécharger",
+    "gui.queued_only": "Télécharger uniquement la file",
+    "gui.draft_preview": "Nouveaux : {new} · En attente : {pending} · Doublons : {duplicates} · Lignes à vérifier : {rejected}",
     'image.invalid': 'Image incorrecte ou incomplète.',
     'doc.missing_page': 'Métadonnées manquantes pour la page {page}.',
     'doc.conflicting_page': 'Données contradictoires pour la page {page}.',
@@ -264,11 +268,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Conserver les fichiers temporaires",
     "gui.paste": "Coller",
     "gui.add_queue": "Ajouter à la file",
-    "gui.links_hint": (
-        "Collez plusieurs liens à la fois (un par ligne ou séparés par des "
-        "espaces). Chaque élément de la file peut utiliser le dossier partagé "
-        "ou son propre dossier."
-    ),
+    "gui.links_hint": "Collez des liens ou saisissez un identifiant numérique par ligne · Ctrl+Entrée pour ajouter",
     "gui.shared_folder": "Dossier d’enregistrement partagé",
     "gui.browse": "Parcourir…",
     "gui.set_folder": "Dossier…",
@@ -282,7 +282,6 @@ TRANSLATIONS = {
     "gui.col_filename": "Nom du fichier",
     "gui.col_status": "Statut",
     "gui.col_progress": "Progression",
-    "gui.download_all": "Tout télécharger",
     "gui.download_selected": "Télécharger la sélection",
     "gui.download_this_document": "Télécharger ce document",
     "gui.cancel": "Tout annuler",
@@ -332,10 +331,7 @@ TRANSLATIONS = {
     "gui.filetype_pdf": "Fichiers PDF",
     "gui.filetype_all": "Tous les fichiers",
     "gui.activity": "Activité",
-    "gui.ready_status": (
-        "Prêt — collez les liens ci-dessus, ajoutez-les à la file et cliquez "
-        "sur Tout télécharger."
-    ),
+    "gui.ready_status": "Collez un lien Scribd pour commencer.",
     "gui.ready_log": (
         "Prêt. Collez un ou plusieurs liens Scribd ci-dessus, puis cliquez "
         "sur Ajouter à la file."
@@ -371,10 +367,7 @@ TRANSLATIONS = {
     "gui.restored_log": (
         "{count} élément(s) de la file restauré(s) depuis la session précédente."
     ),
-    "gui.queue_count_status": (
-        "{count} élément(s) dans la file — cliquez sur Tout télécharger pour "
-        "commencer."
-    ),
+    "gui.queue_count_status": "File · {count} éléments",
     "gui.removed_items": "{count} élément(s) retiré(s) de la file.",
     "gui.cleared_items": "{count} élément(s) effacé(s) de la file.",
     "gui.queue_cleared": "File vidée.",

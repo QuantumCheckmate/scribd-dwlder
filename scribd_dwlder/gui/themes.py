@@ -164,7 +164,7 @@ class ThemeMixin:
 
     def _style_download_button(self) -> None:
         palette = self._palette()
-        if self.busy:
+        if str(self.download_btn.cget("state")) == "disabled":
             self.download_btn.configure(
                 bg=palette["accent_disabled"],
                 fg="#ffffff",
@@ -516,7 +516,7 @@ class ThemeMixin:
         self._draw_theme_toggle()
 
     def _hover_download(self, entering: bool) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if str(self.download_btn.cget("state")) == "disabled":
             return
         palette = self._palette()
         self.download_btn.configure(

@@ -1,6 +1,10 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.download_pending": "Descarcă din coadă",
+    "gui.add_download": "Adaugă și descarcă",
+    "gui.queued_only": "Descarcă doar din coadă",
+    "gui.draft_preview": "Noi: {new} · În coadă: {pending} · Duplicate: {duplicates} · Rânduri de verificat: {rejected}",
     'image.invalid': 'Imagine nevalidă sau incompletă.',
     'doc.missing_page': 'Lipsesc datele pentru pagina {page}.',
     'doc.conflicting_page': 'Date contradictorii pentru pagina {page}.',
@@ -262,11 +266,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Păstrează fișierele temporare",
     "gui.paste": "Lipește",
     "gui.add_queue": "Adaugă în coadă",
-    "gui.links_hint": (
-        "Lipește mai multe linkuri deodată (câte unul pe rând sau separate "
-        "prin spații). Fiecare element din coadă poate folosi dosarul comun "
-        "sau propriul dosar."
-    ),
+    "gui.links_hint": "Lipește linkuri sau introdu câte un ID numeric pe rând · Ctrl+Enter pentru a adăuga",
     "gui.shared_folder": "Dosar de salvare comun",
     "gui.browse": "Răsfoiește…",
     "gui.set_folder": "Dosar…",
@@ -280,7 +280,6 @@ TRANSLATIONS = {
     "gui.col_filename": "Nume fișier",
     "gui.col_status": "Stare",
     "gui.col_progress": "Progres",
-    "gui.download_all": "Descarcă tot",
     "gui.download_selected": "Descarcă selecția",
     "gui.download_this_document": "Descarcă acest document",
     "gui.cancel": "Anulează tot",
@@ -329,10 +328,7 @@ TRANSLATIONS = {
     "gui.filetype_pdf": "Fișiere PDF",
     "gui.filetype_all": "Toate fișierele",
     "gui.activity": "Activitate",
-    "gui.ready_status": (
-        "Pregătit — lipește linkurile sus, adaugă-le în coadă și apasă "
-        "Descarcă tot."
-    ),
+    "gui.ready_status": "Lipește un link Scribd pentru a începe.",
     "gui.ready_log": (
         "Pregătit. Lipește unul sau mai multe linkuri Scribd sus, apoi "
         "apasă Adaugă în coadă."
@@ -368,9 +364,7 @@ TRANSLATIONS = {
     "gui.restored_log": (
         "Au fost restaurate {count} element(e) din coadă din sesiunea anterioară."
     ),
-    "gui.queue_count_status": (
-        "{count} element(e) în coadă — apasă Descarcă tot pentru a începe."
-    ),
+    "gui.queue_count_status": "Coadă · {count} elemente",
     "gui.removed_items": "S-au eliminat {count} element(e) din coadă.",
     "gui.cleared_items": "S-au golit {count} element(e) din coadă.",
     "gui.queue_cleared": "Coada a fost golită.",

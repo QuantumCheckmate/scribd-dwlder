@@ -126,14 +126,16 @@ identifies the interpreter and gives the matching `python -m pip` command.
    automatic name is used. Click **Default name** (or clear the box in
    **Set name…**) to return to the default at any time, even after setting a
    custom name. For finished items the column shows the actual saved file name.
-3. Click **Download All**. To download only specific items, select one or more
+3. **Download queued** starts pending items. Paste a link and choose
+   **Add & download** to include new documents in one step. The preview shows
+   new, queued, duplicate and unmatched counts. A draft with no new documents
+   disables that action. **Download queued only** keeps the draft for later.
+   To download only specific items, select one or more
    queued, failed or cancelled rows and click **Download Selected** (or
    right-click a single row and choose **Download this document**). Unselected
    items stay in the queue. Up to two documents download at the same time, each
    with its own status and progress in the queue, plus an overall progress bar.
-   If **Document links** still contains text when you click **Download All**,
-   those links are added to the queue and started too; **Download Selected**
-   only downloads the selected rows.
+   **Download Selected** leaves the draft unchanged.
 4. Double-click a finished item to open its PDF, or use **Open PDF** /
    **Open Folder** for the selected item. Double-clicking an item that is not
    finished opens the folder chooser for it. Right-click any queue row for a
@@ -147,7 +149,6 @@ Activity panel, and a summary lists them when the batch ends. Select failed or
 cancelled rows and click **Download Selected** to retry those items.
 **Retry failed** runs all failures in the queue and leaves cancellations alone.
 **Restart cancelled** runs only cancelled rows. Each button shows its count.
-**Download All** includes queued, failed and cancelled documents.
 Use **Remove finished** to clear saved items from the queue. For a mistyped
 link, remove the failed row and add the corrected link.
 
@@ -336,8 +337,8 @@ have the right to download; see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Some documents in a batch failed** – the other documents still finish.
   Failed rows stay in the queue with their error shown in the Activity panel
   (CLI: listed at the end of the results). Fix the folder and select the failed
-  rows and click **Download Selected** (or click **Download All** to retry the
-  whole queue); for a mistyped link, remove the row and add the corrected link
+  rows and click **Download Selected** or use **Retry failed** for all failures.
+  For a mistyped link, remove the row and add the corrected link
   (CLI: rerun with the corrected links).
 - **Output file name** – the document title is used by default. You can choose
   a custom name in the GUI with **Set name…** or in the CLI with `--name`

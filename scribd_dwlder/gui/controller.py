@@ -37,7 +37,7 @@ from ..models import (
     DownloadJob,
     DownloadOptions,
 )
-from ..parsing import review_links
+from ..parsing import LinkReview, review_links
 
 
 class QueueController:
@@ -114,17 +114,24 @@ class QueueController:
             self._set_status_key("gui.queue_count_status", count=len(self.tasks))
         return restored
 
+    def _draft_review(self) -> LinkReview:
+        text = self.links_text.get("1.0", "end-1c")
+        return review_links(text, self.queue_state.document_ids() if text.strip() else None)
+
     def _add_links_from_box(self, clear: bool = True, silent: bool = False) -> int:
         text = self.links_text.get("1.0", "end-1c")
         if not text.strip():
             return 0
-        review = review_links(text, self.queue_state.document_ids())
+        review = self._draft_review()
         if not review.links and not review.duplicates:
             if not silent:
                 messagebox.showwarning(
                     t("gui.no_links_title"), t("gui.no_links_message"), parent=self.root,
                 )
             return 0
+        return self._accept_draft(review, clear)
+
+    def _accept_draft(self, review: LinkReview, clear: bool) -> int:
         shared = self._shared_folder_text()
         for url in review.links:
             task = self.queue_state.add(url)
@@ -302,44 +309,37 @@ class QueueController:
             paths.append(path)
         return paths
 
-    def start_download(self) -> None:
+    def _download_targets(self, *, selected: bool = False) -> list[QueueTask]:
+        if not selected:
+            return [task for task in self.tasks if task.status == "Pending"]
+        ids = {task.id for task in self._selected_tasks()}
+        return [task for task in self.tasks
+                if task.id in ids and task.status in RUNNABLE_STATUSES]
+
+    def start_download(self, *, queued_only: bool = False) -> None:
         if self.busy or self._pdf_operation_busy:
             return
-        box_text = self.links_text.get("1.0", "end").strip()
-        if box_text:
-            added = self._add_links_from_box(clear=True, silent=False)
-            if added == 0 and not any(
-                t.status in RUNNABLE_STATUSES for t in self.tasks
-            ):
-                return
-
-        runnable = [t for t in self.tasks if t.status in RUNNABLE_STATUSES]
-        if not runnable:
-            if self.tasks:
-                messagebox.showinfo(
-                    APP_NAME,
-                    t("gui.all_done_info"),
-                    parent=self.root,
-                )
-            else:
-                messagebox.showinfo(
-                    APP_NAME,
-                    t("gui.need_link_info"),
-                    parent=self.root,
-                )
+        if not queued_only and self.links_text.get("1.0", "end-1c").strip():
+            # Never let an invalid or duplicate-only draft launch unrelated rows.
+            review = self._draft_review()
+            if not review.links:
                 self.links_text.focus_set()
-            return
-        self._start_tasks(runnable)
+                if not review.duplicates:
+                    messagebox.showwarning(
+                        t("gui.no_links_title"), t("gui.no_links_message"), parent=self.root
+                    )
+                return
+            self._accept_draft(review, clear=True)
+        targets = self._download_targets()
+        if targets:
+            self._start_tasks(targets)
+        else:
+            self.links_text.focus_set()
 
     def start_selected_download(self) -> None:
         if self.busy or self._pdf_operation_busy:
             return
-        selected_ids = {task.id for task in self._selected_tasks()}
-        runnable = [
-            task
-            for task in self.tasks
-            if task.id in selected_ids and task.status in RUNNABLE_STATUSES
-        ]
+        runnable = self._download_targets(selected=True)
         if not runnable:
             messagebox.showinfo(
                 APP_NAME,

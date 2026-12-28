@@ -1,6 +1,10 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.download_pending": "Download queued",
+    "gui.add_download": "Add & download",
+    "gui.queued_only": "Download queued only",
+    "gui.draft_preview": "{new} new · {pending} queued · {duplicates} duplicates · {rejected} lines to review",
     'image.invalid': 'Invalid or incomplete image.',
     'doc.missing_page': 'Missing metadata for page {page}.',
     'doc.conflicting_page': 'Conflicting records for page {page}.',
@@ -233,10 +237,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Keep temporary files",
     "gui.paste": "Paste",
     "gui.add_queue": "Add to queue",
-    "gui.links_hint": (
-        "Paste multiple links at once (one per line or separated by spaces). "
-        "Each queued item can use the shared folder or its own folder."
-    ),
+    "gui.links_hint": "Paste links or enter one numeric ID per line · Ctrl+Enter to add",
     "gui.shared_folder": "Shared save folder",
     "gui.browse": "Browse…",
     "gui.set_folder": "Set folder…",
@@ -250,7 +251,6 @@ TRANSLATIONS = {
     "gui.col_filename": "File name",
     "gui.col_status": "Status",
     "gui.col_progress": "Progress",
-    "gui.download_all": "Download All",
     "gui.download_selected": "Download Selected",
     "gui.download_this_document": "Download this document",
     "gui.cancel": "Cancel all",
@@ -299,9 +299,7 @@ TRANSLATIONS = {
     "gui.filetype_pdf": "PDF files",
     "gui.filetype_all": "All files",
     "gui.activity": "Activity",
-    "gui.ready_status": (
-        "Ready — paste links above, add them to the queue and click Download All."
-    ),
+    "gui.ready_status": "Paste a Scribd link to get started.",
     "gui.ready_log": (
         "Ready. Paste one or more Scribd links above, then click Add to queue."
     ),
@@ -334,9 +332,7 @@ TRANSLATIONS = {
     "gui.restored_log": (
         "Restored {count} queue item(s) from the last session."
     ),
-    "gui.queue_count_status": (
-        "{count} item(s) in the queue — click Download All to start."
-    ),
+    "gui.queue_count_status": "Queue · {count} items",
     "gui.removed_items": "Removed {count} item(s) from the queue.",
     "gui.cleared_items": "Cleared {count} item(s) from the queue.",
     "gui.queue_cleared": "Queue cleared.",

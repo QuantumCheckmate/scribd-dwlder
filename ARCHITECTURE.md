@@ -92,6 +92,10 @@ flowchart TD
   document IDs and retains unmatched lines in the text editor. Only accepted
   normalized links become queue entries. The public link extractor returns
   the ordered list of unique links as before.
+- Start buttons and dispatch use the same queue-order eligibility check. A
+  default run includes pending rows and accepted new links. Only explicit
+  selection, retry or restart can schedule failed or cancelled rows. The
+  queued-only and selection commands leave the draft intact.
 - One outer worker thread supplies the core document operation to the internal
   scheduler. Its result callback maps each job index to a stable queue row.
   The Tk thread applies each outcome once and retires the row's cancellation

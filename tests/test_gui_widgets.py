@@ -30,6 +30,7 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
     try:
         with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
             app = gui.ScribdDownloaderGUI(root)
+        assert str(app.download_btn.cget("state")) == "disabled"
         app.links_text.insert("1.0", "123\n456\n123")
         assert app._add_links_from_box() == 2
         app.tree.selection_set("1")
@@ -167,6 +168,7 @@ def _check_queue_actions(app, root):
     app.tasks[1].status = "Cancelled"
     app.tree.selection_set("1", "2", "3")
     app._update_queue_controls()
+    _check_start_scope(app, root)
     with mock.patch.object(app, "_start_tasks") as start:
         app.retry_failed_btn.invoke()
         app.restart_cancelled_btn.invoke()
@@ -191,3 +193,41 @@ def _check_queue_actions(app, root):
     assert app.remove_btn.winfo_ismapped()
     assert app.retry_failed_btn.instate(["disabled"])
     assert app.restart_cancelled_btn.cget("text").endswith(" (2)")
+
+
+def _check_start_scope(app, root):
+    failed, cancelled, pending = app.tasks
+    with mock.patch.object(app, "_start_tasks") as start:
+        app.download_btn.invoke()
+        start.assert_called_once_with([pending])
+        start.reset_mock()
+        for text in ("bad link", "123", "789\ninvalid"):
+            app.links_text.insert("1.0", text)
+            root.update()
+            assert str(app.download_btn.cget("state")) == "disabled"
+            with mock.patch.object(gui.messagebox, "showwarning"):
+                app.start_download()
+            start.assert_not_called()
+            assert app.queued_only_btn.winfo_ismapped()
+            app.queued_only_btn.invoke()
+            app.download_selected_btn.invoke()
+            assert start.call_args_list == [mock.call([pending]), mock.call(app.tasks)]
+            assert app.links_text.get("1.0", "end-1c") == text
+            app.clear_draft_btn.invoke()
+            start.reset_mock()
+        pending.status = "Done"
+        app._update_queue_controls()
+        assert str(app.download_btn.cget("state")) == "disabled"
+        assert app.download_selected_btn.cget("text").endswith(" (2)")
+        app.download_selected_btn.invoke()
+        start.assert_called_once_with([failed, cancelled])
+        start.reset_mock()
+        pending.status = "Pending"
+        app.links_text.insert("1.0", "999\n999\n123\nneeds editing")
+        root.update()
+        assert app.download_btn.cget("text").endswith(" (2)")
+        app.download_btn.invoke()
+        start.assert_called_once_with([pending, app.tasks[-1]])
+        assert app.tasks[-1].url.endswith("/999")
+        assert app.links_text.get("1.0", "end-1c") == "needs editing"
+        app.clear_draft_btn.invoke()

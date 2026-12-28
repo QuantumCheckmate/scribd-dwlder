@@ -7,10 +7,7 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
-from ..gui_state import (
-    RUNNABLE_STATUSES,
-    QueueTask,
-)
+from ..gui_state import QueueTask
 from ..i18n import LANGUAGES, t
 from ..models import APP_NAME
 from .themes import FONT_FAMILY, MONO_FONT
@@ -77,8 +74,6 @@ class WidgetMixin:
         self.tree.heading("filename", text=t("gui.col_filename"))
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
-        self.download_btn.configure(text=t("gui.download_all"))
-        self.download_selected_btn.configure(text=t("gui.download_selected"))
         self.cancel_btn.configure(text=t("gui.cancel"))
         self.pause_btn.configure(
             text=t("gui.resume") if self.paused else t("gui.pause")
@@ -307,6 +302,7 @@ class WidgetMixin:
         self._themed.append((self.links_text, "links_text", ""))
         self.links_text.grid(row=0, column=0, sticky="ew")
         self.links_text.bind("<Control-Return>", self._on_links_ctrl_enter)
+        self.links_text.bind("<<Modified>>", self._draft_changed)
         links_btns = self._card_frame(links_row)
         links_btns.grid(row=0, column=1, sticky="n", padx=(10, 0))
         self.paste_btn = ttk.Button(
@@ -597,7 +593,7 @@ class WidgetMixin:
         action_row.grid_columnconfigure(4, weight=1)
         self.download_btn = tk.Button(
             action_row,
-            text=t("gui.download_all"),
+            text=t("gui.download_pending"),
             command=commands.start_download,
             bg=palette["accent"],
             fg="#ffffff",
@@ -644,10 +640,14 @@ class WidgetMixin:
         )
         self.percent_label.grid(row=0, column=5, sticky="e")
 
+        self.queued_only_btn = ttk.Button(
+            transfer, command=lambda: commands.start_download(queued_only=True)
+        )
+        self.queued_only_btn.grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.progress = ttk.Progressbar(
             transfer, mode="determinate", maximum=100.0, value=0.0
         )
-        self.progress.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        self.progress.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         self.status_label = self._make_label(
             transfer,
             self._status_spec(),
@@ -655,7 +655,7 @@ class WidgetMixin:
             font=(FONT_FAMILY, 9),
             anchor="w",
         )
-        self.status_label.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.status_label.grid(row=3, column=0, sticky="ew", pady=(8, 0))
 
         # Activity log.
         activity_card, activity = self._make_card(outer, padding=(14, 12))
@@ -962,6 +962,36 @@ class WidgetMixin:
             tags=(self._task_tag(task),),
         )
 
+    def _draft_changed(self, _event) -> None:
+        if self.links_text.edit_modified():
+            self.links_text.edit_modified(False)
+            self._update_start_controls()
+
+    def _update_start_controls(self) -> None:
+        idle = not self.busy and not self._pdf_operation_busy
+        pending = len(self._download_targets())
+        review = self._draft_review()
+        new = len(review.links)
+        draft = bool(new or review.duplicates or review.rejected)
+        count = pending + new if new or not draft else 0
+        caption = t("gui.add_download" if draft else "gui.download_pending")
+        self.download_btn.configure(
+            text=f"{caption} ({count})", state="normal" if idle and count else "disabled"
+        )
+        self._style_download_button()
+        if draft and pending and idle:
+            self.queued_only_btn.configure(text=f"{t('gui.queued_only')} ({pending})")
+            self.queued_only_btn.grid()
+        else:
+            self.queued_only_btn.grid_remove()
+        self.links_hint_label.configure(text=t(
+            "gui.draft_preview", new=new, pending=pending,
+            duplicates=review.duplicates, rejected=len(review.rejected),
+        ) if draft else t("gui.links_hint"))
+        self.add_btn.state(["!disabled" if idle and draft else "disabled"])
+        self.clear_draft_btn.state(["!disabled" if idle and draft else "disabled"])
+        self.paste_btn.configure(default="active" if idle and not draft and not pending else "normal")
+
     def _update_queue_controls(self) -> None:
         if not hasattr(self, "tree"):
             return
@@ -975,7 +1005,8 @@ class WidgetMixin:
 
         selected = self._selected_tasks()
         editable = [t for t in selected if t.status != "Done"]
-        runnable = [t for t in editable if t.status in RUNNABLE_STATUSES]
+        runnable = self._download_targets(selected=True)
+        self.download_selected_btn.configure(text=f"{t('gui.download_selected')} ({len(runnable)})")
         has_selection = bool(selected)
         has_editable = bool(editable)
         has_runnable = bool(runnable)
@@ -1002,11 +1033,9 @@ class WidgetMixin:
         else:
             self.cancel_selected_btn.pack_forget()
             self.remove_btn.pack(side="left", before=self.remove_finished_btn)
-        self.download_btn.configure(state="normal" if idle else "disabled")
-        set_enabled(self.add_btn, idle)
+        self._update_start_controls()
         set_enabled(self.paste_btn, idle)
         set_enabled(self.load_links_btn, idle)
-        set_enabled(self.clear_draft_btn, idle)
         set_enabled(self.browse_btn, idle)
         set_enabled(self.download_selected_btn, idle and has_runnable)
         set_enabled(self.set_folder_btn, idle and has_editable)

@@ -12,8 +12,8 @@
 | A02 | Deliver a result for every scheduled document | Done | 21d67f9 |
 | A03 | Apply each result on the Tk thread as soon as it arrives | Done | 8f4e5a5 |
 | A04 | Separate queue-wide retry from cancelled work | Done | ed921b8 |
-| A05 | Preview input and preserve rejected drafts | Done | — |
-| A06 | Make download scope explicit before starting | Pending | — |
+| A05 | Preview input and preserve rejected drafts | Done | 32e2e8b |
+| A06 | Make download scope explicit before starting | Done | — |
 | A07 | Show processed work and live outcome counts | Pending | — |
 | A08 | Verify the reliability checkpoint | Pending | — |
 | B01 | Separate queue presentation from task identity | Pending | — |
@@ -79,3 +79,10 @@
 - [A04 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52337372068) passed. The remote branch matched ed921b8. No incoming main changes.
 - Text import and explicit Paste preserve unfinished lines and spaces. The parser recognizes whole-line numeric IDs, handles surrounding prose and counts duplicates by document ID across the queue and draft. Tk tests include mixed and entirely invalid UTF-8 BOM files, Ctrl+Enter, Clear input and the translated summary.
 - Full Windows suite passed 420 tests and 144 subtests. Ruff, mypy and distribution validation passed. One parallel coverage run saw an unmapped button in the French 120 DPI test. The standalone coverage rerun passed at 76%. Keep checking this case with isolated Tk runs.
+
+### A06 · Start scope · December 28, 2026
+
+- [A05 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52351548789) passed on the verified remote revision. The initial Tk assertion reproduced an enabled empty start.
+- Live preview and dispatch use pending rows plus new recognized links. An invalid or duplicate-only draft disables the main action. A mixed draft retains unmatched lines. Queued-only and selected actions leave all text untouched. Explicit selection can combine pending, failed and cancelled rows. Retry and restart remain separate queue commands.
+- Real Tk assertions in all four languages covered mixed selection, counts and exact start arguments. 64 focused tests and 11 subtests passed. Full Windows and extracted suites each passed 420 tests and 144 subtests. Ruff, mypy, 76% coverage, distribution and installed CLI passed with separate runs.
+- The GUI start default changed intentionally. Hold the combined GUI changes for a minor release. The CLI and Python defaults remain unchanged.
