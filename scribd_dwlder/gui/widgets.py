@@ -82,7 +82,6 @@ class WidgetMixin:
         self.pause_btn.configure(
             text=t("gui.resume") if self.paused else t("gui.pause")
         )
-        self.retry_failed_btn.configure(text=t("gui.retry_failed"))
         self.remove_finished_btn.configure(text=t("gui.remove_finished"))
         self.copy_log_btn.configure(text=t("gui.copy_log"))
         self.save_log_btn.configure(text=t("gui.save_log"))
@@ -398,6 +397,15 @@ class WidgetMixin:
             command=commands._remove_selected,
         )
         self.remove_btn.pack(side="left")
+        self.cancel_selected_btn = ttk.Button(
+            queue_cleanup, style="Danger.TButton", command=commands._cancel_selected_downloads
+        )
+        self.remove_finished_btn = ttk.Button(
+            queue_cleanup,
+            text=t("gui.remove_finished"),
+            command=commands._remove_finished,
+        )
+        self.remove_finished_btn.pack(side="left", padx=(6, 0))
         self.clear_btn = ttk.Button(
             queue_cleanup,
             text=t("gui.clear"),
@@ -449,12 +457,12 @@ class WidgetMixin:
             command=commands._retry_failed,
         )
         self.retry_failed_btn.pack(side="left")
-        self.remove_finished_btn = ttk.Button(
+        self.restart_cancelled_btn = ttk.Button(
             maintenance_tools,
-            text=t("gui.remove_finished"),
-            command=commands._remove_finished,
+            text=t("gui.restart_cancelled"),
+            command=commands._restart_cancelled,
         )
-        self.remove_finished_btn.pack(side="left", padx=(6, 0))
+        self.restart_cancelled_btn.pack(side="left", padx=(6, 0))
         self.advanced_toggle_btn = ttk.Button(
             maintenance_tools,
             text=self._advanced_toggle_text(),
@@ -612,7 +620,6 @@ class WidgetMixin:
         self.cancel_btn = ttk.Button(
             action_row,
             text=t("gui.cancel"),
-            width=10,
             command=commands.cancel_download,
         )
         self.cancel_btn.grid(row=0, column=2, padx=(16, 0))
@@ -620,7 +627,6 @@ class WidgetMixin:
         self.pause_btn = ttk.Button(
             action_row,
             text=t("gui.pause"),
-            width=10,
             command=commands.toggle_pause,
         )
         self.pause_btn.grid(row=0, column=3, padx=(6, 0))
@@ -934,6 +940,10 @@ class WidgetMixin:
         else:
             status_text = task.status
             progress_text = f"{task.progress:.0f}%"
+        request = self.item_cancel_events.get(task.id)
+        if (request is not None and task.status in ("Pending", "Running")
+                and (request.is_set() or self.cancel_event.is_set())):
+            status_text = t("gui.cancelling")
         self.tree.item(
             iid,
             values=(
@@ -974,10 +984,19 @@ class WidgetMixin:
                 widget.state(["disabled"])
 
         idle = not self.busy and not self._pdf_operation_busy
-        retryable = any(
-            task.status in ("Failed", "Cancelled") for task in self.tasks
-        )
-        has_done = any(task.status == "Done" for task in self.tasks)
+        failed = sum(task.status == "Failed" for task in self.tasks)
+        cancelled = sum(task.status == "Cancelled" for task in self.tasks)
+        self.retry_failed_btn.configure(text=f"{t('gui.retry_failed')} ({failed})")
+        self.restart_cancelled_btn.configure(text=f"{t('gui.restart_cancelled')} ({cancelled})")
+        if self.busy:
+            self.remove_btn.pack_forget()
+            count = len(self._cancellable_tasks(selected))
+            self.cancel_selected_btn.configure(text=f"{t('gui.cancel_selected')} ({count})")
+            self.cancel_selected_btn.pack(side="left", before=self.remove_finished_btn)
+            set_enabled(self.cancel_selected_btn, count > 0)
+        else:
+            self.cancel_selected_btn.pack_forget()
+            self.remove_btn.pack(side="left", before=self.remove_finished_btn)
         self.download_btn.configure(state="normal" if idle else "disabled")
         set_enabled(self.add_btn, idle)
         set_enabled(self.paste_btn, idle)
@@ -990,8 +1009,9 @@ class WidgetMixin:
         set_enabled(self.default_name_btn, idle and has_custom_name)
         set_enabled(self.remove_btn, idle and has_selection)
         set_enabled(self.clear_btn, idle and total > 0)
-        set_enabled(self.retry_failed_btn, idle and retryable)
-        set_enabled(self.remove_finished_btn, idle and has_done)
+        set_enabled(self.retry_failed_btn, idle and failed > 0)
+        set_enabled(self.restart_cancelled_btn, idle and cancelled > 0)
+        set_enabled(self.remove_finished_btn, idle and finished > 0)
         has_log = bool(self._log_entries)
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)

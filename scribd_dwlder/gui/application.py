@@ -407,17 +407,11 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         runnable = [task for task in editable if task.status in RUNNABLE_STATUSES]
         idle = not self.busy and not self._pdf_operation_busy
         if self.busy:
-            cancellable = [
-                task
-                for task in selected
-                if task.id in self.item_cancel_events
-                and task.status in ("Pending", "Running")
-                and not self.cancel_event.is_set()
-            ]
+            cancellable = self._cancellable_tasks(selected)
             cancel_label = (
                 t("gui.cancel_this_document")
                 if len(selected) == 1
-                else t("gui.cancel_selected")
+                else f"{t('gui.cancel_selected')} ({len(cancellable)})"
             )
             menu.add_command(
                 label=cancel_label,
@@ -471,22 +465,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             state="normal" if idle and selected else "disabled",
         )
         menu.add_separator()
-        retryable = any(
-            task.status in ("Failed", "Cancelled") for task in self.tasks
-        )
-        has_done = any(task.status == "Done" for task in self.tasks)
-        menu.add_command(
-            label=t("gui.retry_failed"),
-            command=self._retry_failed,
-            state="normal" if idle and retryable else "disabled",
-        )
-        menu.add_command(
-            label=t("gui.remove_finished"),
-            command=self._remove_finished,
-            state="normal" if idle and has_done else "disabled",
-        )
         done_pdfs = self._selected_done_pdfs()
-        menu.add_separator()
         menu.add_command(
             label=t("gui.export_pages"),
             command=self._export_pages,

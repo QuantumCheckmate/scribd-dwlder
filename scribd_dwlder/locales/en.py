@@ -251,7 +251,7 @@ TRANSLATIONS = {
     "gui.download_all": "Download All",
     "gui.download_selected": "Download Selected",
     "gui.download_this_document": "Download this document",
-    "gui.cancel": "Cancel",
+    "gui.cancel": "Cancel all",
     "gui.open_pdf": "Open PDF",
     "gui.open_folder": "Open Folder",
     "gui.merge_selected": "Merge selected PDFs…",
@@ -280,7 +280,7 @@ TRANSLATIONS = {
     "gui.save_log": "Save log…",
     "gui.notify_finished": "Sound + flash when finished",
     "gui.open_when_finished": "Open folder when finished",
-    "gui.no_failed_info": "There are no failed or cancelled items to retry.",
+    "gui.restart_cancelled": "Restart cancelled",
     "gui.removed_finished_log": (
         "Removed {count} finished item(s) from the queue."
     ),
@@ -395,7 +395,7 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Cancelling…",
     "gui.cancelling_log": "Cancelling all downloads…",
-    "gui.pause": "Pause",
+    "gui.pause": "Pause queue",
     "gui.resume": "Resume",
     "gui.paused_log": "Paused — no new documents will start until you resume.",
     "gui.resumed_log": "Resumed — continuing with queued documents.",

@@ -139,19 +139,21 @@ Each row updates as soon as its document finishes. You can open a saved PDF
 with **Open PDF** or by double-clicking its row while other downloads continue.
 If one document fails (for example a removed or mistyped link), the other
 documents continue. Failed items are marked in red, the reason is shown in the
-Activity panel, and a summary lists them when the batch ends. Failed or
-cancelled items stay in the queue so you can retry just them (select them and
-click **Download Selected**, click **Retry failed**, or right-click a row),
-remove finished rows with **Remove finished**, or retry the whole queue with
-**Download All** after fixing their folder or name (for a mistyped link, remove
-the failed row and add the corrected link). While a batch is running,
-**Pause** stops new documents from starting until you click **Resume**
-(documents already downloading finish normally), and **Cancel** stops all
-running downloads and removes incomplete PDFs. To stop just one document,
-right-click it while busy and choose **Cancel this document**, or select several
-rows and choose **Cancel selected**; the other downloads continue and the
-finished summary reports cancelled items separately. Both **Retry failed** and
-**Remove finished** are also available from the queue right-click menu.
+Activity panel, and a summary lists them when the batch ends. Select failed or
+cancelled rows and click **Download Selected** to retry those items.
+**Retry failed** runs all failures in the queue and leaves cancellations alone.
+**Restart cancelled** runs only cancelled rows. Each button shows its count.
+**Download All** includes queued, failed and cancelled documents.
+Use **Remove finished** to clear saved items from the queue. For a mistyped
+link, remove the failed row and add the corrected link.
+
+**Pause queue** stops new documents from starting until you click **Resume**.
+Documents already downloading finish normally. **Cancel all** requests a stop
+for the whole batch. To stop individual documents, select them and choose
+**Cancel selected** above the table or use the row menu. Its count includes
+only jobs that can still be cancelled. A row shows **Cancelling…** until the
+worker confirms the outcome. A PDF already saved when the request arrives
+remains available. Other downloads continue after a selection-only cancellation.
 
 Use the checkboxes above the queue to turn on **Sound + flash when finished**
 (an alert and a flashing taskbar button when a batch ends) and **Open folder

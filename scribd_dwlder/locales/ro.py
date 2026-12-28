@@ -281,7 +281,7 @@ TRANSLATIONS = {
     "gui.download_all": "Descarcă tot",
     "gui.download_selected": "Descarcă selecția",
     "gui.download_this_document": "Descarcă acest document",
-    "gui.cancel": "Anulează",
+    "gui.cancel": "Anulează tot",
     "gui.open_pdf": "Deschide PDF",
     "gui.open_folder": "Deschide dosarul",
     "gui.merge_selected": "Unește PDF-urile selectate…",
@@ -310,9 +310,7 @@ TRANSLATIONS = {
     "gui.save_log": "Salvează jurnalul…",
     "gui.notify_finished": "Sunet + clipire la finalizare",
     "gui.open_when_finished": "Deschide dosarul la finalizare",
-    "gui.no_failed_info": (
-        "Nu există elemente eșuate sau anulate de reîncercat."
-    ),
+    "gui.restart_cancelled": "Repornește anulatele",
     "gui.removed_finished_log": (
         "S-au eliminat {count} element(e) finalizate din coadă."
     ),
@@ -444,7 +442,7 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Se anulează…",
     "gui.cancelling_log": "Se anulează toate descărcările…",
-    "gui.pause": "Pauză",
+    "gui.pause": "Pune coada în pauză",
     "gui.resume": "Reia",
     "gui.paused_log": (
         "Pauză — nu vor începe documente noi până la reluare."

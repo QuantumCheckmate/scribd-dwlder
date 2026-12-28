@@ -203,30 +203,21 @@ class QueueController:
         """Selected tasks whose output settings can still affect a download."""
         return [t for t in self._selected_tasks() if t.status != "Done"]
 
-    def _cancel_selected_downloads(self) -> None:
+    def _cancellable_tasks(self, selected: list[QueueTask]) -> list[QueueTask]:
         if not self.busy or self.cancel_event.is_set():
-            return
-        targets = [
-            task
-            for task in self._selected_tasks()
+            return []
+        return [
+            task for task in selected
             if task.id in self.item_cancel_events
+            and not self.item_cancel_events[task.id].is_set()
             and task.status in ("Pending", "Running")
         ]
-        if not targets:
-            return
-        for task in targets:
-            event = self.item_cancel_events.get(task.id)
-            if event is not None:
-                event.set()
-            task.status = "Cancelled"
-            task.message = "Cancelled"
-            task.error = None
+
+    def _cancel_selected_downloads(self) -> None:
+        for task in self._cancellable_tasks(self._selected_tasks()):
+            self.item_cancel_events[task.id].set()
             self._refresh_task_row(task)
-            self._append_log_key(
-                "gui.cancelled_log", tag="muted", id=task.id
-            )
         self._update_queue_controls()
-        self._update_footer_buttons()
 
     def _remove_selected(self) -> None:
         if self.busy or self._pdf_operation_busy:
@@ -259,21 +250,17 @@ class QueueController:
         self._set_status_key("gui.queue_cleared")
 
     def _retry_failed(self) -> None:
+        self._restart_by_status("Failed")
+
+    def _restart_cancelled(self) -> None:
+        self._restart_by_status("Cancelled")
+
+    def _restart_by_status(self, status: str) -> None:
         if self.busy or self._pdf_operation_busy:
             return
-        targets = [
-            task
-            for task in self.tasks
-            if task.status in ("Failed", "Cancelled")
-        ]
-        if not targets:
-            messagebox.showinfo(
-                APP_NAME,
-                t("gui.no_failed_info"),
-                parent=self.root,
-            )
-            return
-        self._start_tasks(targets)
+        targets = [task for task in self.tasks if task.status == status]
+        if targets:
+            self._start_tasks(targets)
 
     def _remove_finished(self) -> None:
         if self.busy or self._pdf_operation_busy:
@@ -484,6 +471,9 @@ class QueueController:
         self.pause_btn.configure(text=t("gui.pause"))
         self._set_status_key("gui.cancelling")
         self._append_log_key("gui.cancelling_log", tag="muted")
+        for task_id in self.item_cancel_events:
+            self._refresh_task_row(self.task_by_id[task_id])
+        self._update_queue_controls()
 
     def toggle_pause(self) -> None:
         if not self.busy or self.cancel_event.is_set():

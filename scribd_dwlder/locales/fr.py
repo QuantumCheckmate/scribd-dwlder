@@ -283,7 +283,7 @@ TRANSLATIONS = {
     "gui.download_all": "Tout télécharger",
     "gui.download_selected": "Télécharger la sélection",
     "gui.download_this_document": "Télécharger ce document",
-    "gui.cancel": "Annuler",
+    "gui.cancel": "Tout annuler",
     "gui.open_pdf": "Ouvrir le PDF",
     "gui.open_folder": "Ouvrir le dossier",
     "gui.merge_selected": "Fusionner les PDF sélectionnés…",
@@ -312,9 +312,7 @@ TRANSLATIONS = {
     "gui.save_log": "Enregistrer le journal…",
     "gui.notify_finished": "Son + clignotement à la fin",
     "gui.open_when_finished": "Ouvrir le dossier à la fin",
-    "gui.no_failed_info": (
-        "Aucun élément échoué ou annulé à réessayer."
-    ),
+    "gui.restart_cancelled": "Relancer les annulés",
     "gui.removed_finished_log": (
         "{count} élément(s) terminé(s) retiré(s) de la file."
     ),
@@ -446,7 +444,7 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Annulation…",
     "gui.cancelling_log": "Annulation de tous les téléchargements…",
-    "gui.pause": "Pause",
+    "gui.pause": "Suspendre la file",
     "gui.resume": "Reprendre",
     "gui.paused_log": (
         "En pause — aucun nouveau document ne démarrera avant la reprise."

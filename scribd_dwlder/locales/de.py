@@ -281,7 +281,7 @@ TRANSLATIONS = {
     "gui.download_all": "Alle herunterladen",
     "gui.download_selected": "Auswahl herunterladen",
     "gui.download_this_document": "Dieses Dokument herunterladen",
-    "gui.cancel": "Abbrechen",
+    "gui.cancel": "Alle abbrechen",
     "gui.open_pdf": "PDF öffnen",
     "gui.open_folder": "Ordner öffnen",
     "gui.merge_selected": "Ausgewählte PDFs zusammenführen…",
@@ -310,10 +310,7 @@ TRANSLATIONS = {
     "gui.save_log": "Protokoll speichern…",
     "gui.notify_finished": "Ton + Blinken bei Abschluss",
     "gui.open_when_finished": "Ordner bei Abschluss öffnen",
-    "gui.no_failed_info": (
-        "Es gibt keine fehlgeschlagenen oder abgebrochenen Elemente zum "
-        "Wiederholen."
-    ),
+    "gui.restart_cancelled": "Abgebrochene neu starten",
     "gui.removed_finished_log": (
         "{count} fertige Element(e) aus der Warteschlange entfernt."
     ),
@@ -450,7 +447,7 @@ TRANSLATIONS = {
     ),
     "gui.cancelling": "Wird abgebrochen…",
     "gui.cancelling_log": "Alle Downloads werden abgebrochen…",
-    "gui.pause": "Pause",
+    "gui.pause": "Warteschlange pausieren",
     "gui.resume": "Fortsetzen",
     "gui.paused_log": (
         "Pausiert — bis zur Fortsetzung starten keine neuen Dokumente."

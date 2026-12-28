@@ -10,8 +10,8 @@
 |---|---|---|---|
 | A01 | Establish the review baseline and working agreement | Done | cfb52dc |
 | A02 | Deliver a result for every scheduled document | Done | 21d67f9 |
-| A03 | Apply each result on the Tk thread as soon as it arrives | Done | — |
-| A04 | Separate queue-wide retry from cancelled work | Pending | — |
+| A03 | Apply each result on the Tk thread as soon as it arrives | Done | 8f4e5a5 |
+| A04 | Separate queue-wide retry from cancelled work | Done | — |
 | A05 | Preview input and preserve rejected drafts | Pending | — |
 | A06 | Make download scope explicit before starting | Pending | — |
 | A07 | Show processed work and live outcome counts | Pending | — |
@@ -66,3 +66,10 @@
 - Reproduced the original stale Running state before applying the GUI fix. The gated three-job regression now exposes the failure and opens the successful file by button and double-click before the final job finishes. It also checks late progress, duplicate results, old run IDs and single summary logging. A separate case exercises fallback after a missed result.
 - The worker subscribes directly to the internal scheduler using the same core document operation as the CLI. All row changes remain on the Tk thread. Public signatures and the serialized queue are unchanged.
 - 40 focused tests and 13 subtests passed. Full and extracted Windows suites each passed 417 tests and 144 subtests. Ruff, mypy, wheel and installed CLI passed. Branch-inclusive coverage reached 75%.
+
+### A04 · Retry and cancellation · December 28, 2026
+
+- [A03 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52330782799) caught a Windows temporary path alias in the new test. The assertion now verifies both opens using file identity. The failure concerned the test comparison, not the opened file.
+- Retry failed and Restart cancelled have independent eligibility and counts. Cancel selected appears while busy. All four translations and pause, resume, cancellation and late-save handling are covered. Download All retains its previous scope until A06.
+- Local Windows full suite passed 419 tests and 144 subtests. Distribution validation, Ruff and mypy passed. Coverage reached 76%. Real Tk cases exercised counts, confirmed cancellation, late progress and re-enabling controls in each language.
+- Early local housekeeping removed three redundant extracted 1.3.1 test bundles after verifying all 3,712 files against the corresponding checksummed ZIPs (700,428,262 bytes). The three ZIPs remain in the original build/release-1.3.1-9d5f877 subdirectories. Re-extract source/dist/windows into extracted, github-candidate into its extracted directory and public-a683f3aa into its unpacked directory as needed. Nested checkout, tool environments, older archives and personal data were preserved. E02 remains pending for final retirement.

@@ -85,6 +85,45 @@ class GuiReliabilityTests(unittest.TestCase):
         self.root.after.assert_not_called()
         self.assertIsNone(app._poll_after_id)
 
+    def test_retry_and_restart_are_disjoint_and_explicit(self):
+        app = self.make_gui()
+        app.tasks = [gui_state.QueueTask(i, str(i), status=status) for i, status in
+                     enumerate(("Pending", "Failed", "Done", "Cancelled", "Failed"), 1)]
+        app._start_tasks = mock.Mock()
+        app._retry_failed()
+        app._start_tasks.assert_called_once_with([app.tasks[1], app.tasks[4]])
+        app._restart_cancelled()
+        app._start_tasks.assert_called_with([app.tasks[3]])
+        app._selected_tasks = mock.Mock(return_value=app.tasks[1:4])
+        app.start_selected_download()
+        app._start_tasks.assert_called_with([app.tasks[1], app.tasks[3]])
+        app.busy = True
+        app._retry_failed()
+        app._restart_cancelled()
+        self.assertEqual(app._start_tasks.call_count, 3)
+
+    def test_requested_cancellation_waits_for_result_and_allows_late_success(self):
+        app = self.make_gui()
+        app.busy = True
+        app.cancel_event = threading.Event()
+        app.tasks = [gui_state.QueueTask(i, str(i), status=status) for i, status in
+                     enumerate(("Running", "Pending", "Pending", "Done"), 1)]
+        app.item_cancel_events = {i: threading.Event() for i in (1, 2)}
+        app._selected_tasks = mock.Mock(return_value=app.tasks)
+        app._refresh_task_row = app._update_queue_controls = mock.Mock()
+        app._append_log_key = mock.Mock()
+        app._cancel_selected_downloads()
+        self.assertTrue(all(event.is_set() for event in app.item_cancel_events.values()))
+        self.assertEqual(app._cancellable_tasks(app.tasks), [])
+        self.assertEqual([task.status for task in app.tasks],
+                         ["Running", "Pending", "Pending", "Done"])
+        app._append_log_key.assert_not_called()
+        result = DownloadResult(Path("saved.pdf"), "Saved", 1, 0.1, 1, 0)
+        app._handle_item_result(1, BatchDownloadItem("123", ".", result=result))
+        app._handle_item_result(2, BatchDownloadItem("234", ".", cancelled=True))
+        self.assertEqual([task.status for task in app.tasks],
+                         ["Done", "Cancelled", "Pending", "Done"])
+
     def test_live_results_before_last_job_and_no_duplicate_summary(self):
         app = self.make_gui()
         app.busy = True
@@ -145,7 +184,10 @@ class GuiReliabilityTests(unittest.TestCase):
                 warning.assert_not_called()
                 app._open_pdf()
                 app._on_tree_double_click(mock.Mock(y=5))
-                self.assertEqual(opened.call_args_list, [mock.call(Path(folder) / "560.pdf")] * 2)
+                # Windows TEMP may use an 8.3 alias while the worker resolves the folder.
+                self.assertEqual(opened.call_count, 2)
+                for call in opened.call_args_list:
+                    self.assertTrue(call.args[0].samefile(Path(folder) / "560.pdf"))
                 late = BatchDownloadItem("bad", folder, error="stale")
                 app.queue.put(gui_state.ItemResultEvent(-1, 80, late))
                 app.queue.put(gui_state.ItemResultEvent(0, 56, late))

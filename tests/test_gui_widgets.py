@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from unittest import mock
 
@@ -11,6 +12,7 @@ import pytest
 
 from scribd_dwlder import i18n
 from scribd_dwlder.gui import application as gui
+from scribd_dwlder.models import BatchDownloadItem
 
 
 def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
@@ -133,6 +135,40 @@ def _check_workspace(directory, language, theme, dpi):
         app.tree.event_generate("<FocusIn>")
         root.update()
         assert app.tree.winfo_rooty() >= view.winfo_rooty()
+        _check_queue_actions(app, root)
     finally:
         i18n.set_language(previous)
         root.destroy()
+
+
+def _check_queue_actions(app, root):
+    app.links_text.insert("1.0", "456\n789")
+    app._add_links_clicked()
+    app.tasks[0].status = "Failed"
+    app.tasks[1].status = "Cancelled"
+    app.tree.selection_set("1", "2", "3")
+    app._update_queue_controls()
+    with mock.patch.object(app, "_start_tasks") as start:
+        app.retry_failed_btn.invoke()
+        app.restart_cancelled_btn.invoke()
+        assert start.call_args_list == [mock.call([app.tasks[0]]), mock.call([app.tasks[1]])]
+    app.tasks[0].status = "Running"
+    app.item_cancel_events = {1: threading.Event()}
+    app._set_busy(True)
+    root.update()
+    assert app.cancel_selected_btn.winfo_ismapped()
+    assert app.cancel_selected_btn.cget("text") == i18n.t("gui.cancel_selected") + " (1)"
+    assert not app.remove_btn.winfo_ismapped()
+    assert app.retry_failed_btn.instate(["disabled"])
+    assert app.restart_cancelled_btn.instate(["disabled"])
+    app.cancel_selected_btn.invoke()
+    app._handle_item_progress(1, 70, "late progress")
+    assert app.tree.item("1", "values")[-2] == i18n.t("gui.cancelling")
+    assert app.cancel_selected_btn.instate(["disabled"])
+    app._handle_item_result(1, BatchDownloadItem("123", ".", cancelled=True))
+    assert app.tree.item("1", "values")[-2] == i18n.t("gui.status_cancelled")
+    app._set_busy(False)
+    root.update()
+    assert app.remove_btn.winfo_ismapped()
+    assert app.retry_failed_btn.instate(["disabled"])
+    assert app.restart_cancelled_btn.cget("text").endswith(" (2)")
