@@ -440,6 +440,138 @@ def test_keyboard_workflow(tmp_path):
     _run_tk_case("_check_keyboard", tmp_path)
 
 
+def test_pdf_export_preview_and_result_actions(tmp_path):
+    _run_tk_case("_check_export_preview", tmp_path)
+
+
+def _check_export_preview(directory):
+    import time
+
+    import pymupdf
+
+    from scribd_dwlder.gui import controller
+    from scribd_dwlder.gui.pdf_dialogs import PageRangeDialog
+    from scribd_dwlder.gui_state import QueueTask
+
+    folder = Path(directory)
+    os.environ["SCRIBD_CONFIG_PATH"] = str(folder / "settings.json")
+    source, output = folder / "source.pdf", folder / "result.pdf"
+    with pymupdf.open() as pdf:
+        for number in range(1, 13):
+            pdf.new_page().insert_text((50, 50), f"Page {number}")
+        pdf.save(source)
+    original = source.read_bytes()
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    errors = []
+
+    class Preview(PageRangeDialog):
+        def buttonbox(self):
+            super().buttonbox()
+            self.after(20, self.exercise)
+
+        def exercise(self):
+            try:
+                assert self.source == source and self.page_count == 12
+                self.spec.set("1-3,5,8-")
+                assert self.feedback.cget("text") == i18n.t("gui.pages_selection_count", count=9)
+                self.spec.set("13")
+                assert self.save.instate(["disabled"])
+                assert self.feedback.cget("text") == i18n.t("pages.out_of_range", page=13, count=12)
+                self.ok()
+                assert self.result is None
+                self.spec.set("5,2,5")
+                assert self.feedback.cget("text") == i18n.t("gui.pages_selection_count", count=3)
+                self.save.invoke()
+            except Exception as exc:
+                errors.append(exc)
+                self.cancel()
+
+    def finish_worker(app):
+        deadline = time.monotonic() + 10
+        while app._pdf_operation_busy and time.monotonic() < deadline:
+            app._dispatch_events()
+            time.sleep(0.005)
+        assert not app._pdf_operation_busy
+
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        task = QueueTask(1, "123", status="Done", result_path=source, page_count=2)
+        other = QueueTask(2, "456")
+        app.tasks = [task, other]
+        for item in app.tasks:
+            app._insert_task_row(item)
+        app.tree.selection_set("1", "2")
+        app._update_queue_controls()
+        assert app.export_pages_btn not in app._selection_controls
+        app.tree.selection_set("1")
+        app._update_queue_controls()
+        assert app.export_pages_btn in app._selection_controls
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            assert app.export_pages_btn.cget("text") == i18n.t("gui.export_pages")
+
+        with (mock.patch.object(controller, "PageRangeDialog", Preview),
+              mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(output)) as choose):
+            app.export_pages_btn.invoke()
+            assert app.export_pages_btn.instate(["disabled"])
+            finish_worker(app)
+            if errors:
+                raise errors[0]
+            choose.assert_called_once()
+
+        app.tree.selection_set("2")
+        app._update_queue_controls()
+        result = app._pdf_result_dialog
+        with (mock.patch.object(gui, "_open_path") as opened,
+              mock.patch.object(app, "_show_folder") as reveal):
+            result.open_btn.invoke()
+            result.reveal_btn.invoke()
+            opened.assert_called_once_with(output)
+            reveal.assert_called_once_with(folder, output)
+        result.close_btn.invoke()
+        assert not result.window.winfo_exists()
+        with pymupdf.open(output) as pdf:
+            assert [page.get_text().strip() for page in pdf] == ["Page 5", "Page 2", "Page 5"]
+        assert task.result_path == source and source.read_bytes() == original
+
+        with (mock.patch.object(controller, "PageRangeDialog", return_value=mock.Mock(result="1")),
+              mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(source)),
+              mock.patch.object(gui.messagebox, "showerror") as error):
+            app._choose_pages(source, 12)
+            finish_worker(app)
+            error.assert_called_once()
+        assert source.read_bytes() == original
+
+        with (mock.patch.object(controller, "PageRangeDialog", return_value=mock.Mock(result=None)),
+              mock.patch.object(gui.filedialog, "asksaveasfilename") as choose):
+            app._choose_pages(source, 12)
+            choose.assert_not_called()
+
+        def choose_after_source_changed(**_kwargs):
+            replacement = folder / "replacement.pdf"
+            with pymupdf.open() as pdf:
+                pdf.new_page()
+                pdf.save(replacement)
+            replacement.replace(source)
+            return str(folder / "must-not-exist.pdf")
+
+        with (mock.patch.object(controller, "PageRangeDialog", return_value=mock.Mock(result="12")),
+              mock.patch.object(gui.filedialog, "asksaveasfilename", side_effect=choose_after_source_changed),
+              mock.patch.object(gui.messagebox, "showerror") as error):
+            app._choose_pages(source, 12)
+            finish_worker(app)
+            assert error.call_args.args[1] == i18n.t("pages.out_of_range", page=12, count=1)
+        assert not (folder / "must-not-exist.pdf").exists()
+    finally:
+        root.destroy()
+
+
 def _check_keyboard(directory):
     import time
 
@@ -519,10 +651,12 @@ def _check_keyboard(directory):
             key(tree, "<Return>")
             opened.assert_called_once_with(task.result_path)
         output = folder / "page.pdf"
+        from scribd_dwlder.gui import controller
+
         with mock.patch.object(app.tree_menu, "tk_popup") as popup, mock.patch.object(
-            gui.simpledialog, "askstring", return_value="2"
+            controller, "PageRangeDialog", return_value=mock.Mock(result="2")
         ), mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(output)), \
-                mock.patch.object(gui.messagebox, "showinfo") as info:
+                mock.patch.object(app, "_show_pdf_result") as show_result:
             key(tree, "<Shift-F10>")
             popup.assert_called_once()
             choose("gui.export_pages")
@@ -530,7 +664,7 @@ def _check_keyboard(directory):
             while app._pdf_operation_busy and time.monotonic() < deadline:
                 root.update()
                 root.after(5)
-            info.assert_called_once()
+            show_result.assert_called_once()
             with pymupdf.open(output) as result:
                 assert len(result) == 1 and "second page" in result[0].get_text()
             key(tree, "<Down>")
@@ -1552,7 +1686,7 @@ def _check_close_during_pdf(directory):
                 raise PermissionError("settings destination is unavailable")
             return replace(temporary, destination)
 
-        with (mock.patch.object(gui.messagebox, "showinfo") as info,
+        with (mock.patch.object(app, "_show_pdf_result") as show_result,
               mock.patch.object(gui.messagebox, "showerror") as error,
               mock.patch.object(gui.settings_store.os, "replace", side_effect=unavailable)):
             released.set()
@@ -1560,7 +1694,7 @@ def _check_close_during_pdf(directory):
             while app._pdf_operation_busy and time.monotonic() < deadline:
                 app._dispatch_events()
                 time.sleep(0.005)
-            info.assert_not_called()
+            show_result.assert_not_called()
             error.assert_called_once()
         assert not app._closing and not app._destroyed and not app._pdf_operation_busy
         assert config.read_text(encoding="utf-8") == previous

@@ -128,6 +128,7 @@ class WidgetMixin:
         self.troubleshooting_note.configure(text=t("gui.troubleshooting_note"))
         self._update_browser_display()
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
+        self.export_pages_btn.configure(text=t("gui.export_pages"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
         self.merge_btn.configure(text=t("gui.merge_selected"))
         self.details_btn.configure(text=t("gui.details"))
@@ -771,6 +772,7 @@ class WidgetMixin:
         self.selection_label = self._make_label(footer, "", "muted", font=(FONT_FAMILY, 9))
         self.details_btn = ttk.Button(footer, command=commands._show_details)
         self.open_pdf_btn = ttk.Button(footer, command=commands._open_pdf)
+        self.export_pages_btn = ttk.Button(footer, command=commands._export_pages)
         self.open_folder_btn = ttk.Button(footer, command=commands._open_folder)
         self.merge_btn = ttk.Button(footer, command=commands._merge_selected)
         self.download_selected_btn = ttk.Button(footer, command=commands.start_selected_download)
@@ -1400,6 +1402,8 @@ class WidgetMixin:
         if not hasattr(self, "selection_bar"):
             return
         self._refresh_details()
+        can_export = not self.busy and not self._pdf_operation_busy
+        self.export_pages_btn.state(["!disabled" if can_export else "disabled"])
         paths = self._selected_done_pdfs() if len(selected) > 1 else []
         self.merge_btn.configure(text=f"{t('gui.merge_short')} ({len(paths)})")
         can_merge = not self.busy and not self._pdf_operation_busy and len(paths) >= 2
@@ -1415,6 +1419,8 @@ class WidgetMixin:
             controls.extend((self.set_folder_btn, self.set_name_btn))
         if has_pdf:
             controls.append(self.open_pdf_btn)
+            if selected:
+                controls.append(self.export_pages_btn)
         if folder_available:
             controls.append(self.open_folder_btn)
         if len(paths) >= 2:

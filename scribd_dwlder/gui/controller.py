@@ -9,7 +9,7 @@ import tkinter as tk
 import traceback
 from collections import Counter
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox
 
 from ..gui_state import (
     BatchCancelledEvent,
@@ -39,6 +39,7 @@ from ..models import (
     DownloadOptions,
 )
 from ..parsing import LinkReview, review_links
+from .pdf_dialogs import PageRangeDialog
 from .presentation import download_targets
 
 
@@ -854,7 +855,8 @@ class QueueController:
         operation_id = self._pdf_operation_id
         self._set_status_key({
             "merge": "gui.merging_status", "pages": "gui.exporting_pages_status",
-            "locate": "gui.checking_pdf", "browser_check": "gui.browser_checking",
+            "locate": "gui.checking_pdf", "page_preview": "gui.checking_pdf",
+            "browser_check": "gui.browser_checking",
         }[operation])
         self._update_queue_controls()
 
@@ -873,6 +875,7 @@ class QueueController:
                 )
             except Exception as exc:
                 key = {"merge": "gui.merge_error", "pages": "gui.pages_error",
+                       "page_preview": "gui.invalid_pdf",
                        "locate": "gui.invalid_pdf", "browser_check": "gui.browser_check_error"}[operation]
                 self.queue.put(
                     PdfOperationErrorEvent(
@@ -927,6 +930,11 @@ class QueueController:
             self._update_queue_controls()
             return
         self._update_queue_controls()
+        if operation == "page_preview":
+            self._set_status_key("gui.ready_status")
+            if not self._closing:
+                self._choose_pages(result, int(context["pages"]))
+            return
         if operation == "merge":
             self._append_log_key(
                 "gui.merged_log",
@@ -936,10 +944,10 @@ class QueueController:
             )
             self._set_status_key("gui.merged_title")
             if not self._closing:
-                messagebox.showinfo(
+                self._show_pdf_result(
                     t("gui.merged_title"),
                     t("gui.merged_body", path=result),
-                    parent=self.root,
+                    result,
                 )
         else:
             self._append_log_key(
@@ -950,10 +958,10 @@ class QueueController:
             )
             self._set_status_key("gui.pages_exported_title")
             if not self._closing:
-                messagebox.showinfo(
+                self._show_pdf_result(
                     t("gui.pages_exported_title"),
                     t("gui.pages_exported_body", path=result),
-                    parent=self.root,
+                    result,
                 )
 
     def _handle_pdf_operation_error(
@@ -1019,7 +1027,7 @@ class QueueController:
 
 
     def _export_pages(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._closing or self.busy or self._pdf_operation_busy or len(self._selected_tasks()) != 1:
             return
         missing = self._first_missing_selected_pdf()
         if missing is not None:
@@ -1029,16 +1037,23 @@ class QueueController:
         if len(paths) != 1:
             return
         source = paths[0]
-        spec = simpledialog.askstring(
-            t("gui.pages_dialog_title"),
-            t("gui.pages_prompt"),
-            initialvalue="1-",
-            parent=self.root,
-        )
-        self.tree.focus_set()
-        if spec is None or not spec.strip():
+        context: dict[str, int | str] = {}
+
+        def inspect() -> Path:
+            from ..pdf import inspect_saved_pdf
+
+            context["pages"], _ = inspect_saved_pdf(source)
+            return source
+
+        self._start_pdf_operation("page_preview", inspect, context, sources=(source,))
+
+    def _choose_pages(self, source: Path, page_count: int) -> None:
+        spec = PageRangeDialog(self.root, source, page_count).result
+        if self._destroyed or self._closing:
             return
-        spec = spec.strip()
+        self.tree.focus_set()
+        if not spec:
+            return
         chosen = filedialog.asksaveasfilename(
             parent=self.root,
             title=t("gui.export_pages"),
@@ -1050,6 +1065,8 @@ class QueueController:
                 (t("gui.filetype_all"), "*.*"),
             ],
         )
+        if self._destroyed or self._closing:
+            return
         self.tree.focus_set()
         if not chosen:
             return

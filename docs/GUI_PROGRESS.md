@@ -62,8 +62,8 @@ Checked December 29, 2026.
 | C06 | Validate performance settings and detect browsers | Done | d15bb6a |
 | C07 | Expose troubleshooting options with units | Done | 4362014 |
 | C08 | Keep Activity useful across runs and language changes | Done | 3e471fc |
-| C09 | Exercise recovery and settings upgrades | Source verified, Windows candidate pending | 8e8f347 |
-| D01 | Preview page ranges and expose result actions | Pending | — |
+| C09 | Exercise recovery and settings upgrades | Verified in published 1.4.1 | 8e8f347 |
+| D01 | Preview page ranges and expose result actions | Windows source and distribution verified | D01 commit |
 | D02 | Review merge order and bookmarks | Pending | — |
 | D03 | Filter and search without hidden actions | Pending | — |
 | D04 | Prioritize documents and preview bulk names | Pending | — |
@@ -262,3 +262,10 @@ Checked December 29, 2026.
 - Closing during a generated PDF export waits for its worker and suppresses the PDF completion dialog. A simulated settings replacement failure kept the window open, left the previous settings and source PDF intact, and allowed a second close. Exported page text and atomic cleanup were verified. Existing nested close prompts and batch cancellation passed.
 - Ran the checksum-verified public 1.3.1 GUI on a separate copy of a C-stage profile. It kept language, theme, the saved PDF, regular queue states and a custom filename. It restored Missing as Pending without the prior output path. Saving discarded the newer completion, privacy, troubleshooting, pin and Activity settings. The backup retained the input profile. Restore the pre-rollback settings copy when returning to 1.4.1.
 - Windows source and extracted suites each passed 469 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 76% branch-inclusive coverage, sdist, wheel and the installed CLI passed. The Windows smoke test now covers legacy migration and disabled retention. Repeat the frozen tests on the exact 1.4.1 release candidate.
+
+### D01 · Page export preview and result actions · December 29, 2026
+
+- Export pages is visible beside Open PDF for a single saved row. The serialized PDF worker inspects the source before Tk shows the filename, actual page count and live validation. The destination chooser stays unavailable for invalid ranges. The worker validates the range again when writing.
+- Export and merge report their own output with Open result and Reveal result. These actions keep the source rows unchanged and follow the new file even after the selection changes. Closing during a write still waits for completion and suppresses the result dialog.
+- Real Tk tests used a generated 12-page PDF with a stale recorded count. The preview showed nine pages for 1-3,5,8- and rejected 13. Output for 5,2,5 retained all three pages in order. Covered source aliases, a source replaced by a shorter PDF after preview, a removed source, cancellation, keyboard access and four translations.
+- Windows source and extracted suites each passed 470 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 75% branch-inclusive coverage, sdist, wheel and the installed CLI passed. An initial source run lost window focus in the existing 120 DPI matrix. The first extracted run saw a control momentarily unmapped at 96 DPI. Both failures occurred on a pending row, outside the export path, and passed on retry without changes to the matrix.

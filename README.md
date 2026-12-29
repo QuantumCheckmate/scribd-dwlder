@@ -285,9 +285,12 @@ Finished PDFs can be combined and trimmed from the queue: select two or more
 **Done** rows and click **Merge…** (or **Merge selected PDFs…** in the row
 menu) to save them as one PDF in queue order, with a bookmark for each source
 document and its existing table of contents nested underneath. Select a single
-**Done** row and choose **Export pages…** from the right-click menu to save just
-some of its pages; enter ranges such as `1-3,5,8-` (inclusive, open-ended
-ranges allowed).
+**Done** row and choose **Export pages…** below the queue or in the row menu.
+The preview shows the source filename, its actual page count and how many pages
+will be exported. Enter a range such as `1-3,5,8-`, then choose a destination.
+Open-ended ranges are inclusive. The export keeps the order and repetitions
+you enter. After either operation, use **Open result** or **Reveal result** to
+find the new PDF independently of the selected queue rows.
 
 ## Using the command line
 

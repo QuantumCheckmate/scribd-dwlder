@@ -133,7 +133,7 @@ flowchart TD
   unresolved. Only the scheduler's outcome confirms a cancellation or a save.
   Queue-wide retry and restart target failures and cancellations separately.
 - Closing during a run or asynchronous PDF operation keeps polling active and defers settings persistence/window destruction until the terminal event.
-- PDF merge and page export use separate operation IDs and background threads so large files do not block Tk painting and input.
+- PDF merge and page export use separate operation IDs and background threads so large files do not block Tk painting and input. Export first inspects the selected file on the serialized PDF worker. Tk validates the range against that page count, then extraction validates it again against the reopened source before publication. Result actions capture the output path independently of the queue selection and are suppressed during shutdown.
 
 ### Core
 

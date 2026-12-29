@@ -722,10 +722,11 @@ class GuiReliabilityTests(unittest.TestCase):
             app._set_status_key = app._set_status_text = app._append_log = mock.Mock()
             app._selected_tasks = mock.Mock(return_value=[task])
             app.tree = mock.Mock()
-            with mock.patch.object(gui.simpledialog, "askstring", return_value="1"), \
+            app._destroyed = False
+            with mock.patch.object(controller, "PageRangeDialog", return_value=mock.Mock(result="1")), \
                     mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(Path(temp) / "out.pdf")), \
                     mock.patch.object(controller.threading, "Thread", ThreadHarness):
-                app._export_pages()
+                app._choose_pages(source, 1)
             app._selected_tasks.return_value = [other]
             source.unlink()
             ThreadHarness.created[-1].target()
@@ -806,12 +807,14 @@ class GuiReliabilityTests(unittest.TestCase):
         app._append_log_key = mock.Mock()
         app._set_status_key = mock.Mock()
 
-        with mock.patch.object(gui.messagebox, "showinfo") as showinfo:
+        with mock.patch.object(app, "_show_pdf_result") as show_result:
             app._handle_pdf_operation_done(1, "merge", Path("merged.pdf"), {"count": 2})
 
         self.assertFalse(app._pdf_operation_busy)
         app._update_queue_controls.assert_called_once_with()
-        showinfo.assert_called_once()
+        show_result.assert_called_once_with(
+            gui.t("gui.merged_title"), gui.t("gui.merged_body", path=Path("merged.pdf")), Path("merged.pdf"),
+        )
 
 
 if __name__ == "__main__":

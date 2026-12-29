@@ -634,7 +634,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         menu.add_command(
             label=t("gui.export_pages"),
             command=self._export_pages,
-            state="normal" if idle and len(done_pdfs) == 1 else "disabled",
+            state="normal" if idle and len(selected) == len(done_pdfs) == 1 else "disabled",
         )
         menu.add_command(
             label=t("gui.merge_selected"),
@@ -934,6 +934,24 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
     def _open_task_pdf(self, task: QueueTask) -> None:
         if task.status == "Done" and task.result_path:
             self._open_saved_path(task.result_path)
+
+    def _show_pdf_result(self, title: str, body: str, target: Path) -> None:
+        from .pdf_dialogs import PdfResultDialog
+
+        previous = getattr(self, "_pdf_result_dialog", None)
+        if previous is not None:
+            previous.close()
+
+        def reveal() -> None:
+            if target.is_file():
+                self._show_folder(target.parent, target)
+            else:
+                self._show_missing_pdf(target)
+
+        self._pdf_result_dialog = PdfResultDialog(
+            self.root, title, body, open_result=lambda: self._open_saved_path(target),
+            reveal_result=reveal,
+        )
 
     def _open_saved_path(self, target: Path) -> None:
         if not target.is_file():
