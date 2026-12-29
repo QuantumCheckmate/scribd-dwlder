@@ -504,6 +504,13 @@ TRANSLATIONS = {
     "gui.browser_test_failed": "Le navigateur n’a produit aucun PDF.",
     "gui.browser_check_error": "Échec du rendu local : {error}",
     "gui.performance_low_memory": "Mémoire réduite (1/4/20)",
+    "gui.troubleshooting": "Dépannage",
+    "gui.troubleshooting_reset": "Rétablir les valeurs par défaut",
+    "gui.advanced_retries": "Tentatives par requête",
+    "gui.advanced_timeout": "Délai de requête (s)",
+    "gui.advanced_render_timeout": "Délai de rendu (s)",
+    "gui.troubleshooting_integer": "Saisir un entier positif",
+    "gui.troubleshooting_note": "Les tentatives s’appliquent à chaque cible de requête. Réessayer relance tout le document. Les délais sont en secondes. Le délai de rendu vaut pour chaque passe.",
     "gui.saved_log": (
         "[{id}] Enregistré : {path}  ({pages} pages, {size:.1f} Mo, "
         "{elapsed:.0f}s)"

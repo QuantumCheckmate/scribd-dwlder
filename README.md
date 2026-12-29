@@ -258,6 +258,12 @@ Settings shows the detected browser path. Use **Reset to automatic** to clear
 a custom path. **Test local rendering** uses a generated page and a temporary
 profile. No browser is needed for validated image-only documents.
 
+Open **Troubleshooting** inside Settings for request attempts (default 3),
+request timeout (60 seconds), and render timeout (300 seconds per browser
+pass). Attempts apply to each request target. **Retry failed** starts the
+entire document again. Changes apply to the next batch, and **Restore defaults**
+resets these three fields.
+
 Use **Keep temporary files** for debugging. The core API limits each document to 5,000 pages,
 512 MiB of downloaded response data, and 1 GiB of temporary assets by default;
 `DownloadOptions` can adjust these limits for unusually large authorized

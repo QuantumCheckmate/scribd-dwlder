@@ -45,6 +45,12 @@ PERFORMANCE_FIELDS = {
     "workers": ("workers_var", DEFAULT_WORKERS, 1, 32),
     "batch_size": ("batch_size_var", DEFAULT_BATCH_SIZE, 1, 100),
 }
+TROUBLESHOOTING_FIELDS = {
+    "retries": ("retries_var", DownloadOptions.retries, 1, 2**31 - 1),
+    "timeout": ("timeout_var", DownloadOptions.timeout, 1, 2**31 - 1),
+    "render_timeout": ("render_timeout_var", DownloadOptions.render_timeout, 1, 2**31 - 1),
+}
+BATCH_FIELDS = {**PERFORMANCE_FIELDS, **TROUBLESHOOTING_FIELDS}
 
 
 def _clamp_int(raw, default: int, low: int, high: int) -> int:
@@ -184,8 +190,16 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             value=bool(saved_advanced.get("keep_temp", False))
         )
         self.advanced_visible = False
+        self.troubleshooting_visible = False
+        for key, (name, default, low, high) in TROUBLESHOOTING_FIELDS.items():
+            raw = saved_advanced.get(key)
+            try:
+                value = int(str(raw).strip())
+            except ValueError:
+                value = default
+            setattr(self, name, tk.StringVar(value=str(value if low <= value <= high else default)))
         self._valid_performance = {key: int(getattr(self, name).get())
-                                   for key, (name, *_limits) in PERFORMANCE_FIELDS.items()}
+                                   for key, (name, *_limits) in BATCH_FIELDS.items()}
         self._saved_performance = self._valid_performance.copy()
         self._browser_status_key = "gui.browser_automatic"
         self._browser_status_path = ""
@@ -193,7 +207,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self._configure_window()
         self._build_ui(commands=self)
-        for name, *_limits in PERFORMANCE_FIELDS.values():
+        for name, *_limits in BATCH_FIELDS.values():
             getattr(self, name).trace_add("write", self._performance_changed)
         self.browser_var.trace_add("write", self._browser_edited)
         self.shared_folder_var.trace_add("write", lambda *_: self._refresh_details())
@@ -333,11 +347,14 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             browser_path=browser or None,
             keep_temp=bool(self.keep_temp_var.get()),
             max_parallel=self._valid_performance["parallel"],
+            retries=self._valid_performance["retries"],
+            timeout=self._valid_performance["timeout"],
+            render_timeout=self._valid_performance["render_timeout"],
         )
 
     def _performance_errors(self) -> dict[str, tuple[int, int]]:
         errors = {}
-        for key, (name, _default, low, high) in PERFORMANCE_FIELDS.items():
+        for key, (name, _default, low, high) in BATCH_FIELDS.items():
             try:
                 value = int(getattr(self, name).get().strip())
             except ValueError:
@@ -350,6 +367,10 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _performance_changed(self, *_args) -> None:
         self._update_queue_controls()
+
+    def _reset_troubleshooting(self) -> None:
+        for name, default, *_limits in TROUBLESHOOTING_FIELDS.values():
+            getattr(self, name).set(str(default))
 
     def _set_performance_defaults(self) -> None:
         for name, default, *_limits in PERFORMANCE_FIELDS.values():

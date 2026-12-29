@@ -116,6 +116,9 @@ class WidgetMixin:
         self.reset_performance_btn.configure(text=t("gui.performance_reset"))
         self.auto_browser_btn.configure(text=t("gui.browser_use_automatic"))
         self.test_browser_btn.configure(text=t("gui.browser_test"))
+        self.troubleshooting_toggle_btn.configure(text=self._troubleshooting_caption())
+        self.reset_troubleshooting_btn.configure(text=t("gui.troubleshooting_reset"))
+        self.troubleshooting_note.configure(text=t("gui.troubleshooting_note"))
         self._update_browser_display()
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
@@ -489,6 +492,26 @@ class WidgetMixin:
         self.test_browser_btn.pack(side="left")
         self.detected_browser_label = self._make_label(adv_bottom, "", "card_muted", justify="left", anchor="w")
         self.detected_browser_label.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(3, 0))
+        self.troubleshooting_toggle_btn = ttk.Button(self.advanced_frame, command=self._toggle_troubleshooting)
+        self.troubleshooting_toggle_btn.pack(anchor="w", pady=(5, 0))
+        self.troubleshooting_frame = self._card_frame(self.advanced_frame)
+        troubleshooting_row = self._card_frame(self.troubleshooting_frame)
+        troubleshooting_row.pack(fill="x")
+        troubleshooting_controls = []
+        for key, variable in (("retries", self.retries_var), ("timeout", self.timeout_var),
+                              ("render_timeout", self.render_timeout_var)):
+            group = self._card_frame(troubleshooting_row)
+            troubleshooting_controls.append(group)
+            label = self._make_label(group, "", "card_muted", font=small_label_font)
+            label.pack(side="left", padx=(0, 5))
+            entry = ttk.Entry(group, textvariable=variable, width=7, font=small_label_font)
+            entry.pack(side="left")
+            self._performance_labels[key] = (label, key)
+        self.reset_troubleshooting_btn = ttk.Button(troubleshooting_row, command=self._reset_troubleshooting)
+        troubleshooting_controls.append(self.reset_troubleshooting_btn)
+        self.troubleshooting_note = self._make_label(self.troubleshooting_frame, "", "card_muted",
+                                                    justify="left", anchor="w")
+        self.troubleshooting_note.pack(fill="x", pady=(3, 0))
         privacy = self._card_frame(self.advanced_frame)
         privacy.pack(fill="x", pady=(5, 0))
         privacy_controls = self._card_frame(privacy)
@@ -750,6 +773,8 @@ class WidgetMixin:
             flow_controls(adv_top, performance_groups, body_width, gap=12)
             self.performance_note.configure(wraplength=max(200, body_width - 10))
             self.detected_browser_label.configure(wraplength=max(200, body_width - 10))
+            flow_controls(troubleshooting_row, troubleshooting_controls, body_width)
+            self.troubleshooting_note.configure(wraplength=max(200, body_width - 10))
             flow_controls(completion_opts, completion_controls, body_width, gap=10)
             flow_controls(self.clipboard_suggestion_frame,
                           (self.clipboard_suggestion_label, self.accept_clipboard_btn, self.dismiss_clipboard_btn),
@@ -1107,6 +1132,20 @@ class WidgetMixin:
         arrow = " ▾" if self.advanced_visible else " ▸"
         return t("gui.advanced") + arrow
 
+    def _troubleshooting_caption(self) -> str:
+        invalid = any(key in self._performance_errors() for key in ("retries", "timeout", "render_timeout"))
+        mark = " (!)" if invalid else ""
+        return t("gui.troubleshooting") + mark + (" ▾" if self.troubleshooting_visible else " ▸")
+
+    def _toggle_troubleshooting(self) -> None:
+        self.troubleshooting_visible = not self.troubleshooting_visible
+        if self.troubleshooting_visible:
+            self.troubleshooting_frame.pack(after=self.troubleshooting_toggle_btn, fill="x", pady=(4, 0))
+        else:
+            self.troubleshooting_frame.pack_forget()
+        self.troubleshooting_toggle_btn.configure(text=self._troubleshooting_caption())
+        self._schedule_layout()
+
     def _toggle_advanced(self) -> None:
         self.advanced_visible = not self.advanced_visible
         if self.advanced_visible:
@@ -1206,8 +1245,10 @@ class WidgetMixin:
             text = t("gui.advanced_" + suffix)
             if key in errors:
                 low, high = errors[key]
-                text += " · " + t("gui.performance_range", low=low, high=high)
+                text += " · " + (t("gui.troubleshooting_integer") if high == 2**31 - 1 else
+                                 t("gui.performance_range", low=low, high=high))
             label.configure(text=text, fg=self._palette()["danger" if key in errors else "text_muted"])
+        self.troubleshooting_toggle_btn.configure(text=self._troubleshooting_caption())
         self._update_browser_display()
         failed = sum(task.status == "Failed" for task in self.tasks)
         cancelled = sum(task.status == "Cancelled" for task in self.tasks)

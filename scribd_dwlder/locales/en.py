@@ -456,6 +456,13 @@ TRANSLATIONS = {
     "gui.browser_test_failed": "The browser did not produce a PDF.",
     "gui.browser_check_error": "Local rendering failed: {error}",
     "gui.performance_low_memory": "Low memory (1/4/20)",
+    "gui.troubleshooting": "Troubleshooting",
+    "gui.troubleshooting_reset": "Restore defaults",
+    "gui.advanced_retries": "Request attempts",
+    "gui.advanced_timeout": "Request timeout (s)",
+    "gui.advanced_render_timeout": "Render timeout (s)",
+    "gui.troubleshooting_integer": "Enter a positive integer",
+    "gui.troubleshooting_note": "Attempts apply to each request target. Retry failed starts the whole document again. Timeouts are in seconds. The render timeout applies to each browser pass.",
     "gui.saved_log": (
         "[{id}] Saved: {path}  ({pages} pages, {size:.1f} MB, {elapsed:.0f}s)"
     ),

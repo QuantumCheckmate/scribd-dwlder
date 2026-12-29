@@ -505,6 +505,13 @@ TRANSLATIONS = {
     "gui.browser_test_failed": "Der Browser hat keine PDF erzeugt.",
     "gui.browser_check_error": "Lokaler Render-Test fehlgeschlagen: {error}",
     "gui.performance_low_memory": "Weniger Speicher (1/4/20)",
+    "gui.troubleshooting": "Fehlersuche",
+    "gui.troubleshooting_reset": "Standardwerte laden",
+    "gui.advanced_retries": "Anfrageversuche",
+    "gui.advanced_timeout": "Anfrage-Timeout (s)",
+    "gui.advanced_render_timeout": "Render-Timeout (s)",
+    "gui.troubleshooting_integer": "Positive Ganzzahl eingeben",
+    "gui.troubleshooting_note": "Versuche gelten je Anfrageziel. Erneut versuchen startet das ganze Dokument neu. Zeitlimits sind in Sekunden angegeben. Das Render-Limit gilt pro Browser-Durchlauf.",
     "gui.saved_log": (
         "[{id}] Gespeichert: {path}  ({pages} Seiten, {size:.1f} MB, "
         "{elapsed:.0f}s)"

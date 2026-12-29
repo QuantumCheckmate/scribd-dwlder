@@ -52,8 +52,8 @@ Checked December 29, 2026.
 | C03 | Undo queue cleanup | Done | c931d37 |
 | C04 | Notify without blocking completion | Done | 28660d2 |
 | C05 | Migrate notification and privacy preferences | Done | 0e46074 |
-| C06 | Validate performance settings and detect browsers | Done | — |
-| C07 | Expose troubleshooting options with units | Pending | — |
+| C06 | Validate performance settings and detect browsers | Done | d15bb6a |
+| C07 | Expose troubleshooting options with units | Done | — |
 | C08 | Keep Activity useful across runs and language changes | Pending | — |
 | C09 | Exercise recovery and settings upgrades | Pending | — |
 | D01 | Preview page ranges and expose result actions | Pending | — |
@@ -234,3 +234,9 @@ Checked December 29, 2026.
 - Spinboxes enforce 1–8 parallel documents, 1–32 workers and 1–100 pages per pass. Invalid edits block download start and preserve the last valid settings for saving. Balanced restores 2/8/40. Reset to saved restores the launch values. Running batches keep their snapshot. Opening Settings detects the browser and displays the full path. An optional rendering check uses a generated page and disposable profile. Detection failures leave image-only downloads available.
 - Compared two synthetic 48-page documents with alternating scans and selectable text, generated responses and real Chromium. Discarded one warmup per preset and alternated three measured trials. Balanced median was 2.06 s and 1,563.32 MiB. Low memory 1/4/20 was 5.75 s and 822.80 MiB, about 47% lower sampled peak. RSS sums process-tree working sets and can count shared pages twice. Added the optional preset based on this fixture. The benchmark verifies all 96 output pages on every run.
 - Source and extracted package each passed 451 tests and 149 subtests with real Tk and browser. Tests include malformed edits, saved reset, batch snapshots, browser absence, generated PDFs and profile cleanup. Ruff, mypy, 76% branch-inclusive coverage, wheel and installed CLI checks passed.
+
+### C07 · Request and render limits · December 29, 2026
+
+- [C06 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52537750928) passed six jobs. The macOS queue-undo subprocess stalled in Tk's event loop immediately after forcing native window focus. The undo test now uses the real Remove and Undo buttons and still verifies queue focus, selection and record restoration. The dedicated keyboard workflow remains separate.
+- Settings → Troubleshooting exposes request attempts, request timeout in seconds and browser render timeout in seconds per pass. Defaults are 3, 60 and 300. Invalid edits block starting a batch. Malformed legacy values use defaults. Valid edits save independently and the running batch retains its own options snapshot. CLI defaults, cancellation and budgets are unchanged.
+- Verified all four translations up to 144 DPI with Troubleshooting open, invalid values, defaults, persistence and snapshot isolation. The existing fake transport and browser tests check attempts, option propagation and deadlines. Windows source and extracted suites each passed 452 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 76% branch-inclusive coverage, sdist, wheel and installed CLI passed.

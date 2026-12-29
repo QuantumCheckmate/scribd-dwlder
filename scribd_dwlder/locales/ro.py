@@ -501,6 +501,13 @@ TRANSLATIONS = {
     "gui.browser_test_failed": "Browserul nu a produs un PDF.",
     "gui.browser_check_error": "Randare locală eșuată: {error}",
     "gui.performance_low_memory": "Memorie redusă (1/4/20)",
+    "gui.troubleshooting": "Depanare",
+    "gui.troubleshooting_reset": "Restabilește valorile implicite",
+    "gui.advanced_retries": "Încercări per cerere",
+    "gui.advanced_timeout": "Limită cerere (s)",
+    "gui.advanced_render_timeout": "Limită randare (s)",
+    "gui.troubleshooting_integer": "Introdu un număr întreg pozitiv",
+    "gui.troubleshooting_note": "Încercările se aplică fiecărei destinații a cererii. Reîncearcă pornește din nou întregul document. Limitele sunt în secunde. Limita de randare se aplică fiecărei treceri în browser.",
     "gui.saved_log": (
         "[{id}] Salvat: {path}  ({pages} pagini, {size:.1f} MB, {elapsed:.0f}s)"
     ),

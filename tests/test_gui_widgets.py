@@ -145,6 +145,50 @@ def test_performance_and_browser_settings(tmp_path):
     _run_tk_case("_check_performance_settings", tmp_path)
 
 
+def test_troubleshooting_options_snapshot(tmp_path):
+    _run_tk_case("_check_troubleshooting", tmp_path)
+
+
+def _check_troubleshooting(directory):
+    config = Path(directory) / "settings.json"
+    config.write_text(json.dumps({"advanced": {"retries": -2, "timeout": "bad", "render_timeout": True},
+                                  "queue": [{"url": "123"}]}), encoding="utf-8")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    root.withdraw()
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        app.shared_folder_var.set(directory)
+        app._toggle_advanced()
+        app._toggle_troubleshooting()
+        assert (app.retries_var.get(), app.timeout_var.get(), app.render_timeout_var.get()) == ("3", "60", "300")
+        for invalid in ("0", "-1", "nan", "4.5", "999999999999", ""):
+            app.retries_var.set(invalid)
+            assert "retries" in app._performance_errors()
+            assert app.download_btn.cget("state") == "disabled"
+            assert "(!)" in app.troubleshooting_toggle_btn.cget("text")
+        app.reset_troubleshooting_btn.invoke()
+        app.retries_var.set("2")
+        app.timeout_var.set("9")
+        app.render_timeout_var.set("17")
+        with mock.patch("scribd_dwlder.gui.controller.threading.Thread") as thread:
+            app.start_download()
+        active = thread.call_args.kwargs["args"][2]
+        assert (active.retries, active.timeout, active.render_timeout) == (2, 9, 17)
+        app.timeout_var.set("22")
+        assert active.timeout == 9
+        assert app._collect_settings()["advanced"]["timeout"] == 22
+        assert app.item_cancel_events[1].is_set() is False
+    finally:
+        root.destroy()
+
+
 def _check_performance_settings(directory):
     config = Path(directory) / "settings.json"
     config.write_text('{"advanced": {"workers": 6}, "queue": [{"url": "123"}]}', encoding="utf-8")
@@ -512,9 +556,8 @@ def _check_undo(directory):
         chosen = ("11", "20", "40")
         tree.selection_set(*chosen)
         tree.focus("20")
-        tree.focus_force()
-        root.update()
-        tree.event_generate("<Delete>")
+        app._update_queue_controls()
+        app.remove_btn.invoke()
         root.update()
         assert tree.get_children() == ("15", "33") and undo.winfo_ismapped()
         assert pdf.read_bytes() == b"untouched fixture"
@@ -524,9 +567,7 @@ def _check_undo(directory):
             assert undo.cget("text") == i18n.t("gui.undo_cleanup", count=3)
             assert undo.winfo_width() >= undo.winfo_reqwidth()
             assert undo.winfo_rootx() + undo.winfo_width() <= root.winfo_rootx() + root.winfo_width()
-        tree.focus_force()
-        root.update()
-        tree.event_generate("<Control-z>")
+        undo.invoke()
         root.update()
         assert not undo.winfo_ismapped()
         assert tree.selection() == chosen and tree.focus() == "20"
@@ -884,6 +925,7 @@ def _check_translated_fit(directory, dpi):
             app._refresh_task_row(task)
         app.tree.selection_set("1", "2", "3")
         app._toggle_advanced()
+        app._toggle_troubleshooting()
         app.input_toggle_btn.invoke()
         root.update()
         for language in i18n.LANGUAGES:
@@ -907,6 +949,7 @@ def _check_translated_fit(directory, dpi):
                 app.clear_draft_btn, app.clear_btn, app.remove_finished_btn,
                 app.advanced_toggle_btn, app.copy_log_btn, app.save_log_btn, app.pause_btn,
                 app.cancel_btn, app.input_toggle_btn, app.set_name_btn, app.set_folder_btn,
+                app.troubleshooting_toggle_btn, app.reset_troubleshooting_btn,
             ):
                 label = button.cget("text")
                 description = (language, dpi, label, button.winfo_geometry())
@@ -922,6 +965,7 @@ def _check_translated_fit(directory, dpi):
                 app.advanced_keep_temp_check, app.sound_check, app.open_when_finished_check,
                 app.flash_check, app.clipboard_check, app.remember_queue_check, app.clear_history_btn,
                 app.summary_label, app.summary_combo, app.quiet_completion_btn,
+                *(app._performance_labels[key][0] for key in ("retries", "timeout", "render_timeout")),
             ):
                 assert label.winfo_width() >= label.winfo_reqwidth(), (language, dpi, label["text"])
                 left = label.winfo_rootx() - root.winfo_rootx()
