@@ -14,7 +14,7 @@ Checked December 29, 2026.
 |---|---|---|
 | 1.3.2 | Folded into 1.4.0 | A06 changed the default scope of Download. A08 reserved it for a minor version. |
 | 1.4.0 | [Published December 29, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.4.0) | A+B at ee41c81. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034415) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034375) passed. |
-| 1.4.1 | Candidate prepared | Source checkpoint at 8e8f347. Windows and exact main checks precede tagging. |
+| 1.4.1 | [Published December 29, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.4.1) | C checkpoint at 1273f29. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52584572470) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52584572448) passed. |
 | 1.5.0 | Proposed | Reassess at D09 against changes and published versions. |
 
 - Review branch, main and annotated v1.4.0 tag all identify ee41c8148536d2144539f688d342c79550f891ca. Differences from B08a are version, changelog, release notes and tracker only. [Review Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443835872), [review Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443846362), [main Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831157) and [main Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831146) passed before tagging.
@@ -23,6 +23,13 @@ Checked December 29, 2026.
 - Discarded the preliminary build labeled with the parent SHA. Rebuilt and verified the committed revision, notices, metadata, both GUI themes, clean close, settings, CLI and offline scan and text PDF in the build and extracted folders. Local review ZIP under dist/review-1.4.0 has SHA-256 c93d6b0b5db29f01dcadff9287c1ee9e730a79dae897bd51dcaac5cb8d1fca99. The independently built hosted artifact expires January 12, 2027 UTC. Native popup and screen reader behavior still need manual review.
 
 - Retained the reviewed ZIP, detached checksum, metadata and Windows notes. Removed the clean disposable worktree and matching preliminary extraction after checking paths, file lists, reparse points, running processes, Git state and the retained digest. The two temporary trees contained 1,339,671,351 bytes.
+
+### 1.4.1 publication
+
+- Fast-forwarded main to 1273f294149d7fc23e92c31f94ebce19f56078f6. [Branch Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52580589829), [main Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52581936395) and [main Windows package](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52581936830) passed on that commit. The earlier [C09 macOS run](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52567991815) stalled in Tk while mapping the undo test window. The same test passed on the release branch, main and tag. The intermittent stall is still possible.
+- A disposable checkout of the exact commit used the hash-locked Windows dependencies with Python 3.12.10. Both CLI versions, the source and extracted suites with real Tk and Chromium, Ruff, coverage, the wheel and installed CLI passed. The Windows build folder and extracted local ZIP passed frozen scan and browser PDF, clean GUI shutdown, both themes, settings migration, backup and disabled queue retention. The old dist/windows output was untouched.
+- Published annotated v1.4.1 and verified both tag workflows, release notes, unsigned-executable warning, version and Windows assets. The public ZIP and detached checksum matched SHA-256 e665d10bc06b536ef0ccd7e6a79153bedf58ab358765f5ec84ed80eca28252a7. The extracted BUILD-INFO.json identified the tag commit. Frozen CLI, GUI, offline PDFs, settings migration, backup and disabled retention passed again on the public extraction. The verified public download is under build/public-1.4.1 pending closeout.
+- PDF recovery and rollback limitations are documented under C09. Native popup and screen reader behavior still need manual review. No live service download was needed for these release checks.
 
 ## Implementation steps
 
