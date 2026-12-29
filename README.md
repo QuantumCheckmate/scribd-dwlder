@@ -283,8 +283,11 @@ Progress, page counts and errors are shown in the Activity panel.
 
 Finished PDFs can be combined and trimmed from the queue: select two or more
 **Done** rows and click **Merge…** (or **Merge selected PDFs…** in the row
-menu) to save them as one PDF in queue order, with a bookmark for each source
-document and its existing table of contents nested underneath. Select a single
+menu) to review the source files. The review starts in queue order, lists skipped
+rows with reasons and shows the bookmark name for each included PDF. Use
+**Move up** and **Move down** to set the output order, then choose a destination
+and click **Save merged PDF**. Each source keeps its existing table of contents
+nested below its own bookmark. Select a single
 **Done** row and choose **Export pages…** below the queue or in the row menu.
 The preview shows the source filename, its actual page count and how many pages
 will be exported. Enter a range such as `1-3,5,8-`, then choose a destination.

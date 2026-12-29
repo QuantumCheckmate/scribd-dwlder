@@ -1404,9 +1404,9 @@ class WidgetMixin:
         self._refresh_details()
         can_export = not self.busy and not self._pdf_operation_busy
         self.export_pages_btn.state(["!disabled" if can_export else "disabled"])
-        paths = self._selected_done_pdfs() if len(selected) > 1 else []
-        self.merge_btn.configure(text=f"{t('gui.merge_short')} ({len(paths)})")
-        can_merge = not self.busy and not self._pdf_operation_busy and len(paths) >= 2
+        merge_count = self._merge_selection_count(selected)
+        self.merge_btn.configure(text=f"{t('gui.merge_short')} ({merge_count})")
+        can_merge = not self.busy and not self._pdf_operation_busy and merge_count >= 2
         self.merge_btn.state(["!disabled" if can_merge else "disabled"])
         folder_available = len(selected) <= 1 and not (selected and selected[0].status == "Missing")
         self.open_folder_btn.state(["!disabled" if folder_available else "disabled"])
@@ -1423,7 +1423,7 @@ class WidgetMixin:
                 controls.append(self.export_pages_btn)
         if folder_available:
             controls.append(self.open_folder_btn)
-        if len(paths) >= 2:
+        if merge_count >= 2:
             controls.append(self.merge_btn)
         if selected:
             controls.append(self.cancel_selected_btn if self.busy else self.remove_btn)

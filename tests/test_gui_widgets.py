@@ -444,6 +444,113 @@ def test_pdf_export_preview_and_result_actions(tmp_path):
     _run_tk_case("_check_export_preview", tmp_path)
 
 
+def test_merge_review_order_and_bookmarks(tmp_path):
+    _run_tk_case("_check_merge_review", tmp_path)
+
+
+def _check_merge_review(directory):
+    import time
+
+    import pymupdf
+
+    from scribd_dwlder.gui import controller
+    from scribd_dwlder.gui.pdf_dialogs import MergeDialog
+    from scribd_dwlder.gui_state import QueueTask
+
+    folder = Path(directory)
+    os.environ["SCRIBD_CONFIG_PATH"] = str(folder / "settings.json")
+    a, b, missing, invalid, output = (folder / name for name in (
+        "a.pdf", "b.pdf", "missing.pdf", "invalid.pdf", "merged.pdf",
+    ))
+    invalid.write_text("not a readable PDF", encoding="utf-8")
+    for path, marker, width in ((a, "First", 380), (b, "Second", 420)):
+        with pymupdf.open() as pdf:
+            for n in (1, 2):
+                pdf.new_page(width=width, height=600).insert_text((60, 60), f"{marker} {n}")
+            pdf[0].insert_link({"kind": pymupdf.LINK_GOTO, "from": pymupdf.Rect(55, 45, 110, 66),
+                                "page": 1, "to": pymupdf.Point(0, 0)})
+            pdf.set_toc([[1, f"{marker} chapter", 1], [2, f"{marker} subsection", 2]])
+            if path == a:
+                pdf.set_metadata({"title": "  First title  "})
+            pdf.save(path)
+    original = (a.read_bytes(), b.read_bytes(), invalid.read_bytes())
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    errors = []
+    cancel = True
+
+    class Review(MergeDialog):
+        def buttonbox(self):
+            super().buttonbox()
+            self.after(20, self.exercise)
+
+        def exercise(self):
+            try:
+                assert [(row.row_id, row.bookmark) for row in self.sources] == [(10, "First title"), (20, "b")]
+                assert [(row.row_id, reason) for row, reason in self.preview.skipped] == [
+                    (30, "gui.merge_skip_duplicate"), (40, "gui.merge_skip_missing"),
+                    (50, "gui.merge_skip_invalid"), (60, "gui.merge_skip_unsaved"),
+                ]
+                assert self.up.instate(["disabled"]) and self.save.instate(["disabled"])
+                self.down.invoke()
+                assert self.rows.get_children() == ("20", "10") and self.down.instate(["disabled"])
+                self.browse.invoke()
+                assert self.save.instate(["disabled"]) and i18n.t("pdf.source_alias") in self.feedback.cget("text")
+                self.browse.invoke()
+                assert str(output) in self.feedback.cget("text") and self.save.instate(["!disabled"])
+                assert self.winfo_reqwidth() < 730
+                if cancel:
+                    self.cancel()
+                else:
+                    self.save.invoke()
+            except Exception as exc:
+                errors.append(exc)
+                self.cancel()
+
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        app.tasks = [QueueTask(n, str(n), status=status, result_path=path) for n, status, path in (
+            (10, "Done", a), (20, "Done", b), (30, "Done", a), (40, "Missing", missing),
+            (50, "Done", invalid), (60, "Pending", None),
+        )]
+        for row in app.tasks:
+            app._insert_task_row(row)
+        app.tree.move("20", "", 0)
+        app.tree.selection_set(*app.tree.get_children())
+        queue_before = app.queue_state.to_records()
+        app._update_queue_controls()
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            cancel = language != "de"
+            with (mock.patch.object(controller, "MergeDialog", Review), mock.patch.object(
+                gui.filedialog, "asksaveasfilename", side_effect=[str(invalid), str(output)],
+            )):
+                app.merge_btn.invoke()
+                deadline = time.monotonic() + 10
+                while app._pdf_operation_busy and time.monotonic() < deadline:
+                    app._dispatch_events()
+                    time.sleep(0.005)
+            if errors:
+                raise errors[0]
+            assert not app._pdf_operation_busy
+            assert app.queue_state.to_records() == queue_before
+            assert output.exists() is (not cancel)
+        with pymupdf.open(output) as pdf:
+            assert [page.get_text().strip() for page in pdf] == ["Second 1", "Second 2", "First 1", "First 2"]
+            assert [page.rect.width for page in pdf] == [420, 420, 380, 380]
+            assert [pdf[i].get_links()[0]["page"] for i in (0, 2)] == [1, 3]
+            assert pdf.get_toc() == [[1, "b", 1], [2, "Second chapter", 1], [3, "Second subsection", 2],
+                                     [1, "First title", 3], [2, "First chapter", 3], [3, "First subsection", 4]]
+        assert (a.read_bytes(), b.read_bytes(), invalid.read_bytes()) == original
+    finally:
+        root.destroy()
+
+
 def _check_export_preview(directory):
     import time
 

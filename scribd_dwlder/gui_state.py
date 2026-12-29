@@ -13,6 +13,7 @@ from .models import DownloadError
 from .parsing import normalize_scribd_url
 
 if TYPE_CHECKING:
+    from .gui.merge_model import MergePreview
     from .models import BatchDownloadItem, BatchDownloadSummary
 
 
@@ -382,7 +383,7 @@ class PdfOperationEvent:
 
 @dataclass(frozen=True)
 class PdfOperationDoneEvent(PdfOperationEvent):
-    result: Path
+    result: Path | MergePreview
     context: dict[str, int | str]
 
 

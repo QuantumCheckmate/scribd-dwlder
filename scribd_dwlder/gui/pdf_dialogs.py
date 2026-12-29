@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import simpledialog, ttk
+from pathlib import Path
+from tkinter import filedialog, simpledialog, ttk
 
+from ..filesystem import _reject_source_aliases
 from ..i18n import t
 from ..models import DownloadError
 
@@ -77,3 +79,122 @@ class PdfResultDialog:
     def close(self):
         if self.window.winfo_exists():
             self.window.destroy()
+
+
+class MergeDialog(simpledialog.Dialog):
+    def __init__(self, parent, preview):
+        self.preview = preview
+        self.sources = list(preview.sources)
+        self.destination = None
+        super().__init__(parent, t("gui.merge_selected"))
+
+    def body(self, master):
+        ttk.Label(master, text=t("gui.merge_order_hint"), wraplength=460).pack(anchor="w")
+        self.rows = self._table(master, ("file", "bookmark"), ("gui.merge_source", "gui.merge_bookmark"), 6)
+        order = ttk.Frame(master)
+        order.pack(fill="x", pady=(4, 6))
+        self.up = ttk.Button(order, text=t("gui.merge_move_up"), command=lambda: self._move(-1))
+        self.down = ttk.Button(order, text=t("gui.merge_move_down"), command=lambda: self._move(1))
+        self.up.pack(side="left", padx=(0, 5))
+        self.down.pack(side="left")
+        self.detail = ttk.Label(master, wraplength=460, justify="left")
+        self.detail.pack(anchor="w")
+        self.rows.bind("<<TreeviewSelect>>", self._update_order)
+        for source in self.sources:
+            self.rows.insert("", "end", iid=str(source.row_id), values=(source.path.name, source.bookmark))
+        if self.sources:
+            self.rows.selection_set(str(self.sources[0].row_id))
+            self.rows.focus(str(self.sources[0].row_id))
+        if self.preview.skipped:
+            container = ttk.LabelFrame(master, text=t("gui.merge_skipped", count=len(self.preview.skipped)))
+            container.pack(fill="both", expand=True, pady=(6, 0))
+            skipped = self._table(container, ("row", "reason"), ("gui.merge_source", "gui.merge_skip_reason"), 3)
+            for row, reason in self.preview.skipped:
+                skipped.insert("", "end", values=(f"#{row.row_id} {row.label}", t(reason)))
+        self.feedback = ttk.Label(master, wraplength=460, justify="left")
+        self.feedback.pack(fill="x", pady=(6, 0))
+        self._update_order()
+        return self.rows
+
+    @staticmethod
+    def _table(parent, columns, labels, height):
+        panel = ttk.Frame(parent)
+        panel.pack(fill="both", expand=True)
+        table = ttk.Treeview(panel, columns=columns, show="headings", height=height, selectmode="browse")
+        for column, label in zip(columns, labels, strict=True):
+            table.heading(column, text=t(label))
+            table.column(column, width=230, minwidth=90)
+        scrollbar = ttk.Scrollbar(panel, command=table.yview)
+        table.configure(yscrollcommand=scrollbar.set)
+        table.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        return table
+
+    def buttonbox(self):
+        box = ttk.Frame(self, padding=(5, 0, 5, 5))
+        self.browse = ttk.Button(box, text=t("gui.pages_save"), command=self._choose_destination)
+        self.browse.pack(side="left", padx=4)
+        self.save = ttk.Button(box, text=t("gui.merge_write"), command=self.ok)
+        self.save.pack(side="left", padx=4)
+        ttk.Button(box, text=t("gui.dialog_cancel"), command=self.cancel).pack(side="left", padx=4)
+        box.pack()
+        self.bind("<Escape>", self.cancel)
+        self.browse.state(["!disabled" if len(self.sources) >= 2 else "disabled"])
+        self._update_destination()
+
+    def _selected_index(self):
+        selected = self.rows.selection()
+        return self.rows.index(selected[0]) if selected else -1
+
+    def _update_order(self, _event=None):
+        index = self._selected_index()
+        self.up.state(["!disabled" if index > 0 else "disabled"])
+        self.down.state(["!disabled" if 0 <= index < len(self.sources) - 1 else "disabled"])
+        source = self.sources[index] if index >= 0 else None
+        self.detail.configure(text=(f"{source.path}\n{t('gui.merge_bookmark')} · {source.bookmark}" if source else ""))
+
+    def _move(self, delta):
+        index = self._selected_index()
+        target = index + delta
+        if index < 0 or not 0 <= target < len(self.sources):
+            return
+        source = self.sources.pop(index)
+        self.sources.insert(target, source)
+        self.rows.move(str(source.row_id), "", target)
+        self.rows.see(str(source.row_id))
+        self._update_order()
+
+    def _update_destination(self, error=None):
+        self.save.state(["!disabled" if self.destination is not None else "disabled"])
+        if len(self.sources) < 2:
+            text = t("gui.merge_need_two")
+        else:
+            text = t("gui.merge_destination", path=self.destination or t("gui.merge_no_destination"))
+        self.feedback.configure(text=f"{text}\n{error}" if error else text)
+
+    def _choose_destination(self):
+        if len(self.sources) < 2:
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self, title=t("gui.merge_selected"), initialdir=str(self.sources[0].path.parent),
+            initialfile=t("gui.merge_default_name"), defaultextension=".pdf",
+            filetypes=[(t("gui.filetype_pdf"), "*.pdf"), (t("gui.filetype_all"), "*.*")],
+        )
+        if not chosen or not self.winfo_exists():
+            return
+        target = Path(chosen)
+        try:
+            _reject_source_aliases(target, self.preview.protected_paths)
+        except DownloadError as exc:
+            self.destination = None
+            self._update_destination(str(exc))
+        else:
+            self.destination = target
+            self._update_destination()
+            self.save.focus_set()
+
+    def validate(self):
+        return self.destination is not None and len(self.sources) >= 2
+
+    def apply(self):
+        self.result = (tuple(source.path for source in self.sources), self.destination)

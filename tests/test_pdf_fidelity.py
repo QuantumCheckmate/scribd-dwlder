@@ -411,3 +411,32 @@ def test_merge_promotes_bookmarks_across_skipped_ancestors(tmp_path):
             *[[min(i + 1, 9), str(i), 3] for i in range(1, 12)],
         ]
     assert [p.read_bytes() for p in inputs] == original
+
+
+def test_reviewed_merge_rechecks_sources_and_protects_skipped_paths(tmp_path):
+    import pytest
+
+    from scribd_dwlder.gui.merge_model import MergeCandidate, inspect_merge_selection
+
+    a, b, alias, skipped, output = (tmp_path / name for name in (
+        "a.pdf", "b.pdf", "alias.pdf", "skipped.pdf", "output.pdf",
+    ))
+    _write_pdf(a, 1, "First")
+    _write_pdf(b, 1, "Second")
+    alias.hardlink_to(a)
+    skipped.write_bytes(b"Skip this invalid PDF")
+    review = inspect_merge_selection(tuple(MergeCandidate(i, p.name, p, "Done")
+                                          for i, p in enumerate((a, alias, b, skipped))))
+    paths = tuple(source.path for source in review.sources)
+    assert paths == (a, b)
+    assert [reason for _, reason in review.skipped] == ["gui.merge_skip_duplicate", "gui.merge_skip_invalid"]
+    with pytest.raises(core.DownloadError):
+        pdf_tools.merge_reviewed_pdfs(paths, skipped, review.protected_paths)
+    assert skipped.read_bytes() == b"Skip this invalid PDF"
+    output.write_bytes(b"Previous output")
+    b.unlink()
+    _write_empty_pdf(b)
+    with pytest.raises(core.DownloadError):
+        pdf_tools.merge_reviewed_pdfs(paths, output, review.protected_paths)
+    assert output.read_bytes() == b"Previous output"
+    assert set(tmp_path.iterdir()) == {a, alias, b, skipped, output}

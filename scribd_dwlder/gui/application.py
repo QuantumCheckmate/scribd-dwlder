@@ -639,7 +639,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         menu.add_command(
             label=t("gui.merge_selected"),
             command=self._merge_selected,
-            state="normal" if idle and len(done_pdfs) >= 2 else "disabled",
+            state="normal" if idle and self._merge_selection_count(selected) >= 2 else "disabled",
         )
         return menu
 

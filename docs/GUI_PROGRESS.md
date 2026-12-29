@@ -63,8 +63,8 @@ Checked December 29, 2026.
 | C07 | Expose troubleshooting options with units | Done | 4362014 |
 | C08 | Keep Activity useful across runs and language changes | Done | 3e471fc |
 | C09 | Exercise recovery and settings upgrades | Verified in published 1.4.1 | 8e8f347 |
-| D01 | Preview page ranges and expose result actions | Windows source and distribution verified | D01 commit |
-| D02 | Review merge order and bookmarks | Pending | — |
+| D01 | Preview page ranges and expose result actions | Synced and verified | e677cc0 |
+| D02 | Review merge order and bookmarks | Windows source and distribution verified | D02 commit |
 | D03 | Filter and search without hidden actions | Pending | — |
 | D04 | Prioritize documents and preview bulk names | Pending | — |
 | D05 | Prepare the next batch while work runs | Pending | — |
@@ -265,7 +265,15 @@ Checked December 29, 2026.
 
 ### D01 · Page export preview and result actions · December 29, 2026
 
+- [D01 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52592733269) passed all seven jobs on the verified remote commit.
 - Export pages is visible beside Open PDF for a single saved row. The serialized PDF worker inspects the source before Tk shows the filename, actual page count and live validation. The destination chooser stays unavailable for invalid ranges. The worker validates the range again when writing.
 - Export and merge report their own output with Open result and Reveal result. These actions keep the source rows unchanged and follow the new file even after the selection changes. Closing during a write still waits for completion and suppresses the result dialog.
 - Real Tk tests used a generated 12-page PDF with a stale recorded count. The preview showed nine pages for 1-3,5,8- and rejected 13. Output for 5,2,5 retained all three pages in order. Covered source aliases, a source replaced by a shorter PDF after preview, a removed source, cancellation, keyboard access and four translations.
 - Windows source and extracted suites each passed 470 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 75% branch-inclusive coverage, sdist, wheel and the installed CLI passed. An initial source run lost window focus in the existing 120 DPI matrix. The first extracted run saw a control momentarily unmapped at 96 DPI. Both failures occurred on a pending row, outside the export path, and passed on retry without changes to the matrix.
+
+### D02 · Merge review · December 29, 2026
+
+- Review starts in canonical queue order and shows source files, previewed bookmark names, skipped rows with reasons and the destination. Move up and Move down change the output order only. Save stays disabled until at least two readable PDFs and a destination are available.
+- The worker inspects PDFs on the serialized thread and detects duplicate paths and hard links. The confirmed write protects all selected source paths, including skipped ones, and fails if an included PDF becomes unreadable. Public CLI and Python merge signatures and defaults are unchanged.
+- Real Tk checks in all four languages verified cancellation before save, destination protection and merge independent of display order. The reversed PDF preserved text, geometry, nested bookmarks and internal links. Additional checks covered hard links, empty replacements, unchanged prior output and removal of temporary work on failure.
+- Windows source and extracted suites each passed 472 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 74% branch-inclusive coverage, sdist, wheel and the installed CLI passed. One initial Windows workspace test reported an unmapped queued-only button. The full retry passed without changing that test.

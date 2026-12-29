@@ -39,8 +39,9 @@ from ..models import (
     DownloadOptions,
 )
 from ..parsing import LinkReview, review_links
-from .pdf_dialogs import PageRangeDialog
-from .presentation import download_targets
+from .merge_model import MergeCandidate, MergePreview, inspect_merge_selection
+from .pdf_dialogs import MergeDialog, PageRangeDialog
+from .presentation import document_label, download_targets
 
 
 class QueueController:
@@ -300,6 +301,12 @@ class QueueController:
             seen.add(key)
             paths.append(path)
         return paths
+
+    @staticmethod
+    def _merge_selection_count(selected: list[QueueTask]) -> int:
+        # Existence and aliases are checked on the worker so the review can
+        # explain why individual rows were skipped.
+        return sum(row.status in ("Done", "Missing") and row.result_path is not None for row in selected)
 
     def _download_targets(self, *, selected: bool = False) -> list[QueueTask]:
         return download_targets(self.tasks, self._selected_tasks() if selected else None)
@@ -856,6 +863,7 @@ class QueueController:
         self._set_status_key({
             "merge": "gui.merging_status", "pages": "gui.exporting_pages_status",
             "locate": "gui.checking_pdf", "page_preview": "gui.checking_pdf",
+            "merge_preview": "gui.merge_checking",
             "browser_check": "gui.browser_checking",
         }[operation])
         self._update_queue_controls()
@@ -875,7 +883,7 @@ class QueueController:
                 )
             except Exception as exc:
                 key = {"merge": "gui.merge_error", "pages": "gui.pages_error",
-                       "page_preview": "gui.invalid_pdf",
+                       "page_preview": "gui.invalid_pdf", "merge_preview": "gui.merge_error",
                        "locate": "gui.invalid_pdf", "browser_check": "gui.browser_check_error"}[operation]
                 self.queue.put(
                     PdfOperationErrorEvent(
@@ -902,12 +910,18 @@ class QueueController:
         self,
         operation_id: int,
         operation: str,
-        result: Path,
+        result: Path | MergePreview,
         context: dict[str, int | str],
     ) -> None:
         if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
             return
         self._pdf_operation_busy = False
+        if isinstance(result, MergePreview):
+            self._set_status_key("gui.ready_status")
+            self._update_queue_controls()
+            if not self._closing:
+                self._choose_merge(result)
+            return
         result = Path(result)
         if operation == "browser_check":
             self._set_status_key("gui.browser_check_ok", path=result)
@@ -990,40 +1004,32 @@ class QueueController:
 
 
     def _merge_selected(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._closing or self.busy or self._pdf_operation_busy:
             return
-        missing = self._first_missing_selected_pdf()
-        if missing is not None:
-            self._show_missing_pdf(missing)
+        selected = {row.id for row in self._selected_tasks()}
+        if len(selected) < 2:
             return
-        paths = self._selected_done_pdfs()
-        if len(paths) < 2:
-            messagebox.showwarning(
-                APP_NAME,
-                t("gui.merge_need_two"),
-                parent=self.root,
-            )
-            return
-        chosen = filedialog.asksaveasfilename(
-            parent=self.root,
-            title=t("gui.merge_selected"),
-            initialdir=str(paths[0].parent),
-            initialfile=t("gui.merge_default_name"),
-            defaultextension=".pdf",
-            filetypes=[
-                (t("gui.filetype_pdf"), "*.pdf"),
-                (t("gui.filetype_all"), "*.*"),
-            ],
+        candidates = tuple(
+            MergeCandidate(row.id, document_label(row)[0], row.result_path, row.status)
+            for row in self.tasks if row.id in selected
         )
-        if not chosen:
+        self._start_pdf_operation("merge_preview", lambda: inspect_merge_selection(candidates), {})
+
+    def _choose_merge(self, preview: MergePreview) -> None:
+        result = MergeDialog(self.root, preview).result
+        if self._destroyed or self._closing:
             return
+        self.tree.focus_set()
+        if result is None:
+            return
+        paths, chosen = result
 
         def merge() -> Path:
-            from ..pdf import merge_pdfs
+            from ..pdf import merge_reviewed_pdfs
 
-            return merge_pdfs(paths, chosen)
+            return merge_reviewed_pdfs(paths, chosen, preview.protected_paths)
 
-        self._start_pdf_operation("merge", merge, {"count": len(paths)}, sources=tuple(paths))
+        self._start_pdf_operation("merge", merge, {"count": len(paths)}, sources=paths)
 
 
     def _export_pages(self) -> None:

@@ -49,6 +49,20 @@ def _pdf_page_count(path: Path) -> int:
         return rendered.page_count
 
 
+def _merge_bookmark(document, path: Path) -> str:
+    title = (document.metadata or {}).get("title")
+    return title.strip() if isinstance(title, str) and title.strip() else path.stem
+
+
+@pdf_worker
+def inspect_merge_source(path: Path) -> str:
+    """Read the same document bookmark used by the merge writer."""
+    with pymupdf.open(str(path)) as document:
+        if not document.is_pdf or document.needs_pass or document.page_count < 1:
+            raise DownloadError(t("gui.invalid_pdf"))
+        return _merge_bookmark(document, path)
+
+
 @pdf_worker
 def _assemble_pdf(
     final_path: Path,
@@ -344,7 +358,19 @@ def merge_pdfs(
     title: str | None = None,
 ) -> Path:
     """Merge PDF files in order, adding a bookmark for each document."""
+    return _merge_pdfs(paths, output_path, title)
+
+
+@pdf_worker
+def merge_reviewed_pdfs(
+    paths: tuple[Path, ...], output: Path, protected_paths: tuple[Path, ...],
+) -> Path:
+    return _merge_pdfs(paths, output, None, protected_paths=protected_paths, require_all=True)
+
+
+def _merge_pdfs(paths, output_path, title, *, protected_paths=(), require_all=False) -> Path:
     sources = [Path(path) for path in paths]
+    protected = (*sources, *protected_paths)
     if len(sources) < 2:
         raise DownloadError(t("merge.need_two"))
     for source_path in sources:
@@ -356,9 +382,9 @@ def merge_pdfs(
 
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        filesystem._reject_source_aliases(out_path, sources)
+        filesystem._reject_source_aliases(out_path, protected)
         part_path = filesystem._create_sibling_temp(out_path)
-        filesystem._reject_source_aliases(out_path, sources, part_path)
+        filesystem._reject_source_aliases(out_path, protected, part_path)
         merged = pymupdf.open()
         try:
             toc: list[list[object]] = []
@@ -367,19 +393,14 @@ def merge_pdfs(
                 check_pdf_cancel()
                 with pymupdf.open(str(source_path)) as source_doc:
                     source_page_count = source_doc.page_count
+                    if require_all and (not source_doc.is_pdf or source_doc.needs_pass or source_page_count < 1):
+                        raise DownloadError(t("merge.invalid_source", path=source_path))
                     if source_page_count == 0:
                         continue
                     start_page = offset + 1
                     merged.insert_pdf(source_doc)
                     offset += source_page_count
-                    source_meta = dict(source_doc.metadata or {})
-                    raw_title = source_meta.get("title")
-                    doc_title = (
-                        raw_title.strip()
-                        if isinstance(raw_title, str) and raw_title.strip()
-                        else source_path.stem
-                    )
-                    toc.append([1, doc_title, start_page])
+                    toc.append([1, _merge_bookmark(source_doc, source_path), start_page])
                     try:
                         source_toc = source_doc.get_toc(simple=True)
                     except Exception:
@@ -414,7 +435,7 @@ def merge_pdfs(
         finally:
             merged.close()
         check_pdf_cancel()
-        filesystem.publish_replacement(part_path, out_path, sources)
+        filesystem.publish_replacement(part_path, out_path, protected)
     except (DownloadError, CancelledError):
         raise
     except Exception as exc:
