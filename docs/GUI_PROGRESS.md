@@ -51,8 +51,8 @@ Checked December 29, 2026.
 | C02 | Distinguish missing files from runnable jobs | Done | d9f435b |
 | C03 | Undo queue cleanup | Done | c931d37 |
 | C04 | Notify without blocking completion | Done | 28660d2 |
-| C05 | Migrate notification and privacy preferences | Done | — |
-| C06 | Validate performance settings and detect browsers | Pending | — |
+| C05 | Migrate notification and privacy preferences | Done | 0e46074 |
+| C06 | Validate performance settings and detect browsers | Done | — |
 | C07 | Expose troubleshooting options with units | Pending | — |
 | C08 | Keep Activity useful across runs and language changes | Pending | — |
 | C09 | Exercise recovery and settings upgrades | Pending | — |
@@ -227,3 +227,10 @@ Checked December 29, 2026.
 - Separate sound, Windows taskbar flash, single-folder auto-open and dialog mode. Quiet turns off all four. Settings migrate the legacy coupled alert to both toggles. The default dialog mode is Never. Alerts run before any opted-in dialog. Clipboard suggestions require explicit acceptance. Disabled suggestions never read the clipboard on launch and bare numbers are excluded from suggestions.
 - Remember queue controls future settings saves. Clear history immediately disables retention, scrubs queue records from the previous settings copy, and clears Activity, the last batch summary and queue undo. The active queue and PDFs remain. Tested migration, malformed settings, old backup scrubbing, repeat saves, clipboard read counts, cancellation and modal order. Romanian controls exceeded the client width at 144 DPI on the first pass. Independent row wrapping fixed that and the full display matrix passed.
 - Source and extracted package each passed 449 tests and 149 subtests with real Tk and browser. Ruff, mypy, 76% branch-inclusive coverage, wheel and installed CLI checks passed.
+
+### C06 · Performance and browser · December 29, 2026
+
+- [C05 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52528019314) passed on the matched branch revision.
+- Spinboxes enforce 1–8 parallel documents, 1–32 workers and 1–100 pages per pass. Invalid edits block download start and preserve the last valid settings for saving. Balanced restores 2/8/40. Reset to saved restores the launch values. Running batches keep their snapshot. Opening Settings detects the browser and displays the full path. An optional rendering check uses a generated page and disposable profile. Detection failures leave image-only downloads available.
+- Compared two synthetic 48-page documents with alternating scans and selectable text, generated responses and real Chromium. Discarded one warmup per preset and alternated three measured trials. Balanced median was 2.06 s and 1,563.32 MiB. Low memory 1/4/20 was 5.75 s and 822.80 MiB, about 47% lower sampled peak. RSS sums process-tree working sets and can count shared pages twice. Added the optional preset based on this fixture. The benchmark verifies all 96 output pages on every run.
+- Source and extracted package each passed 451 tests and 149 subtests with real Tk and browser. Tests include malformed edits, saved reset, batch snapshots, browser absence, generated PDFs and profile cleanup. Ruff, mypy, 76% branch-inclusive coverage, wheel and installed CLI checks passed.

@@ -250,10 +250,15 @@ Click **Load links…** to import Scribd links from a `.txt` file into the
 **Document links** box (you can then review or edit them before clicking
 **Add to queue**). Use **Settings** in the header to change how
 downloads run: **Parallel documents** (default 2), **Workers per document**
-(default 8), **Pages per browser pass** (default 40), an optional **Browser
-path** to `msedge.exe`/`chrome.exe`, and **Keep temporary files** for
-debugging. The chosen values apply to the next batch and are remembered
-between launches. The core API also limits each document to 5,000 pages,
+(default 8), and **Pages per browser pass** (default 40). Choose **Balanced**
+for 2/8/40, **Low memory** for 1/4/20, or **Reset to saved** to undo changes
+since launch. Lower settings can take longer to finish. Invalid values are
+marked beside their fields. Valid edits apply to the next batch and are saved.
+Settings shows the detected browser path. Use **Reset to automatic** to clear
+a custom path. **Test local rendering** uses a generated page and a temporary
+profile. No browser is needed for validated image-only documents.
+
+Use **Keep temporary files** for debugging. The core API limits each document to 5,000 pages,
 512 MiB of downloaded response data, and 1 GiB of temporary assets by default;
 `DownloadOptions` can adjust these limits for unusually large authorized
 documents. The temporary budget covers the working folder. Chromium output and

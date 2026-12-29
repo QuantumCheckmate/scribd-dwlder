@@ -489,6 +489,22 @@ TRANSLATIONS = {
     "gui.clear_history_confirm": "Gespeicherten Verlauf löschen und Speichern der Warteschlange deaktivieren? Die aktuelle Warteschlange und PDFs bleiben erhalten. Der Aktivitätsverlauf dieser Sitzung wird gelöscht.",
     "gui.history_cleared": "Verlauf gelöscht. Die Warteschlange bleibt für diese Sitzung erhalten.",
     "gui.privacy_help": "Temporäre Dateien zur Fehlersuche können Seiteninhalte enthalten. Die Einstellungen behalten eine vorige Kopie. Bei deaktivierter Speicherung fehlt die Warteschlange nach dem Speichern auch in der Sicherung.",
+    "gui.performance_note": "Gilt ab dem nächsten Stapel. Worker arbeiten je Dokument. Seiten pro Durchlauf begrenzt die gleichzeitige Browser-Ausgabe.",
+    "gui.performance_balanced": "Ausgewogen (2/8/40)",
+    "gui.performance_reset": "Gespeicherte Werte laden",
+    "gui.performance_invalid": "Vor dem Start die markierten Einstellungen korrigieren.",
+    "gui.performance_range": "{low}–{high} eingeben",
+    "gui.browser_use_automatic": "Automatisch erkennen",
+    "gui.browser_test": "Lokales Rendern testen",
+    "gui.browser_automatic": "Browser-Erkennung beim Öffnen der Einstellungen.",
+    "gui.browser_detected": "Erkannter Browser: {path}",
+    "gui.browser_missing": "Kein Browser erkannt. Geprüfte Scans können gespeichert werden.",
+    "gui.browser_invalid_path": "Browserpfad nicht verfügbar: {path}",
+    "gui.browser_checking": "Lokaler Render-Test läuft…",
+    "gui.browser_check_ok": "Lokaler Render-Test erfolgreich: {path}",
+    "gui.browser_test_failed": "Der Browser hat keine PDF erzeugt.",
+    "gui.browser_check_error": "Lokaler Render-Test fehlgeschlagen: {error}",
+    "gui.performance_low_memory": "Weniger Speicher (1/4/20)",
     "gui.saved_log": (
         "[{id}] Gespeichert: {path}  ({pages} Seiten, {size:.1f} MB, "
         "{elapsed:.0f}s)"

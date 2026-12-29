@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
 from .. import settings as settings_store
+from ..browser import find_browser
 from ..filesystem import default_download_dir, sanitize_filename
 from ..gui_state import (
     BatchOutcome,
@@ -27,7 +28,7 @@ from ..i18n import (
     t,
 )
 from ..i18n import set_language as set_ui_language
-from ..models import APP_NAME, DownloadOptions
+from ..models import APP_NAME, DownloadError, DownloadOptions
 from ..parsing import extract_scribd_links, review_links
 from .controller import QueueController
 from .details import DetailsWindow
@@ -39,6 +40,11 @@ MAX_PARALLEL_DOWNLOADS = 2
 MAX_PARALLEL_LIMIT = 8
 DEFAULT_WORKERS = 8
 DEFAULT_BATCH_SIZE = DownloadOptions.batch_size
+PERFORMANCE_FIELDS = {
+    "parallel": ("parallel_var", MAX_PARALLEL_DOWNLOADS, 1, MAX_PARALLEL_LIMIT),
+    "workers": ("workers_var", DEFAULT_WORKERS, 1, 32),
+    "batch_size": ("batch_size_var", DEFAULT_BATCH_SIZE, 1, 100),
+}
 
 
 def _clamp_int(raw, default: int, low: int, high: int) -> int:
@@ -178,10 +184,18 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             value=bool(saved_advanced.get("keep_temp", False))
         )
         self.advanced_visible = False
+        self._valid_performance = {key: int(getattr(self, name).get())
+                                   for key, (name, *_limits) in PERFORMANCE_FIELDS.items()}
+        self._saved_performance = self._valid_performance.copy()
+        self._browser_status_key = "gui.browser_automatic"
+        self._browser_status_path = ""
         self.pin_input_var = tk.BooleanVar(value=self._saved_settings.get("pin_input") is True)
 
         self._configure_window()
         self._build_ui(commands=self)
+        for name, *_limits in PERFORMANCE_FIELDS.values():
+            getattr(self, name).trace_add("write", self._performance_changed)
+        self.browser_var.trace_add("write", self._browser_edited)
         self.shared_folder_var.trace_add("write", lambda *_: self._refresh_details())
         self._apply_theme()
         self._retranslate()
@@ -308,31 +322,80 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             self.browser_var.set(str(Path(path)))
 
     def _advanced_options(self) -> DownloadOptions:
-        parallel = _clamp_int(
-            self.parallel_var.get(),
-            MAX_PARALLEL_DOWNLOADS,
-            1,
-            MAX_PARALLEL_LIMIT,
-        )
-        workers = _clamp_int(
-            self.workers_var.get(), DEFAULT_WORKERS, 1, 32
-        )
-        batch_size = _clamp_int(
-            self.batch_size_var.get(), DEFAULT_BATCH_SIZE, 1, 100
-        )
-        self.parallel_var.set(str(parallel))
-        self.workers_var.set(str(workers))
-        self.batch_size_var.set(str(batch_size))
+        if self._performance_errors():
+            raise ValueError(t("gui.performance_invalid"))
         browser = self.browser_var.get().strip()
         if browser:
             browser = os.path.expanduser(browser)
         return DownloadOptions(
-            workers=workers,
-            batch_size=batch_size,
+            workers=self._valid_performance["workers"],
+            batch_size=self._valid_performance["batch_size"],
             browser_path=browser or None,
             keep_temp=bool(self.keep_temp_var.get()),
-            max_parallel=parallel,
+            max_parallel=self._valid_performance["parallel"],
         )
+
+    def _performance_errors(self) -> dict[str, tuple[int, int]]:
+        errors = {}
+        for key, (name, _default, low, high) in PERFORMANCE_FIELDS.items():
+            try:
+                value = int(getattr(self, name).get().strip())
+            except ValueError:
+                value = 0
+            if not low <= value <= high:
+                errors[key] = (low, high)
+            else:
+                self._valid_performance[key] = value
+        return errors
+
+    def _performance_changed(self, *_args) -> None:
+        self._update_queue_controls()
+
+    def _set_performance_defaults(self) -> None:
+        for name, default, *_limits in PERFORMANCE_FIELDS.values():
+            getattr(self, name).set(str(default))
+
+    def _set_low_memory(self) -> None:
+        for variable, value in ((self.parallel_var, "1"), (self.workers_var, "4"), (self.batch_size_var, "20")):
+            variable.set(value)
+
+    def _reset_performance_edits(self) -> None:
+        for key, (name, *_limits) in PERFORMANCE_FIELDS.items():
+            getattr(self, name).set(str(self._saved_performance[key]))
+
+    def _browser_edited(self, *_args) -> None:
+        if self.advanced_visible:
+            self._detect_browser()
+
+    def _detect_browser(self) -> None:
+        raw = self.browser_var.get().strip()
+        try:
+            path = find_browser(raw or None)
+            if path is not None:
+                path = str(Path(path).absolute())
+        except (DownloadError, ValueError, OSError, RuntimeError):
+            path = None
+        self._browser_status_key = "gui.browser_detected" if path else (
+            "gui.browser_invalid_path" if raw else "gui.browser_missing"
+        )
+        self._browser_status_path = path or raw
+        self._update_browser_display()
+
+    def _test_browser_render(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        self._detect_browser()
+        if self._browser_status_key != "gui.browser_detected":
+            return
+        browser = self._browser_status_path
+
+        def render() -> Path:
+            from ..renderer import check_local_render
+
+            check_local_render(browser)
+            return Path(browser)
+
+        self._start_pdf_operation("browser_check", render, {})
 
     def _load_links(self) -> None:
         if self.busy or self._pdf_operation_busy:
@@ -931,18 +994,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 "remember_queue": remember, "clipboard": self.clipboard_var.get(),
             },
             "advanced": {
-                "parallel": _clamp_int(
-                    self.parallel_var.get(),
-                    MAX_PARALLEL_DOWNLOADS,
-                    1,
-                    MAX_PARALLEL_LIMIT,
-                ),
-                "workers": _clamp_int(
-                    self.workers_var.get(), DEFAULT_WORKERS, 1, 32
-                ),
-                "batch_size": _clamp_int(
-                    self.batch_size_var.get(), DEFAULT_BATCH_SIZE, 1, 100
-                ),
+                **self._valid_performance,
                 "browser_path": self.browser_var.get().strip(),
                 "keep_temp": bool(self.keep_temp_var.get()),
             },

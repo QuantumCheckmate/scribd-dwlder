@@ -110,6 +110,13 @@ class WidgetMixin:
         self.advanced_keep_temp_check.configure(
             text=t("gui.advanced_keep_temp")
         )
+        self.performance_note.configure(text=t("gui.performance_note"))
+        self.balanced_btn.configure(text=t("gui.performance_balanced"))
+        self.low_memory_btn.configure(text=t("gui.performance_low_memory"))
+        self.reset_performance_btn.configure(text=t("gui.performance_reset"))
+        self.auto_browser_btn.configure(text=t("gui.browser_use_automatic"))
+        self.test_browser_btn.configure(text=t("gui.browser_test"))
+        self._update_browser_display()
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
         self.merge_btn.configure(text=t("gui.merge_selected"))
@@ -425,18 +432,27 @@ class WidgetMixin:
         adv_top.pack(fill="x")
         small_label_font = (FONT_FAMILY, 9)
         performance_groups = []
-        for key, variable in (("parallel", self.parallel_var), ("workers", self.workers_var),
-                              ("batch", self.batch_size_var)):
+        self._performance_labels = {}
+        for key, variable, high in (("parallel", self.parallel_var, 8), ("workers", self.workers_var, 32),
+                                    ("batch", self.batch_size_var, 100)):
             group = self._card_frame(adv_top)
             performance_groups.append(group)
             label = self._make_label(
                 group, t("gui.advanced_" + key), "card_muted", font=small_label_font,
             )
             label.pack(side="left")
-            entry = ttk.Entry(group, textvariable=variable, width=4, font=small_label_font)
+            entry = ttk.Spinbox(group, from_=1, to=high, increment=1,
+                                textvariable=variable, width=4, font=small_label_font)
             entry.pack(side="left", padx=(5, 0))
             setattr(self, f"advanced_{key}_label", label)
             setattr(self, f"advanced_{key}_entry", entry)
+            self._performance_labels["batch_size" if key == "batch" else key] = (label, key)
+        self.balanced_btn = ttk.Button(adv_top, command=self._set_performance_defaults)
+        self.low_memory_btn = ttk.Button(adv_top, command=self._set_low_memory)
+        self.reset_performance_btn = ttk.Button(adv_top, command=self._reset_performance_edits)
+        performance_groups.extend((self.balanced_btn, self.low_memory_btn, self.reset_performance_btn))
+        self.performance_note = self._make_label(self.advanced_frame, "", "card_muted", anchor="w", justify="left")
+        self.performance_note.pack(fill="x", pady=(3, 0))
         adv_bottom = self._card_frame(self.advanced_frame)
         adv_bottom.pack(fill="x", pady=(7, 0))
         adv_bottom.columnconfigure(1, weight=1)
@@ -465,6 +481,14 @@ class WidgetMixin:
         )
         self.advanced_keep_temp_check.configure(variable=self.keep_temp_var)
         self.advanced_keep_temp_check.grid(row=1, column=0, columnspan=3, sticky="w")
+        browser_tools = self._card_frame(adv_bottom)
+        browser_tools.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 0))
+        self.auto_browser_btn = ttk.Button(browser_tools, command=lambda: self.browser_var.set(""))
+        self.test_browser_btn = ttk.Button(browser_tools, command=self._test_browser_render)
+        self.auto_browser_btn.pack(side="left", padx=(0, 8))
+        self.test_browser_btn.pack(side="left")
+        self.detected_browser_label = self._make_label(adv_bottom, "", "card_muted", justify="left", anchor="w")
+        self.detected_browser_label.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(3, 0))
         privacy = self._card_frame(self.advanced_frame)
         privacy.pack(fill="x", pady=(5, 0))
         privacy_controls = self._card_frame(privacy)
@@ -723,7 +747,9 @@ class WidgetMixin:
             body_width = width - 46  # Outer padding and the two card edges.
             stack_if_needed(self.title_label, controls, width - 24)
             stack_if_needed(self.queue_label, queue_cleanup, body_width)
-            wrap_controls(performance_groups, body_width, gap=12)
+            flow_controls(adv_top, performance_groups, body_width, gap=12)
+            self.performance_note.configure(wraplength=max(200, body_width - 10))
+            self.detected_browser_label.configure(wraplength=max(200, body_width - 10))
             flow_controls(completion_opts, completion_controls, body_width, gap=10)
             flow_controls(self.clipboard_suggestion_frame,
                           (self.clipboard_suggestion_label, self.accept_clipboard_btn, self.dismiss_clipboard_btn),
@@ -1085,6 +1111,7 @@ class WidgetMixin:
         self.advanced_visible = not self.advanced_visible
         if self.advanced_visible:
             self.advanced_frame.grid()
+            self._detect_browser()
         else:
             self.advanced_frame.grid_remove()
         self.advanced_toggle_btn.configure(text=self._advanced_toggle_text())
@@ -1117,6 +1144,7 @@ class WidgetMixin:
 
     def _update_start_controls(self) -> None:
         idle = not self.busy and not self._pdf_operation_busy
+        valid = not self._performance_errors()
         pending = len(self._download_targets())
         review = self._draft_review()
         new = len(review.links)
@@ -1124,10 +1152,10 @@ class WidgetMixin:
         count = pending + new if new or not draft else 0
         caption = t("gui.add_download" if draft else "gui.download_pending")
         self.download_btn.configure(
-            text=f"{caption} ({count})", state="normal" if idle and count else "disabled"
+            text=f"{caption} ({count})", state="normal" if idle and valid and count else "disabled"
         )
         self._style_download_button()
-        if draft and pending and idle:
+        if draft and pending and idle and valid:
             self.queued_only_btn.configure(text=f"{t('gui.queued_only')} ({pending})")
             self.queued_only_btn.grid()
         else:
@@ -1139,6 +1167,11 @@ class WidgetMixin:
         self.add_btn.state(["!disabled" if idle and draft else "disabled"])
         self.clear_draft_btn.state(["!disabled" if idle and draft else "disabled"])
         self.paste_btn.configure(default="active" if idle and not draft and not pending else "normal")
+
+    def _update_browser_display(self) -> None:
+        self.detected_browser_label.configure(text=t(self._browser_status_key, path=self._browser_status_path))
+        available = self._browser_status_key == "gui.browser_detected" and not (self.busy or self._pdf_operation_busy)
+        self.test_browser_btn.state(["!disabled" if available else "disabled"])
 
     def _update_queue_controls(self) -> None:
         if not hasattr(self, "tree"):
@@ -1168,6 +1201,14 @@ class WidgetMixin:
                 widget.state(["disabled"])
 
         idle = not self.busy and not self._pdf_operation_busy
+        errors = self._performance_errors()
+        for key, (label, suffix) in self._performance_labels.items():
+            text = t("gui.advanced_" + suffix)
+            if key in errors:
+                low, high = errors[key]
+                text += " · " + t("gui.performance_range", low=low, high=high)
+            label.configure(text=text, fg=self._palette()["danger" if key in errors else "text_muted"])
+        self._update_browser_display()
         failed = sum(task.status == "Failed" for task in self.tasks)
         cancelled = sum(task.status == "Cancelled" for task in self.tasks)
         self.retry_failed_btn.configure(text=f"{t('gui.retry_failed')} ({failed})")
@@ -1185,7 +1226,7 @@ class WidgetMixin:
         set_enabled(self.paste_btn, idle)
         set_enabled(self.load_links_btn, idle)
         set_enabled(self.browse_btn, idle)
-        set_enabled(self.download_selected_btn, idle and has_runnable)
+        set_enabled(self.download_selected_btn, idle and not errors and has_runnable)
         set_enabled(self.set_folder_btn, idle and has_editable)
         self.folder_menu.entryconfigure(1, state="normal" if idle and has_custom else "disabled")
         set_enabled(self.set_name_btn, idle and has_editable)
@@ -1198,8 +1239,8 @@ class WidgetMixin:
             set_enabled(self.undo_cleanup_btn, idle)
         else:
             self.undo_cleanup_btn.pack_forget()
-        set_enabled(self.retry_failed_btn, idle and failed > 0)
-        set_enabled(self.restart_cancelled_btn, idle and cancelled > 0)
+        set_enabled(self.retry_failed_btn, idle and not errors and failed > 0)
+        set_enabled(self.restart_cancelled_btn, idle and not errors and cancelled > 0)
         set_enabled(self.remove_finished_btn, idle and finished > 0)
         has_log = bool(self._log_entries)
         set_enabled(self.copy_log_btn, has_log)

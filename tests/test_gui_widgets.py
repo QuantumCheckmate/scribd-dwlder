@@ -141,6 +141,61 @@ def test_notification_privacy_preferences(tmp_path):
     _run_tk_case("_check_notification_privacy", tmp_path)
 
 
+def test_performance_and_browser_settings(tmp_path):
+    _run_tk_case("_check_performance_settings", tmp_path)
+
+
+def _check_performance_settings(directory):
+    config = Path(directory) / "settings.json"
+    config.write_text('{"advanced": {"workers": 6}, "queue": [{"url": "123"}]}', encoding="utf-8")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    root.withdraw()
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        assert app._advanced_options().workers == 6
+        for invalid in ("", "0", "999", "2.5", "paste"):
+            app.parallel_var.set(invalid)
+            assert "parallel" in app._performance_errors()
+            assert app.download_btn.cget("state") == "disabled"
+            assert app._collect_settings()["advanced"]["parallel"] == 2
+        app.low_memory_btn.invoke()
+        low = app._advanced_options()
+        assert (low.max_parallel, low.workers, low.batch_size) == (1, 4, 20)
+        app._set_busy(True)
+        app.balanced_btn.invoke()
+        assert app.download_btn.cget("state") == "disabled" and low.workers == 4
+        app._set_busy(False)
+        assert app._advanced_options().workers == 8
+        app.reset_performance_btn.invoke()
+        assert app._advanced_options().workers == 6
+        browser = config.with_suffix(".exe")
+        with mock.patch.object(gui, "find_browser", return_value=None):
+            app._toggle_advanced()
+            assert app.test_browser_btn.instate(["disabled"])
+            assert app.download_btn.cget("state") == "normal"
+        with mock.patch.object(gui, "find_browser", return_value=str(browser)) as detected:
+            app.browser_var.set(str(config))
+            assert str(browser) in app.detected_browser_label.cget("text")
+            app.auto_browser_btn.invoke()
+            detected.assert_called_with(None)
+            assert app._advanced_options().browser_path is None
+            with mock.patch.object(app, "_start_pdf_operation") as start:
+                app.test_browser_btn.invoke()
+                assert start.call_args.args[0] == "browser_check"
+                with mock.patch("scribd_dwlder.renderer.check_local_render") as render:
+                    assert start.call_args.args[1]() == browser
+                    render.assert_called_once_with(str(browser))
+    finally:
+        root.destroy()
+
+
 def _check_notification_privacy(directory):
     folder = Path(directory)
     config = folder / "settings.json"

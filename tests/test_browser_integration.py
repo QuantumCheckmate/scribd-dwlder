@@ -93,6 +93,21 @@ class BrowserIntegrationTests(unittest.TestCase):
                 self.assertEqual(document.page_count, 1)
                 self.assertIn("Offline browser integration", document[index].get_text())
 
+    def test_local_render_check_uses_disposable_profile(self) -> None:
+        with browser_workspace() as root:
+            observed = []
+            original = renderer.tempfile.mkdtemp
+
+            def create(*, prefix):
+                path = original(prefix=prefix, dir=root)
+                observed.append(Path(path))
+                return path
+
+            with mock.patch.object(renderer.tempfile, "mkdtemp", side_effect=create):
+                renderer.check_local_render(self.browser)
+            self.assertEqual(len(observed), 1)
+            self.assertFalse(observed[0].exists())
+
     def test_mixed_document_pipeline_with_real_browser_and_compressed_pages(self) -> None:
         with browser_workspace() as root:
             image = root / "scan.jpg"

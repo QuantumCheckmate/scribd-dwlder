@@ -265,3 +265,5 @@ Only the owning transaction removes its sibling temporary file. The Tk thread
 reconciles terminal events before saving the queue and closing.
 
 The GUI reads legacy notification booleans as fallback for separately validated preferences. Startup clipboard suggestions read only when enabled and extract document links without bare IDs. A privacy save omits queue records and also sanitizes the previous settings copy under the same lock. Clearing history applies that save immediately while retaining the working queue and PDFs. It also clears session Activity, batch results and cleanup undo.
+
+Settings validates performance edits on the Tk thread and snapshots them before a download mutates queue rows or creates folders. Invalid edits leave the last valid value available for persistence. Browser discovery uses a lightweight module. An explicit local rendering test uses the GUI PDF operation dispatcher and a generated page in a disposable profile. It performs no document fetches and cleans up through the existing Chromium temporary-directory routine.

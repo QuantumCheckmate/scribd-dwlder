@@ -488,6 +488,22 @@ TRANSLATIONS = {
     "gui.clear_history_confirm": "Effacer l’historique enregistré et désactiver la mémorisation de la file ? La file actuelle et les PDF seront conservés. L’activité de cette session sera effacée.",
     "gui.history_cleared": "Historique effacé. La file reste disponible pour cette session.",
     "gui.privacy_help": "Les fichiers temporaires gardés pour le dépannage peuvent contenir des pages. Les réglages conservent une copie précédente. Sans mémorisation, la file est exclue des réglages et de leur sauvegarde.",
+    "gui.performance_note": "Au prochain lot. Les tâches sont réparties par document. Les pages par passe limitent le rendu simultané du navigateur.",
+    "gui.performance_balanced": "Équilibré (2/8/40)",
+    "gui.performance_reset": "Rétablir les valeurs enregistrées",
+    "gui.performance_invalid": "Corrigez les réglages signalés avant de démarrer.",
+    "gui.performance_range": "Saisir {low}–{high}",
+    "gui.browser_use_automatic": "Revenir au mode automatique",
+    "gui.browser_test": "Tester le rendu local",
+    "gui.browser_automatic": "Le navigateur est détecté à l’ouverture des réglages.",
+    "gui.browser_detected": "Navigateur détecté : {path}",
+    "gui.browser_missing": "Aucun navigateur détecté. Les scans validés restent téléchargeables.",
+    "gui.browser_invalid_path": "Chemin du navigateur indisponible : {path}",
+    "gui.browser_checking": "Test du rendu local…",
+    "gui.browser_check_ok": "Rendu local réussi : {path}",
+    "gui.browser_test_failed": "Le navigateur n’a produit aucun PDF.",
+    "gui.browser_check_error": "Échec du rendu local : {error}",
+    "gui.performance_low_memory": "Mémoire réduite (1/4/20)",
     "gui.saved_log": (
         "[{id}] Enregistré : {path}  ({pages} pages, {size:.1f} Mo, "
         "{elapsed:.0f}s)"

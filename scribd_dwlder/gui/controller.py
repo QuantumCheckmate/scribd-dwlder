@@ -306,6 +306,9 @@ class QueueController:
     def start_download(self, *, queued_only: bool = False) -> None:
         if self.busy or self._pdf_operation_busy:
             return
+        if hasattr(self, "_valid_performance") and self._performance_errors():
+            self._set_status_key("gui.performance_invalid")
+            return
         if not queued_only and self.links_text.get("1.0", "end-1c").strip():
             # Never let an invalid or duplicate-only draft launch unrelated rows.
             review = self._draft_review()
@@ -340,6 +343,11 @@ class QueueController:
 
     def _start_tasks(self, runnable: list[QueueTask]) -> None:
         if self.busy or self._pdf_operation_busy:
+            return
+        try:
+            options = self._advanced_options()
+        except ValueError:
+            self._set_status_key("gui.performance_invalid")
             return
         shared_text = self._shared_folder_text()
         shared_dir = Path(shared_text).expanduser()
@@ -417,7 +425,6 @@ class QueueController:
         self._set_busy(True)
         self._clear_log()
         count = len(runnable)
-        options = self._advanced_options()
         parallel = options.max_parallel
         self._set_progress(0.0, t("gui.preparing", count=count))
         self._set_status_key("gui.preparing", count=count)
@@ -842,7 +849,7 @@ class QueueController:
         operation_id = self._pdf_operation_id
         self._set_status_key({
             "merge": "gui.merging_status", "pages": "gui.exporting_pages_status",
-            "locate": "gui.checking_pdf",
+            "locate": "gui.checking_pdf", "browser_check": "gui.browser_checking",
         }[operation])
         self._update_queue_controls()
 
@@ -861,7 +868,7 @@ class QueueController:
                 )
             except Exception as exc:
                 key = {"merge": "gui.merge_error", "pages": "gui.pages_error",
-                       "locate": "gui.invalid_pdf"}[operation]
+                       "locate": "gui.invalid_pdf", "browser_check": "gui.browser_check_error"}[operation]
                 self.queue.put(
                     PdfOperationErrorEvent(
                         operation_id=operation_id,
@@ -894,6 +901,11 @@ class QueueController:
             return
         self._pdf_operation_busy = False
         result = Path(result)
+        if operation == "browser_check":
+            self._set_status_key("gui.browser_check_ok", path=result)
+            self._append_log_key("gui.browser_check_ok", tag="success", path=result)
+            self._update_queue_controls()
+            return
         if operation == "locate":
             task = self.task_by_id.get(int(context["task_id"]))
             if task is not None and task.status == "Missing" and result.is_file():
@@ -958,7 +970,8 @@ class QueueController:
         if details:
             self._append_log(details.strip(), "muted")
         self._set_status_text(message)
-        messagebox.showerror(APP_NAME, message, parent=self.root)
+        if operation != "browser_check":
+            messagebox.showerror(APP_NAME, message, parent=self.root)
 
 
     def _merge_selected(self) -> None:
