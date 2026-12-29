@@ -406,6 +406,37 @@ TRANSLATIONS = {
     "gui.queue_wide_add_download": "Add & download queue",
     "gui.queue_wide_download_pending": "Download all queued",
     "gui.queue_wide_queued_only": "Download queue (skip draft)",
+    "gui.queue_move_up": "Move up",
+    "gui.queue_move_down": "Move down",
+    "gui.queue_move_top": "Move to top",
+    "gui.bulk_name_title": "Preview output names",
+    "gui.bulk_name_pattern": "Filename pattern",
+    "gui.bulk_name_examples": (
+        "Examples: {index} - {title} or Document {id}. Leave blank to use default names."
+    ),
+    "gui.bulk_name_row": "Queue row",
+    "gui.bulk_name_filename": "Estimated filename",
+    "gui.bulk_name_notes": "Notes",
+    "gui.bulk_name_path": "Estimated path for selected row",
+    "gui.bulk_name_estimate_hint": (
+        "Titles from links and paths are estimates. Existing files and concurrent downloads can "
+        "add a number to the final name."
+    ),
+    "gui.bulk_name_apply": "Apply names",
+    "gui.bulk_name_invalid_pattern": (
+        "Use only the tokens shown in the examples. Type each brace twice to include it "
+        "literally."
+    ),
+    "gui.bulk_name_empty": "No eligible rows to rename.",
+    "gui.bulk_name_unusable": (
+        "At least one row has no usable name. Change the pattern or clear it to use default "
+        "names."
+    ),
+    "gui.bulk_name_summary": "Names ready to apply: {count}",
+    "gui.bulk_name_default": "Default naming",
+    "gui.bulk_name_title_fallback": "Fallback title",
+    "gui.bulk_name_duplicate": "Same estimated destination",
+    "gui.bulk_name_applied_log": "Updated output names for {count} queue item(s).",
     "gui.name_dialog_title": "Output file name",
     "gui.name_prompt_one": (
         "File name for document #{id} (without .pdf):\n"

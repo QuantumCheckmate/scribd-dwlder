@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
@@ -31,9 +32,11 @@ from ..i18n import set_language as set_ui_language
 from ..models import APP_NAME, DownloadError, DownloadOptions
 from ..parsing import extract_scribd_links, review_links
 from .activity import ActivityHistory, redact_activity
+from .bulk_name_dialog import BulkNameDialog
 from .controller import QueueController
 from .details import DetailsWindow
 from .presentation import QueueView
+from .queue_actions import QueueMove, reorder_queue
 from .themes import DEFAULT_THEME, THEMES, ThemeMixin
 from .widgets import DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, WidgetMixin
 
@@ -599,6 +602,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             command=self.start_selected_download,
             state="normal" if idle and runnable else "disabled",
         )
+        self._add_priority_commands(menu, selected)
         menu.add_separator()
         menu.add_command(
             label=t("gui.set_folder"),
@@ -628,6 +632,10 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 else "disabled"
             ),
         )
+        menu.add_command(
+            label=t("gui.bulk_name_title"), command=self._preview_bulk_names,
+            state="normal" if idle and editable else "disabled",
+        )
         menu.add_separator()
         menu.add_command(
             label=t("gui.remove"), accelerator="Delete",
@@ -647,6 +655,60 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             state="normal" if idle and self._merge_selection_count(selected) >= 2 else "disabled",
         )
         return menu
+
+    def _add_priority_commands(self, menu: tk.Menu, selected: list[QueueTask]) -> None:
+        ids = [row.id for row in selected]
+        moves: tuple[QueueMove, ...] = ("up", "down", "top")
+        for move in moves:
+            changed = self._queue_move_order(ids, move) != self.tasks
+            menu.add_command(
+                label=t(f"gui.queue_move_{move}"), command=lambda move=move: self._move_selected(move),
+                state="normal" if changed else "disabled",
+            )
+
+    def _queue_move_order(self, ids: list[int], move: QueueMove) -> list[QueueTask]:
+        if self._closing or self.busy or self._pdf_operation_busy or not ids:
+            return self.tasks
+        return reorder_queue(self.tasks, ids, move, locked_ids=self.run_task_ids)
+
+    def _move_selected(self, move: QueueMove) -> None:
+        order = self._queue_move_order([row.id for row in self._selected_tasks()], move)
+        if order == self.tasks:
+            return
+        self.tasks[:] = order
+        self._refresh_queue_filter()
+        self._show_queue()
+
+    def _preview_bulk_names(self) -> None:
+        if self._closing or self.busy or self._pdf_operation_busy:
+            return
+        selected = {row.id for row in self._editable_selected_tasks()}
+        if not selected:
+            return
+        rows = [row for row in self.tasks if row.id in selected]
+        original = {row.id: (row, replace(row)) for row in rows}
+        folder = self._shared_folder_text()
+        result = BulkNameDialog(self.root, rows, Path(folder)).result
+        if self._destroyed or self._closing or self.busy or self._pdf_operation_busy or not result:
+            return
+        # A native dialog runs a nested Tk loop. Apply only to the reviewed
+        # records while their inputs, selection and destination remain current.
+        changed = any(
+            self.task_by_id.get(iid) is not row or row != snapshot or str(iid) not in self._queue_visible_ids
+            for iid, (row, snapshot) in original.items()
+        )
+        if changed or folder != self._shared_folder_text() or selected != {
+            row.id for row in self._editable_selected_tasks()
+        }:
+            return
+        for item in result:
+            row = original[item.task_id][0]
+            row.custom_name = item.custom_name
+            self._refresh_task_row(row)
+        self._append_log_key("gui.bulk_name_applied_log", count=len(result))
+        self._set_status_key("gui.bulk_name_applied_log", count=len(result))
+        self._update_queue_controls()
+        self.tree.focus_set()
 
     def _set_selected_folder(self) -> None:
         if self.busy or self._pdf_operation_busy:

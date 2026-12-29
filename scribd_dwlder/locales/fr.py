@@ -442,6 +442,38 @@ TRANSLATIONS = {
     "gui.queue_title_done": (
         "File de téléchargement ({total}, {finished} terminés)"
     ),
+    "gui.queue_move_up": "Monter",
+    "gui.queue_move_down": "Descendre",
+    "gui.queue_move_top": "Placer en tête",
+    "gui.bulk_name_title": "Aperçu des noms de fichiers",
+    "gui.bulk_name_pattern": "Modèle de nom de fichier",
+    "gui.bulk_name_examples": (
+        "Exemples : {index} - {title} ou Document {id}. Laissez le champ vide pour utiliser les "
+        "noms par défaut."
+    ),
+    "gui.bulk_name_row": "Ligne",
+    "gui.bulk_name_filename": "Nom estimé",
+    "gui.bulk_name_notes": "Remarques",
+    "gui.bulk_name_path": "Chemin estimé pour la ligne sélectionnée",
+    "gui.bulk_name_estimate_hint": (
+        "Les titres tirés des liens et les chemins sont des estimations. Les fichiers existants "
+        "et les téléchargements simultanés peuvent entraîner l’ajout d’un numéro au nom final."
+    ),
+    "gui.bulk_name_apply": "Appliquer les noms",
+    "gui.bulk_name_invalid_pattern": (
+        "Utilisez uniquement les champs des exemples. Doublez chaque accolade pour l’inclure "
+        "telle quelle dans le nom."
+    ),
+    "gui.bulk_name_empty": "Aucune ligne ne peut être renommée.",
+    "gui.bulk_name_unusable": (
+        "Au moins une ligne n’a pas de nom utilisable. Modifiez le modèle ou effacez-le pour "
+        "utiliser les noms par défaut."
+    ),
+    "gui.bulk_name_summary": "Noms prêts à être appliqués : {count}",
+    "gui.bulk_name_default": "Nom par défaut",
+    "gui.bulk_name_title_fallback": "Titre de remplacement",
+    "gui.bulk_name_duplicate": "Même destination estimée",
+    "gui.bulk_name_applied_log": "Noms de sortie mis à jour pour {count} élément(s) de la file.",
     "gui.name_dialog_title": "Nom du fichier de sortie",
     "gui.name_prompt_one": (
         "Nom du fichier pour le document #{id} (sans .pdf) :\n"

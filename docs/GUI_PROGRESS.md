@@ -65,8 +65,8 @@ Checked December 29, 2026.
 | C09 | Exercise recovery and settings upgrades | Verified in published 1.4.1 | 8e8f347 |
 | D01 | Preview page ranges and expose result actions | Synced and verified | e677cc0 |
 | D02 | Review merge order and bookmarks | Synced and verified | af4c332 |
-| D03 | Filter and search without hidden actions | Windows source verified | D03 commit |
-| D04 | Prioritize documents and preview bulk names | Pending | — |
+| D03 | Filter and search without hidden actions | Synced, Windows source and distribution verified | b752282 |
+| D04 | Prioritize documents and preview bulk names | Focused tests passed | D04 commit |
 | D05 | Prepare the next batch while work runs | Pending | — |
 | D06 | Persist queue changes safely and transfer lists | Pending | — |
 | D07 | Offer optional PDF actions after download | Pending | — |
@@ -283,4 +283,10 @@ Checked December 29, 2026.
 
 - Ctrl+F focuses the search. Search combines case-insensitive terms across document titles, IDs, filenames and folders. The four status filters narrow the same view. The shown and total counts update as worker events arrive.
 - Hidden rows lose selection and focus. Selected commands check visible IDs, and merge follows canonical order even when the view is rearranged. Queue-wide actions show their scope while filtering. An explicit failure review from the batch summary clears the filter if necessary to reveal that row.
-- Windows source checks passed 479 tests and 149 subtests with real Tk and Chromium. Ruff and mypy passed. The initial sandbox run blocked hard links and Windows Script Host. The full rerun outside the sandbox passed, including those cases. Distribution and hosted evidence follow after testing a clean revision.
+- Windows source and extracted suites each passed 479 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, wheel and installed CLI checks passed. The initial sandbox run blocked hard links and Windows Script Host. The full rerun outside the sandbox passed, including those cases. GitHub branch tip verified at b752282b1534922fa6bde100ac260dac03e1558d.
+
+### D04 · Queue priority and bulk output names
+
+- Move up, Move down and Move to top reorder pending slots in canonical queue order while preserving selected IDs and focus. Filtered-out rows remain in the model, and rows assigned to the worker cannot be moved.
+- The modal filename preview supports all three tokens and shows estimates, fallback titles, and duplicate paths. The existing one-row rename and default-name commands remain available. Applying a preview does not reserve a path or touch existing files.
+- Focused Windows checks passed 67 tests, including the real Tk priority and modal name workflows and the four locale catalogs. Full source, distribution and hosted evidence follow.

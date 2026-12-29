@@ -74,6 +74,7 @@ class WidgetMixin:
         self.set_name_btn.configure(text=t("gui.set_name"))
         self.name_menu.entryconfigure(0, label=t("gui.set_name"))
         self.name_menu.entryconfigure(1, label=t("gui.default_name"))
+        self.name_menu.entryconfigure(2, label=t("gui.bulk_name_title"))
         self.remove_btn.configure(text=t("gui.remove"))
         self.queue_search_label.configure(text=t("gui.queue_search"))
         self.queue_filter_label.configure(text=t("gui.queue_filter_status"))
@@ -816,6 +817,7 @@ class WidgetMixin:
         self.set_name_btn, self.name_menu = self._editor_menu(
             footer, commands._set_selected_name, commands._default_selected_name,
         )
+        self.name_menu.add_command(command=commands._preview_bulk_names)
         self._selection_controls = ()
         footer.bind("<Configure>", self._arrange_selection)
         self._fixed_controls = (activity_header, transfer_card, footer)

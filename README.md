@@ -189,6 +189,12 @@ If a row stops matching, it leaves the selection and any open Details for it
 closes. Selecting, downloading or merging visible rows follows queue order.
 While filters are on, the queue-wide buttons are labeled explicitly and still
 include hidden rows. To open a saved PDF from the table, select a visible row.
+In the row menu, **Move up**, **Move down** and **Move to top** prioritize
+pending rows in the full queue. The relative order of the selected rows stays
+the same. The name menu offers **Preview output names** for a selection, with
+patterns such as `{index} - {title}` or `Document {id}`. The preview shows
+estimated names and duplicate destinations. Downloads still reserve their paths
+when saving and can add a number to avoid an existing file.
 **Remove selected** affects just the selection. **Remove finished** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
 Choose **Undo** beside Clear queue or press Ctrl+Z with the queue focused to

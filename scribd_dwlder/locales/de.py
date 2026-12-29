@@ -442,6 +442,40 @@ TRANSLATIONS = {
     "gui.queue_title_done": (
         "Download-Warteschlange ({total}, {finished} fertig)"
     ),
+    "gui.queue_move_up": "Nach oben",
+    "gui.queue_move_down": "Nach unten",
+    "gui.queue_move_top": "An den Anfang",
+    "gui.bulk_name_title": "Vorschau der Dateinamen",
+    "gui.bulk_name_pattern": "Vorlage für Dateinamen",
+    "gui.bulk_name_examples": (
+        "Beispiele: {index} - {title} oder Dokument {id}. Für Standardnamen lassen Sie das Feld "
+        "leer."
+    ),
+    "gui.bulk_name_row": "Zeile",
+    "gui.bulk_name_filename": "Voraussichtlicher Dateiname",
+    "gui.bulk_name_notes": "Hinweise",
+    "gui.bulk_name_path": "Voraussichtlicher Pfad der ausgewählten Zeile",
+    "gui.bulk_name_estimate_hint": (
+        "Titel aus Links und Pfade sind vorläufig. Vorhandene Dateien und gleichzeitige Downloads"
+        " können zu einer Nummer im endgültigen Dateinamen führen."
+    ),
+    "gui.bulk_name_apply": "Namen übernehmen",
+    "gui.bulk_name_invalid_pattern": (
+        "Verwenden Sie nur die Platzhalter aus den Beispielen. Geben Sie jede geschweifte Klammer"
+        " doppelt ein, wenn sie im Namen erscheinen soll."
+    ),
+    "gui.bulk_name_empty": "Keine Zeilen zum Umbenennen verfügbar.",
+    "gui.bulk_name_unusable": (
+        "Mindestens eine Zeile hat keinen gültigen Namen. Ändern oder leeren Sie die Vorlage, um "
+        "die Standardnamen zu verwenden."
+    ),
+    "gui.bulk_name_summary": "Namen zur Übernahme bereit: {count}",
+    "gui.bulk_name_default": "Standardname",
+    "gui.bulk_name_title_fallback": "Ersatztitel",
+    "gui.bulk_name_duplicate": "Gleiches voraussichtliches Ziel",
+    "gui.bulk_name_applied_log": (
+        "Dateinamen für {count} Einträge in der Warteschlange aktualisiert."
+    ),
     "gui.name_dialog_title": "Name der Ausgabedatei",
     "gui.name_prompt_one": (
         "Dateiname für Dokument #{id} (ohne .pdf):\n"

@@ -439,6 +439,39 @@ TRANSLATIONS = {
     "gui.queue_title_done": (
         "Coadă de descărcare ({total}, {finished} finalizate)"
     ),
+    "gui.queue_move_up": "Mută în sus",
+    "gui.queue_move_down": "Mută în jos",
+    "gui.queue_move_top": "Mută la început",
+    "gui.bulk_name_title": "Previzualizează numele fișierelor",
+    "gui.bulk_name_pattern": "Șablon pentru nume",
+    "gui.bulk_name_examples": (
+        "Exemple: {index} - {title} sau Document {id}. Lasă câmpul gol pentru numele implicite."
+    ),
+    "gui.bulk_name_row": "Rând în coadă",
+    "gui.bulk_name_filename": "Nume estimat",
+    "gui.bulk_name_notes": "Observații",
+    "gui.bulk_name_path": "Calea estimată pentru rândul selectat",
+    "gui.bulk_name_estimate_hint": (
+        "Titlurile din linkuri și căile sunt estimative. Fișierele existente și descărcările "
+        "simultane pot adăuga un număr la numele final."
+    ),
+    "gui.bulk_name_apply": "Aplică numele",
+    "gui.bulk_name_invalid_pattern": (
+        "Folosește doar câmpurile din exemple. Tastează fiecare acoladă de două ori pentru a o "
+        "include în nume."
+    ),
+    "gui.bulk_name_empty": "Nu există rânduri eligibile pentru redenumire.",
+    "gui.bulk_name_unusable": (
+        "Cel puțin un rând nu are un nume valid. Modifică șablonul sau golește câmpul pentru "
+        "numele implicite."
+    ),
+    "gui.bulk_name_summary": "Nume gata de aplicat: {count}",
+    "gui.bulk_name_default": "Nume implicit",
+    "gui.bulk_name_title_fallback": "Titlu de rezervă",
+    "gui.bulk_name_duplicate": "Aceeași destinație estimată",
+    "gui.bulk_name_applied_log": (
+        "Numele de ieșire au fost actualizate pentru {count} element(e) din coadă."
+    ),
     "gui.name_dialog_title": "Nume fișier de salvare",
     "gui.name_prompt_one": (
         "Numele fișierului pentru documentul #{id} (fără .pdf):\n"

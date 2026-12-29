@@ -113,6 +113,11 @@ flowchart TD
   canonical model order. Hidden rows lose selection and focus, and selected
   commands check visible IDs. Worker updates can change membership on the Tk
   thread. Queue-wide commands use model counts and remain available by scope.
+- Priority commands reorder the model's pending rows and keep other rows in
+  their slots. The display is rebuilt from stable IDs. The bulk naming dialog
+  expands tokens from a selection snapshot and shows lexical path estimates.
+  It checks the same records and destination before applying name overrides.
+  The worker still owns collision checks and output reservations.
 - Missing is a persistent, non-runnable state. A missing file retains its last
   path and metadata until explicit recovery. Locate validates on the serialized
   PDF thread and returns page and byte counts with the task ID. PDF failures
