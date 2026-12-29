@@ -14,7 +14,7 @@ Checked December 29, 2026.
 |---|---|---|
 | 1.3.2 | Folded into 1.4.0 | A06 changed the default scope of Download. A08 reserved it for a minor version. |
 | 1.4.0 | [Published December 29, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.4.0) | A+B at ee41c81. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034415) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034375) passed. |
-| 1.4.1 | Approved after C09 | Verify the complete C checkpoint and its Windows package before publishing. |
+| 1.4.1 | Candidate prepared | Source checkpoint at 8e8f347. Windows and exact main checks precede tagging. |
 | 1.5.0 | Proposed | Reassess at D09 against changes and published versions. |
 
 - Review branch, main and annotated v1.4.0 tag all identify ee41c8148536d2144539f688d342c79550f891ca. Differences from B08a are version, changelog, release notes and tracker only. [Review Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443835872), [review Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443846362), [main Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831157) and [main Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831146) passed before tagging.
@@ -55,7 +55,7 @@ Checked December 29, 2026.
 | C06 | Validate performance settings and detect browsers | Done | d15bb6a |
 | C07 | Expose troubleshooting options with units | Done | 4362014 |
 | C08 | Keep Activity useful across runs and language changes | Done | 3e471fc |
-| C09 | Exercise recovery and settings upgrades | Source verified, Windows candidate pending | — |
+| C09 | Exercise recovery and settings upgrades | Source verified, Windows candidate pending | 8e8f347 |
 | D01 | Preview page ranges and expose result actions | Pending | — |
 | D02 | Review merge order and bookmarks | Pending | — |
 | D03 | Filter and search without hidden actions | Pending | — |

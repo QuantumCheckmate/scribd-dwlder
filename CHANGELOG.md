@@ -5,6 +5,38 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-29
+
+### Added
+
+- Repair a failed row in Details and retry it without rebuilding the queue.
+- Locate a moved PDF or explicitly download it again. Undo the most recent
+  queue cleanup during the same session.
+- Choose independent completion alerts, clipboard suggestions, queue retention,
+  performance presets, and request and rendering limits in Settings.
+- Filter recent Activity by run, errors, or a selected row. Copy or save the
+  retained log, or copy a version with common URLs and paths masked.
+
+### Changed
+
+- The latest batch result stays visible with actions for its files, folders, and
+  failures. Summary dialogs are off by default. Automatic folder opening applies
+  only after a batch saves to one folder and was never cancelled as a whole.
+- CLI and Python API defaults stay the same. During shutdown an active PDF
+  operation can finish without opening its usual completion dialog.
+
+### Upgrade and rollback
+
+1. Close the app. Keep the previous installation and copy the settings file.
+   Existing PDFs need no conversion.
+2. Extract the entire Windows archive into a new folder, or update the source
+   checkout. Check the restored queue and completion preferences.
+3. To roll back, close 1.4.1 and restore the settings copy before opening an
+   earlier installation. Older versions can interpret a Missing row as Pending.
+   Saving in 1.3.1 discards the newer privacy, diagnostics, and layout settings.
+
+## [1.4.0] - 2026-12-29
+
 ### Added
 
 - Inspect a document's full link, status, error and saved path in Details.
@@ -29,6 +61,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   running. Cancellation requests remain visible until the worker responds.
 - Keep unmatched lines from pasted and imported text, count duplicates and
   prevent unusable drafts from starting unrelated queued downloads.
+
+### Upgrade and rollback
+
+1. Close the app and back up your settings file. Keep the previous installation.
+2. Extract the full ZIP into a new folder or update the source checkout. Existing queues and PDFs need no conversion. Review failed and cancelled rows separately before restarting them.
+3. To roll back, close 1.4.0 and reopen 1.3.1. Saving in 1.3.1 drops the editor pin and Activity preferences. Restore the backup if needed. The older Download action can restart failed and cancelled rows.
 
 ## [1.3.1] - 2026-12-28
 

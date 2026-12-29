@@ -1,16 +1,17 @@
-## v1.3.1 Faster Windows startup
+## v1.4.1 Queue recovery and better diagnostics
 
-- Double-clicking the VBScript launcher no longer flashes a console window during Python checks.
-- The launcher can open the GUI directly with the first Python installation on PATH. It still checks alternate installations when needed. In five trials per build on one Windows PC, median launch time fell from 2.47 seconds before the startup optimizations to 1.73 seconds afterward.
-- The GUI loads download and PDF libraries when you first use those features. This also reduces startup work for the bundled Windows executable.
+- In **Details**, fix and retry a failed link, locate a moved PDF, or explicitly download it again. **Undo** restores the last queue cleanup within the current session.
+- The latest batch result offers actions for saved files, folders, and failed rows. Choose sound, taskbar flash, summary dialogs, and single-folder auto-open independently.
+- Settings adds clipboard and queue privacy, performance presets, browser detection and a local rendering check, and request and rendering limits. The CLI and Python API keep their existing defaults.
+- Activity keeps recent entries across runs. Filter by batch, errors, or one selected document. **Copy redacted** masks common links and paths. Always review the copy before sharing.
 
 ### Upgrade and rollback
 
-1. Close the app and keep a copy of your settings file and previous installation.
-2. Extract the complete Windows ZIP into a new folder or update your source checkout. Your settings, queue and existing PDFs need no conversion.
-3. To roll back, close 1.3.1 and reopen v1.3.0. Restore the settings copy if needed.
+1. Close the app. Back up your settings and keep the previous installation.
+2. Extract the full ZIP into a new folder or update the source checkout. Existing queues and PDFs need no conversion.
+3. To roll back, restore the pre-upgrade settings copy before opening an older version. Older versions can interpret Missing rows as Pending. Version 1.3.1 also discards the newer privacy, troubleshooting, and layout settings when saving.
 
-See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.3.1/CHANGELOG.md) for details.
+See the changelog in the source archive for details.
 
 ## Windows installation
 
