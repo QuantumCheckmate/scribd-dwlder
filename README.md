@@ -382,8 +382,11 @@ If an older Windows queue file exceeds 4 MiB, copy it and its .bak file to a saf
 
 ## Queue and export behavior
 
-On short screens, scroll the workspace to reach settings and the log. The action
-bar stays visible. Adding another URL for the same document ID skips the new
+The queue expands to fill the window. **Activity** shows the latest event
+beside its button. Open it and drag the message up or down to resize the log,
+or use the arrow keys with the button focused. The app remembers its size and
+visibility. Transfer controls stay in place while the workspace scrolls.
+Adding another URL for the same document ID skips the new
 entry. Existing duplicate rows in saved queues retain their individual settings.
 When exporting pages, retained child bookmarks move up if a parent was removed.
 

@@ -805,6 +805,8 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             "window": {"width": width, "height": height},
             "next_task_id": self._next_task_id,
             "pin_input": self.pin_input_var.get(),
+            "activity_visible": self.activity_visible,
+            "activity_height": self.activity_height,
             "queue": queue_items,
             "notify_finished": bool(self.notify_finished_var.get()),
             "open_when_finished": bool(self.open_when_finished_var.get()),

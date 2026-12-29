@@ -139,7 +139,10 @@ def test_restored_input(tmp_path, pin, clipboard, visible):
 def _check_restored_input(directory, pin, clipboard, visible):
     config = Path(directory) / "settings.json"
     os.environ["SCRIBD_CONFIG_PATH"] = str(config)
-    config.write_text(json.dumps({"pin_input": bool(int(pin)), "queue": [{"url": "123"}]}))
+    config.write_text(json.dumps({
+        "pin_input": bool(int(pin)), "queue": [{"url": "123"}],
+        "activity_visible": True, "activity_height": 999999,
+    }))
     try:
         root = gui.tk.Tk()
     except gui.tk.TclError:
@@ -150,6 +153,7 @@ def _check_restored_input(directory, pin, clipboard, visible):
     try:
         with mock.patch.object(root, "clipboard_get", return_value=clipboard):
             app = gui.ScribdDownloaderGUI(root)
+        assert app.activity_visible and app.activity_height == 480
         assert app.input_visible == bool(int(visible))
         assert app.pin_input_var.get() == bool(int(pin))
         if not app.input_visible:
@@ -225,21 +229,65 @@ def _check_workspace(directory, language, theme, dpi):
                     assert 0 <= top < top + button.winfo_height() <= height, (
                         button.cget("text"), top, button.winfo_height(), height, view.yview()
                     )
-        view.yview_moveto(1)
+        assert not app.log_scroll.winfo_ismapped()
+        app._append_log("test error\ntrace", tag="error")
+        assert app.activity_preview.cget("text") == "test error"
+        app.activity_toggle_btn.invoke()
         root.update()
         assert app.log_scroll.winfo_ismapped()
-        assert app.log_text.winfo_rooty() >= view.winfo_rooty()
+        assert app.log_text.winfo_rooty() >= view.winfo_rooty() + view.winfo_height()
         assert app.log_text.winfo_rooty() + app.log_text.winfo_height() <= (
-            view.winfo_rooty() + view.winfo_height()
+            app.download_btn.winfo_rooty()
         )
+        app._resize_activity(-1000)
+        root.update()
+        assert app.activity_body.winfo_height() == 64
+        app.activity_preview.event_generate("<Button-1>", y=20)
+        app.activity_preview.event_generate("<B1-Motion>", y=-20)
+        root.update()
+        assert app.activity_body.winfo_height() == 104
+        assert app._collect_settings()["activity_height"] == 104
+        app.activity_toggle_btn.invoke()
+        root.update()
+        assert app.tree.selection() == ("1",)
+        assert not app.log_scroll.winfo_ismapped()
         app.tree.event_generate("<FocusIn>")
         root.update()
         assert app.tree.winfo_rooty() >= view.winfo_rooty()
         _check_queue_actions(app, root)
         _check_run_counts(app)
+        if language == "en" and int(dpi) == 96:
+            _check_row_capacity(app, root)
     finally:
         i18n.set_language(previous)
         root.destroy()
+
+
+def _check_row_capacity(app, root):
+    app._set_busy(False)
+    app._clear_tasks()
+    app._append_draft("\n".join(str(n) for n in range(100, 120)))
+    app._add_links_clicked()
+    view = app.workspace_view
+    tree = app.tree
+    last = tree.get_children()[-1]
+    tree.selection_set(last)
+    tree.focus(last)
+    for width, height in ((1000, 688), (840, 560), (1000, 688)):
+        root.geometry(f"{width}x{height}+0+0")
+        root.update()
+        assert view.xview() == (0.0, 1.0)
+        offset = tree.winfo_rooty() - view.winfo_rooty()
+        complete = []
+        for iid in tree.get_children():
+            bounds = tree.bbox(iid)
+            if bounds:
+                _, y, _, h = bounds
+                if y + h <= tree.winfo_height() and 0 <= offset + y <= view.winfo_height() - h:
+                    complete.append(iid)
+        assert tree.selection() == (last,) and last in complete
+        if root.winfo_height() >= 688:
+            assert len(complete) >= 6, (width, height, complete)
 
 
 def _check_queue_actions(app, root):

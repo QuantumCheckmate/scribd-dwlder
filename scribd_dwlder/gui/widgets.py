@@ -97,7 +97,7 @@ class WidgetMixin:
         self.open_folder_btn.configure(text=t("gui.open_folder"))
         self.merge_btn.configure(text=t("gui.merge_selected"))
         self.footer_hint_label.configure(text=t("gui.footer_hint"))
-        self.activity_label.configure(text=t("gui.activity"))
+        self.activity_toggle_btn.configure(text=self._activity_caption())
         self.theme_label.configure(
             text=t(
                 "gui.theme_dark"
@@ -170,8 +170,7 @@ class WidgetMixin:
         dock.grid(row=2, column=0, columnspan=2, sticky="ew")
         dock.grid_columnconfigure(0, weight=1)
         outer.grid_columnconfigure(0, weight=1)
-        outer.grid_rowconfigure(2, weight=3)  # download queue
-        outer.grid_rowconfigure(4, weight=2)  # activity log
+        outer.grid_rowconfigure(2, weight=1)  # all spare height belongs to the queue
 
         # Brand header, language selector, and theme toggle.
         header = ttk.Frame(outer)
@@ -370,8 +369,8 @@ class WidgetMixin:
         self.open_when_finished_check.pack(side="left", padx=(18, 0))
 
         # Queue editing tools and the document table.
-        queue_card, queue_body = self._make_card(outer, padding=(16, 14))
-        queue_card.grid(row=2, column=0, sticky="nsew", pady=(12, 0))
+        queue_card, queue_body = self._make_card(outer, padding=(10, 6))
+        queue_card.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
         queue_body.grid_columnconfigure(0, weight=1)
         queue_body.grid_rowconfigure(3, weight=1)
         queue_header = self._card_frame(queue_body)
@@ -413,7 +412,7 @@ class WidgetMixin:
         self.clear_btn.pack(side="left", padx=(6, 0))
 
         tools_row = self._card_frame(queue_body)
-        tools_row.grid(row=1, column=0, sticky="ew", pady=(10, 10))
+        tools_row.grid(row=1, column=0, sticky="ew", pady=5)
         tools_row.grid_columnconfigure(0, weight=1)
         selection_tools = self._card_frame(tools_row)
         selection_tools.grid(row=0, column=0, sticky="w")
@@ -555,8 +554,8 @@ class WidgetMixin:
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
         self.tree.column("num", width=38, minwidth=32, stretch=False, anchor="center")
-        self.tree.column("link", width=300, minwidth=140, stretch=True, anchor="w")
-        self.tree.column("folder", width=195, minwidth=100, stretch=True, anchor="w")
+        self.tree.column("link", width=220, minwidth=140, stretch=True, anchor="w")
+        self.tree.column("folder", width=128, minwidth=100, stretch=True, anchor="w")
         self.tree.column("document_id", width=106, minwidth=85, stretch=False, anchor="w")
         self.tree.column("status", width=130, minwidth=105, stretch=False, anchor="w")
         self.tree.column("progress", width=70, minwidth=58, stretch=False, anchor="center")
@@ -567,6 +566,7 @@ class WidgetMixin:
         self.tree.grid(row=0, column=0, sticky="nsew", padx=(1, 0), pady=1)
         self.tree_scroll.grid(row=0, column=1, sticky="ns", pady=1)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
+        self.tree.bind("<Configure>", self._queue_resized)
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self._remove_selected())
         self.tree_menu = tk.Menu(self.root, tearoff=0)
@@ -576,7 +576,7 @@ class WidgetMixin:
 
         # Download controls, overall progress, and current status.
         transfer_card, transfer = self._make_card(dock, padding=(12, 8))
-        transfer_card.grid(row=0, column=0, sticky="ew", pady=(4, 0))
+        transfer_card.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         transfer.grid_columnconfigure(0, weight=1)
         action_row = self._card_frame(transfer)
         action_row.grid(row=0, column=0, sticky="ew")
@@ -653,23 +653,30 @@ class WidgetMixin:
             wraplength=max(200, event.width - 32), justify="left"
         ))
 
-        # Activity log.
-        activity_card, activity = self._make_card(outer, padding=(14, 12))
-        activity_card.grid(row=4, column=0, sticky="nsew", pady=(12, 0))
+        # The dock keeps Activity reachable even if a tall editor needs scrolling.
+        activity_card, activity = self._make_card(dock, padding=(8, 4))
+        activity_card.grid(row=0, column=0, sticky="ew")
         activity.grid_columnconfigure(0, weight=1)
-        activity.grid_rowconfigure(1, weight=1, minsize=90)
+        self.activity_visible = self._saved_settings.get("activity_visible") is True
+        height = self._saved_settings.get("activity_height")
+        self.activity_height = max(64, min(height, 480)) if type(height) is int else 140
         activity_header = self._card_frame(activity)
-        activity_header.grid(row=0, column=0, sticky="ew", pady=(0, 9))
-        activity_header.grid_columnconfigure(0, weight=1)
-        self.activity_label = self._make_label(
-            activity_header,
-            t("gui.activity"),
-            "card_heading",
-            font=(FONT_FAMILY, 11, "bold"),
+        activity_header.grid(row=0, column=0, sticky="ew")
+        activity_header.grid_columnconfigure(1, weight=1)
+        self.activity_toggle_btn = ttk.Button(
+            activity_header, text=self._activity_caption(), command=self._toggle_activity,
         )
-        self.activity_label.grid(row=0, column=0, sticky="w")
+        self.activity_toggle_btn.grid(row=0, column=0, sticky="w")
+        self.activity_preview = self._make_label(
+            activity_header, "", "card_muted", font=(FONT_FAMILY, 9), width=1, anchor="w",
+        )
+        self.activity_preview.grid(row=0, column=1, sticky="ew", padx=10)
+        self.activity_preview.bind("<Button-1>", self._begin_activity_resize)
+        self.activity_preview.bind("<B1-Motion>", self._drag_activity)
+        for key, delta in (("<Up>", 24), ("<Down>", -24)):
+            self.activity_toggle_btn.bind(key, lambda e, d=delta: self._resize_activity(d))
         log_btns = self._card_frame(activity_header)
-        log_btns.grid(row=0, column=1, sticky="e")
+        log_btns.grid(row=0, column=2, sticky="e")
         self.copy_log_btn = ttk.Button(
             log_btns, text=t("gui.copy_log"), command=commands._copy_log
         )
@@ -685,12 +692,14 @@ class WidgetMixin:
             highlightthickness=1,
         )
         self._themed.append((log_frame, "log_frame", ""))
-        log_frame.grid(row=1, column=0, sticky="nsew")
+        self.activity_body = log_frame
+        log_frame.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        log_frame.grid_propagate(False)
         log_frame.grid_rowconfigure(0, weight=1)
         log_frame.grid_columnconfigure(0, weight=1)
         self.log_text = tk.Text(
             log_frame,
-            height=4,
+            height=1, width=1,
             state="disabled",
             wrap="word",
             font=(MONO_FONT, 9),
@@ -718,7 +727,7 @@ class WidgetMixin:
 
         # Finished-PDF actions and usage hint.
         footer = ttk.Frame(dock)
-        footer.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+        footer.grid(row=2, column=0, sticky="ew", pady=(6, 0))
         footer.grid_columnconfigure(2, weight=1)
         self.open_pdf_btn = ttk.Button(
             footer, text=t("gui.open_pdf"), width=12, command=commands._open_pdf
@@ -744,8 +753,11 @@ class WidgetMixin:
             font=(FONT_FAMILY, 9),
         )
         self.footer_hint_label.grid(row=0, column=3, sticky="e")
+        self._fixed_controls = (activity_header, transfer_card, footer)
+        self._layout_activity()
 
         def arrange(_event=None):
+            self._layout_activity()
             width = view.winfo_width()
             needed = selection_tools.winfo_reqwidth() + maintenance_tools.winfo_reqwidth() + 84
             stacked = needed > width
@@ -774,7 +786,7 @@ class WidgetMixin:
                   and footer.winfo_reqwidth() + self.footer_hint_label.winfo_reqwidth() + 24 < width):
                 self.footer_hint_label.grid()
             if self.tasks and _event and _event.widget is view:
-                self.root.after_idle(self._show_queue)
+                self._queue_resized(_event)
 
         def scroll_workspace(event):
             if isinstance(event.widget, (tk.Text, ttk.Treeview, ttk.Combobox)):
@@ -806,16 +818,78 @@ class WidgetMixin:
                 shift = getattr(view, "canvas" + axis)(0)
                 getattr(view, axis + "view_moveto")((shift + delta) / max(1, full))
 
+    def _queue_resized(self, _event) -> None:
+        if self.tasks and self.root.focus_get() in (None, self.root, self.tree):
+            self.root.after_idle(self._show_queue)
+
     def _show_queue(self) -> None:
         view = self.workspace_view
-        start = self.tree.winfo_rooty() - view.winfo_rooty()
-        if start < 0 or start + 80 > view.winfo_height():
-            offset = view.canvasy(0) + start - view.winfo_height() + 110
-            view.yview_moveto(max(0, offset) / max(1, view.bbox("all")[3]))
+        selection = self.tree.selection()
+        active = self.tree.focus()
+        target = active if active in selection else next(iter(selection), "")
+        if target:
+            self.tree.see(target)
+        bounds = self.tree.bbox(target) if target else ()
+        # Canvas scrolling and native window coordinates can settle on different
+        # frames. Compute the row's canvas position from the layout itself.
+        child = self.tree
+        start = -view.canvasy(0)
+        while child.master is not view:
+            start += child.winfo_y()
+            child = child.master
+        bottom = start + (bounds[1] + bounds[3] if bounds else 80)
+        end = view.winfo_height()
+        if bottom > end or start < 0:
+            shift = max(start, bottom - end + 2) if start < 0 else bottom - end + 2
+            view.yview_moveto((view.canvasy(0) + shift) / max(1, view.bbox("all")[3]))
+
+    def _activity_caption(self) -> str:
+        return t("gui.activity") + (" ▾" if self.activity_visible else " ▸")
+
+    def _layout_activity(self) -> None:
+        if self.activity_visible:
+            limit = self._activity_limit()
+            self.activity_body.configure(height=min(self.activity_height, limit))
+            self.activity_body.grid()
+            self.activity_preview.configure(cursor="sb_v_double_arrow")
+        else:
+            self.activity_body.grid_remove()
+            self.activity_preview.configure(cursor="hand2")
+
+    def _toggle_activity(self) -> None:
+        self.activity_visible = not self.activity_visible
+        self.activity_toggle_btn.configure(text=self._activity_caption())
+        self._layout_activity()
+
+    def _begin_activity_resize(self, event) -> None:
+        if not self.activity_visible:
+            self._toggle_activity()
+        self._drag_origin = event.y_root
+        self._drag_height = int(self.activity_body.cget("height"))
+
+    def _drag_activity(self, event) -> None:
+        self._set_activity_height(self._drag_height + self._drag_origin - event.y_root)
+
+    def _resize_activity(self, delta: int) -> str:
+        if not self.activity_visible:
+            self._toggle_activity()
+        self._set_activity_height(int(self.activity_body.cget("height")) + delta)
+        return "break"
+
+    def _activity_limit(self) -> int:
+        # Leave room for at least a heading and a selected row on short screens.
+        height = self.root.winfo_height()
+        available = height - sum(widget.winfo_reqheight() for widget in self._fixed_controls)
+        return max(64, min(480, height // 3, available - 164))
+
+    def _set_activity_height(self, height: int) -> None:
+        self.activity_height = max(64, min(self._activity_limit(), height))
+        self._layout_activity()
 
     def _insert_log_line(
         self, stamp: str, message: str, tag: str | None = None
     ) -> None:
+        self.activity_preview.configure(text=message.partition("\n")[0])
         self.log_text.configure(state="normal")
         self.log_text.insert(
             "end", f"[{stamp}] {message}\n", (tag,) if tag else ()
@@ -848,11 +922,14 @@ class WidgetMixin:
             self.log_text.insert(
                 "end", f"[{stamp}] {message}\n", tags
             )
+        if self._log_entries:
+            self.activity_preview.configure(text=message.partition("\n")[0])
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
     def _clear_log(self) -> None:
         self._log_entries.clear()
+        self.activity_preview.configure(text="")
         self.log_text.configure(state="normal")
         self.log_text.delete("1.0", "end")
         self.log_text.configure(state="disabled")

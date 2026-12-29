@@ -18,8 +18,8 @@
 | A08 | Verify the reliability checkpoint | Done | 45e9782 |
 | A08a | Isolate the Tk lifecycle fixture | Done | ec25e6e |
 | B01 | Separate queue presentation from task identity | Done | e4a3133 |
-| B02 | Collapse input after successful intake | Done | — |
-| B03 | Allocate space to the queue and resize Activity | Pending | — |
+| B02 | Collapse input after successful intake | Done | 10cec79 |
+| B03 | Allocate space to the queue and resize Activity | Done | — |
 | B04 | Make row details and selection actions visible | Pending | — |
 | B05 | Improve contrast and stage readability | Pending | — |
 | B06 | Reflow translated labels at different scales | Pending | — |
@@ -113,3 +113,10 @@
 - [B01 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52415112594) passed all seven jobs on the verified remote revision.
 - The compact header holds Settings, language and theme. Add links folds the editor without replacing its text widget. Clean additions fold it automatically unless pinned. The shared destination remains editable. Rejected text, clipboard suggestions and imported drafts stay visible.
 - A German 144 DPI test caught premature scrolling on editor collapse. Finish geometry updates before revealing the table. Nine Tk cases passed, including restored and pinned editors, undo and mixed input. Windows source and extracted runs each passed 426 tests and 144 subtests. Ruff, mypy, 78% coverage, wheel and installed CLI passed.
+
+### B03 · Queue and Activity · December 29, 2026
+
+- [B02 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52416018677) passed on the verified remote commit.
+- Activity now lives above the fixed transfer controls. Its message doubles as a draggable divider. The keyboard and mouse paths share a bounded height. A restored height of 999999 is capped. The log stays accessible when the workspace overflows.
+- At 96 DPI on Windows with English, dark theme and 20 rows, the collapsed layout showed seven complete rows at 1000 × 688, three at 840 × 560 and 17 at 1400 × 1000. The last selected row stayed visible. A German 144 DPI geometry failure led to calculating offsets within the canvas and following row geometry changes.
+- Windows source and extracted runs each passed 426 tests and 144 subtests. Ruff, mypy, 78% coverage, wheel and installed CLI passed. The full display matrix remains scheduled for B08.

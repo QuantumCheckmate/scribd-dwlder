@@ -35,6 +35,8 @@ The application has no server, account database, telemetry service, or backgroun
 
 The link editor keeps one Text widget for the session so folding it preserves undo. Only the `pin_input` preference is saved for this panel. Startup opens the editor for an empty queue, a pinned editor or a clipboard suggestion.
 
+Activity and transfer controls share a fixed dock. The queue absorbs spare vertical space. The log remembers a requested height between 64 and 480 pixels, bounded on screen by a third of the current client height. A short viewport retains workspace scrolling for overflow.
+
 ## High-level data flow
 
 ```mermaid
