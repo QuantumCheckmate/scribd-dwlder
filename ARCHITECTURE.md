@@ -16,6 +16,7 @@ The application has no server, account database, telemetry service, or backgroun
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
 | gui/application.py | Window lifetime, preferences, dialogs, polling timer and final close. |
 | gui/widgets.py and gui/themes.py | Responsive layout, commands, palettes, platform fonts and translated labels. |
+| gui/details.py | One modeless inspector bound to a task and its stable queue ID. The Tk thread refreshes it on row or preference changes and closes it on removal. |
 | gui/presentation.py | Pure queue labels, shortening and download eligibility in model order. Shared rows use a translated label so typing a destination never repaints the queue. |
 | gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. Workers load the download and PDF libraries on demand. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
@@ -36,6 +37,8 @@ The application has no server, account database, telemetry service, or backgroun
 The link editor keeps one Text widget for the session so folding it preserves undo. Only the `pin_input` preference is saved for this panel. Startup opens the editor for an empty queue, a pinned editor or a clipboard suggestion.
 
 Activity and transfer controls share a fixed dock. The queue absorbs spare vertical space. The log remembers a requested height between 64 and 480 pixels, bounded on screen by a third of the current client height. A short viewport retains workspace scrolling for overflow.
+
+The selection bar wraps eligible commands using their requested widths. Opening requires a single selected row or the last valid saved PDF when no row is selected. The inspector retains its own command targets across selection changes.
 
 ## High-level data flow
 

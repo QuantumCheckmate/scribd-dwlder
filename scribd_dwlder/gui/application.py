@@ -28,6 +28,7 @@ from ..i18n import set_language as set_ui_language
 from ..models import APP_NAME, DownloadOptions
 from ..parsing import extract_scribd_links
 from .controller import QueueController
+from .details import DetailsWindow
 from .presentation import QueueView
 from .themes import DEFAULT_THEME, THEMES, ThemeMixin
 from .widgets import DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, WidgetMixin
@@ -88,6 +89,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self.queue_state = QueueState()
         self.queue_view = QueueView()
+        self.details: DetailsWindow | None = None
         self.run_task_ids: list[int] = []
         self.item_cancel_events: dict[int, threading.Event] = {}
 
@@ -173,6 +175,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self._configure_window()
         self._build_ui(commands=self)
+        self.shared_folder_var.trace_add("write", lambda *_: self._refresh_details())
         self._apply_theme()
         self._retranslate()
         self._restore_queue(self._saved_settings.get("queue"))
@@ -345,7 +348,18 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _on_tree_select(self) -> None:
         self._update_queue_controls()
-        self._update_footer_buttons()
+
+    def _refresh_details(self) -> None:
+        if self.details:
+            self.details.refresh()
+
+    def _show_details(self) -> None:
+        selected = self._selected_tasks()
+        if len(selected) != 1:
+            return
+        if self.details:
+            self.details.close()
+        self.details = DetailsWindow(self, selected[0])
 
     def _on_tree_double_click(self, event):
         if self._pdf_operation_busy:
@@ -360,17 +374,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         if task is None:
             return "break"
         if task.status == "Done" and task.result_path:
-            if task.result_path.is_file():
-                try:
-                    _open_path(task.result_path)
-                except Exception as exc:
-                    messagebox.showerror(
-                        APP_NAME,
-                        t("gui.open_pdf_error", error=exc),
-                        parent=self.root,
-                    )
-            else:
-                self._show_missing_pdf(task.result_path)
+            self._open_task_pdf(task)
         elif not self.busy:
             self.tree.selection_set(iid)
             self.tree.focus(iid)
@@ -415,6 +419,10 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 state="normal" if cancellable else "disabled",
             )
             menu.add_separator()
+        menu.add_command(
+            label=t("gui.details"), command=self._show_details,
+            state="normal" if len(selected) == 1 else "disabled",
+        )
         download_label = (
             t("gui.download_this_document")
             if len(selected) == 1
@@ -727,36 +735,35 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             )
 
     def _open_pdf(self) -> None:
-        target: Path | None = None
         selected = self._selected_tasks()
-        if selected:
-            target = next(
-                (
-                    task.result_path
-                    for task in selected
-                    if task.status == "Done" and task.result_path is not None
-                ),
-                None,
+        if len(selected) == 1:
+            self._open_task_pdf(selected[0])
+        elif not selected and self.last_pdf:
+            self._open_saved_path(self.last_pdf)
+
+    def _open_task_pdf(self, task: QueueTask) -> None:
+        if task.status == "Done" and task.result_path:
+            self._open_saved_path(task.result_path)
+
+    def _open_saved_path(self, target: Path) -> None:
+        if not target.is_file():
+            self._show_missing_pdf(target)
+            return
+        try:
+            _open_path(target)
+        except Exception as exc:
+            messagebox.showerror(
+                APP_NAME,
+                t("gui.open_pdf_error", error=exc),
+                parent=self.root,
             )
-        else:
-            target = self.last_pdf
-        if target is not None:
-            if not target.is_file():
-                self._show_missing_pdf(target)
-                return
-            try:
-                _open_path(target)
-            except Exception as exc:
-                messagebox.showerror(
-                    APP_NAME,
-                    t("gui.open_pdf_error", error=exc),
-                    parent=self.root,
-                )
 
     def _open_folder(self) -> None:
         target_file: Path | None = None
         folder: Path | None = None
         selected = self._selected_tasks()
+        if len(selected) > 1:
+            return
         if selected:
             task = selected[0]
             if task.status == "Done" and task.result_path:
@@ -771,6 +778,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         else:
             folder = Path(self._shared_folder_text()).expanduser()
 
+        self._show_folder(folder, target_file)
+
+    def _show_folder(self, folder: Path, target_file: Path | None = None) -> None:
         if target_file is not None and sys.platform.startswith("win"):
             try:
                 subprocess.Popen(["explorer", f"/select,{target_file}"])
@@ -778,7 +788,6 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             except Exception:
                 pass
         try:
-            assert folder is not None
             folder.mkdir(parents=True, exist_ok=True)
             _open_path(folder)
         except Exception as exc:

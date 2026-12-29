@@ -19,8 +19,8 @@
 | A08a | Isolate the Tk lifecycle fixture | Done | ec25e6e |
 | B01 | Separate queue presentation from task identity | Done | e4a3133 |
 | B02 | Collapse input after successful intake | Done | 10cec79 |
-| B03 | Allocate space to the queue and resize Activity | Done | — |
-| B04 | Make row details and selection actions visible | Pending | — |
+| B03 | Allocate space to the queue and resize Activity | Done | 64c00e5 |
+| B04 | Make row details and selection actions visible | Done | — |
 | B05 | Improve contrast and stage readability | Pending | — |
 | B06 | Reflow translated labels at different scales | Pending | — |
 | B07 | Support complete keyboard workflows | Pending | — |
@@ -120,3 +120,10 @@
 - Activity now lives above the fixed transfer controls. Its message doubles as a draggable divider. The keyboard and mouse paths share a bounded height. A restored height of 999999 is capped. The log stays accessible when the workspace overflows.
 - At 96 DPI on Windows with English, dark theme and 20 rows, the collapsed layout showed seven complete rows at 1000 × 688, three at 840 × 560 and 17 at 1400 × 1000. The last selected row stayed visible. A German 144 DPI geometry failure led to calculating offsets within the canvas and following row geometry changes.
 - Windows source and extracted runs each passed 426 tests and 144 subtests. Ruff, mypy, 78% coverage, wheel and installed CLI passed. The full display matrix remains scheduled for B08.
+
+### B04 · Selection and Details · December 29, 2026
+
+- [B03 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52417417710) passed on the verified branch revision.
+- One modeless Details window follows a stable task. It preserves selected text during status updates. The selection bar wraps available commands, counts eligible tasks and keeps removal separate from queue cleanup. Folder and name menus include resets.
+- At 840 × 560, two generated PDFs plus three pending rows offered Merge… (2) and Download Selected (3). Tests covered copying, revealing, missing files, last-file fallback, selection changes and removal. External opens and clipboard writes were intercepted.
+- An extracted French 120 DPI run caught an unmapped control during reflow. The bar now moves retained widgets in place. All ten Windows Tk tests and the full source and extracted suites passed after the fix (427 tests and 144 subtests per full run). Ruff, mypy, 77% coverage, wheel and installed CLI passed.

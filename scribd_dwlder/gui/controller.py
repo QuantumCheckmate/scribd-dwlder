@@ -203,6 +203,8 @@ class QueueController:
         if not selected:
             return
         self.queue_state.remove(task.id for task in selected)
+        if any(task.result_path == self.last_pdf for task in selected):
+            self.last_pdf = None
         for task in selected:
             if self.tree.exists(str(task.id)):
                 self.tree.delete(str(task.id))
@@ -219,6 +221,7 @@ class QueueController:
         if not count:
             return
         self.queue_state.clear()
+        self.last_pdf = None
         for iid in self.tree.get_children():
             self.tree.delete(iid)
         self._update_queue_controls()

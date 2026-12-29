@@ -16,7 +16,7 @@ high-quality PDF files, including several documents at once.
 - Merges selected finished PDFs into one bookmarked PDF and exports custom
   page ranges (GUI and CLI).
 - Keeps the document title as the default PDF file name, with an optional
-  custom output name for any document (and a one-click return to the default).
+  custom output name for any document.
 - Available in English (default), Romanian, French and German, with a language
   selector in the GUI and `--lang` in the command line.
 - Text-based pages are rendered with your installed Microsoft Edge, Google
@@ -118,13 +118,13 @@ identifies the interpreter and gives the matching `python -m pip` command.
    **Add links** reopens it with the same undo history. **Keep open** remembers
    your preference across launches. **Change…** stays beside the shared folder.
 2. Choose a **Shared save folder** for the queue (defaults to your Downloads
-   folder). To save a document somewhere else, select it in the queue and click
-   **Set folder…**; **Use shared** switches it back to the shared folder.
+   folder). Select a row and open the **Set folder…** menu to choose another
+   destination. Choose **Use shared** in the same menu to reset it.
    `Ctrl`/`Shift`-click selects several queue items at once; with several items
    selected, **Set folder…** applies the same chosen folder to all of them and
    **Use shared** resets all of them at once.
    To choose the output file name, select one or more queued documents and
-   click **Set name…** (the app adds `.pdf`). Choose **Default name** or clear
+   use the **Set name…** menu (the app adds `.pdf`). Choose **Default name** or clear
    the name to use the document title. **Document** shows the chosen name,
    a readable part of the link or the document ID until the actual saved name
    is available. **Document ID** identifies the source separately from the
@@ -146,6 +146,12 @@ identifies the interpreter and gives the matching `python -m pip` command.
    **Open Folder** for the selected item. Double-clicking an item that is not
    finished opens the folder chooser for it. Right-click any queue row for a
    menu with download, folder, name and remove actions.
+5. Select a single row and choose **Details** to inspect its full link, destination,
+   status and any error. Copy the link or saved path, reveal the file or open the
+   PDF. Details stays on that document as you select other rows. Press Escape to close.
+   With several rows selected, the action bar shows eligible counts. For example,
+   two saved files and three queued rows offer **Merge… (2)** and **Download Selected (3)**.
+   Select just one row to open a file or folder.
 
 Each row updates as soon as its document finishes. You can open a saved PDF
 with **Open PDF** or by double-clicking its row while other downloads continue.
@@ -155,8 +161,9 @@ Activity panel, and a summary lists them when the batch ends. Select failed or
 cancelled rows and click **Download Selected** to retry those items.
 **Retry failed** runs all failures in the queue and leaves cancellations alone.
 **Restart cancelled** runs only cancelled rows. Each button shows its count.
-Use **Remove finished** to clear saved items from the queue. For a mistyped
-link, remove the failed row and add the corrected link.
+**Remove selected** affects just the selection. **Remove finished** clears all
+saved rows and **Clear queue** removes every row. Saved files stay on disk.
+For a mistyped link, remove the failed row and add the corrected link.
 
 **Pause queue** stops new documents from starting until you click **Resume**.
 Documents already downloading finish normally. **Cancel all** requests a stop
@@ -213,7 +220,7 @@ retain their saved batch size. Try 20 pages per pass on memory-constrained PCs.
 Progress, page counts and errors are shown in the Activity panel.
 
 Finished PDFs can be combined and trimmed from the queue: select two or more
-**Done** rows and click **Merge selected PDFs…** (also in the row right-click
+**Done** rows and click **Merge…** (or **Merge selected PDFs…** in the row
 menu) to save them as one PDF in queue order, with a bookmark for each source
 document and its existing table of contents nested underneath. Select a single
 **Done** row and choose **Export pages…** from the right-click menu to save just

@@ -138,6 +138,7 @@ class ThemeMixin:
         if name != self.theme_name:
             self.theme_name = name
             self._apply_theme()
+            self._refresh_details()
 
     def _toggle_theme(self, _event=None):
         self.set_theme("light" if self.theme_name == "dark" else "dark")
@@ -241,6 +242,8 @@ class ThemeMixin:
             ],
         )
 
+        style.configure("TMenubutton", **style.configure("TButton"), arrowcolor=palette["text"])
+        style.map("TMenubutton", **style.map("TButton"))
         style.configure(
             "Danger.TButton",
             foreground=palette["danger"],
@@ -492,8 +495,8 @@ class ThemeMixin:
 
         self._style_links_text()
         self._style_download_button()
-        if hasattr(self, "tree_menu"):
-            self.tree_menu.configure(
+        for menu in (self.tree_menu, self.folder_menu, self.name_menu):
+            menu.configure(
                 bg=palette["entry_bg"],
                 fg=palette["entry_fg"],
                 activebackground=palette["accent"],

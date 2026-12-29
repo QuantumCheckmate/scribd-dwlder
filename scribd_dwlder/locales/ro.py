@@ -1,6 +1,15 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.details": "Detalii",
+    "gui.copy_link": "Copiază linkul",
+    "gui.copy_path": "Copiază calea",
+    "gui.reveal": "Arată fișierul",
+    "gui.close_details": "Închide",
+    "gui.copy_error": "Copierea în clipboard a eșuat. {error}",
+    "gui.file_stats": "{pages} pagini · {size:.2f} MB",
+    "gui.selected_count": "Selectate ({count})",
+    "gui.merge_short": "Combină…",
     "gui.input_toggle": "Adaugă linkuri",
     "gui.input_pin": "Menține deschis",
     "gui.change": "Schimbă…",
@@ -279,8 +288,8 @@ TRANSLATIONS = {
     "gui.use_shared": "Comun",
     "gui.set_name": "Nume…",
     "gui.default_name": "Implicit",
-    "gui.remove": "Elimină",
-    "gui.clear": "Golește",
+    "gui.remove": "Elimină selecția",
+    "gui.clear": "Golește coada",
     "gui.col_link": "Document",
     "gui.col_folder": "Destinație",
     "gui.col_status": "Stare",
@@ -306,10 +315,6 @@ TRANSLATIONS = {
     "gui.pages_exported_title": "Pagini exportate",
     "gui.pages_exported_body": "Paginile selectate au fost salvate:\n\n{path}",
     "gui.pages_error": "Nu s-au putut exporta paginile:\n{error}",
-    "gui.footer_hint": (
-        "Dublu-clic pe un element finalizat pentru a-l deschide. Clic dreapta "
-        "pe un rând pentru mai multe acțiuni."
-    ),
     "gui.retry_failed": "Reîncearcă eșuatele",
     "gui.remove_finished": "Elimină finalizatele",
     "gui.copy_log": "Copiază jurnalul",

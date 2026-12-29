@@ -1,6 +1,15 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.details": "Détails",
+    "gui.copy_link": "Copier le lien",
+    "gui.copy_path": "Copier le chemin",
+    "gui.reveal": "Afficher le fichier",
+    "gui.close_details": "Fermer",
+    "gui.copy_error": "Échec de la copie. {error}",
+    "gui.file_stats": "{pages} pages · {size:.2f} Mo",
+    "gui.selected_count": "Sélection ({count})",
+    "gui.merge_short": "Fusionner…",
     "gui.input_toggle": "Ajouter des liens",
     "gui.input_pin": "Garder ouvert",
     "gui.change": "Modifier…",
@@ -281,8 +290,8 @@ TRANSLATIONS = {
     "gui.use_shared": "Partagé",
     "gui.set_name": "Nom…",
     "gui.default_name": "Défaut",
-    "gui.remove": "Retirer",
-    "gui.clear": "Effacer",
+    "gui.remove": "Retirer la sélection",
+    "gui.clear": "Vider la file",
     "gui.col_link": "Document",
     "gui.col_folder": "Destination",
     "gui.col_status": "Statut",
@@ -308,10 +317,6 @@ TRANSLATIONS = {
     "gui.pages_exported_title": "Pages exportées",
     "gui.pages_exported_body": "Les pages sélectionnées ont été enregistrées :\n\n{path}",
     "gui.pages_error": "Impossible d’exporter les pages :\n{error}",
-    "gui.footer_hint": (
-        "Double-cliquez sur un élément terminé pour l’ouvrir. Clic droit sur "
-        "une ligne pour plus d’actions."
-    ),
     "gui.retry_failed": "Réessayer les échecs",
     "gui.remove_finished": "Retirer les terminés",
     "gui.copy_log": "Copier le journal",

@@ -1,6 +1,15 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.details": "Details",
+    "gui.copy_link": "Link kopieren",
+    "gui.copy_path": "Pfad kopieren",
+    "gui.reveal": "Datei anzeigen",
+    "gui.close_details": "Schließen",
+    "gui.copy_error": "Kopieren fehlgeschlagen. {error}",
+    "gui.file_stats": "{pages} Seiten · {size:.2f} MB",
+    "gui.selected_count": "Auswahl ({count})",
+    "gui.merge_short": "Verbinden…",
     "gui.input_toggle": "Links hinzufügen",
     "gui.input_pin": "Offen halten",
     "gui.change": "Ändern…",
@@ -279,8 +288,8 @@ TRANSLATIONS = {
     "gui.use_shared": "Gemeinsam",
     "gui.set_name": "Name…",
     "gui.default_name": "Standard",
-    "gui.remove": "Entfernen",
-    "gui.clear": "Leeren",
+    "gui.remove": "Auswahl entfernen",
+    "gui.clear": "Liste leeren",
     "gui.col_link": "Dokument",
     "gui.col_folder": "Ziel",
     "gui.col_status": "Status",
@@ -306,10 +315,6 @@ TRANSLATIONS = {
     "gui.pages_exported_title": "Seiten exportiert",
     "gui.pages_exported_body": "Die ausgewählten Seiten wurden gespeichert:\n\n{path}",
     "gui.pages_error": "Die Seiten konnten nicht exportiert werden:\n{error}",
-    "gui.footer_hint": (
-        "Doppelklicke ein fertiges Element, um es zu öffnen. Rechtsklick auf "
-        "eine Zeile für mehr Aktionen."
-    ),
     "gui.retry_failed": "Fehlgeschlagene wiederholen",
     "gui.remove_finished": "Fertige entfernen",
     "gui.copy_log": "Protokoll kopieren",

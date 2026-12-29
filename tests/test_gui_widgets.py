@@ -170,6 +170,115 @@ def _check_restored_input(directory, pin, clipboard, visible):
         root.destroy()
 
 
+def test_selection_actions_and_details(tmp_path):
+    _run_tk_case("_check_details", tmp_path)
+
+
+def _check_details(directory):
+    import pymupdf
+
+    folder = Path(directory)
+    os.environ["SCRIBD_CONFIG_PATH"] = str(folder / "settings.json")
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        app.set_language("en")
+        root.geometry("840x560+0+0")
+        app._append_draft("101\n102\n103\n104\n105")
+        app._add_links_clicked()
+        tree = app.tree
+        for task in app.tasks[:2]:
+            task.result_path = folder / f"saved {task.id}.pdf"
+            with pymupdf.open() as pdf:
+                for _ in range(2):
+                    pdf.new_page()
+                pdf.save(task.result_path)
+            task.status, task.progress = "Done", 100
+            task.page_count, task.size_mb = 2, 0.25
+            app._refresh_task_row(task)
+        first, second, pending = app.tasks[:3]
+        tree.selection_set(*tree.get_children())
+        root.update()
+        assert app.merge_btn.cget("text") == "Merge… (2)"
+        assert app.download_selected_btn.cget("text") == "Download Selected (3)"
+        for button in (app.merge_btn, app.download_selected_btn, app.remove_btn):
+            assert button.winfo_ismapped() and button.instate(["!disabled"])
+            assert button.winfo_rootx() + button.winfo_width() <= root.winfo_rootx() + 840
+        assert not app.open_pdf_btn.winfo_ismapped() and not app.open_folder_btn.winfo_ismapped()
+        with mock.patch.object(gui, "_open_path") as opened, mock.patch.object(
+            app, "_show_folder"
+        ) as reveal:
+            app._open_pdf()
+            app._open_folder()
+            opened.assert_not_called()
+            reveal.assert_not_called()
+            tree.selection_set("1")
+            root.update()
+            app.details_btn.invoke()
+            root.update()
+            details = app.details
+            content = details.text.get("1.0", "end-1c")
+            for value in (first.url, str(first.result_path), "Document ID · 101",
+                          "Done", "100%", "2 pages · 0.25 MB"):
+                assert value in content, content
+            assert str(details.text.cget("state")) == "disabled"
+            details.text.tag_add("sel", "3.0", "3.end")
+            first.message = "fixture message"
+            app._refresh_task_row(first)
+            assert details.text.get("sel.first", "sel.last") == first.url
+            assert first.message in details.text.get("1.0", "end")
+            tree.selection_set("2")
+            app.set_theme("light")
+            app.set_language("de")
+            root.update()
+            assert details.buttons["copy_link"].cget("text") == i18n.t("gui.copy_link")
+            assert details.text.cget("bg") == app._palette()["entry_bg"]
+            with mock.patch.object(details.window, "clipboard_clear"), mock.patch.object(
+                details.window, "clipboard_append"
+            ) as copied:
+                details.buttons["copy_link"].invoke()
+                details.buttons["copy_path"].invoke()
+                assert copied.call_args_list == [mock.call(first.url), mock.call(str(first.result_path))]
+            details.buttons["open_pdf"].invoke()
+            details.buttons["reveal"].invoke()
+            opened.assert_called_once_with(first.result_path)
+            reveal.assert_called_once_with(folder, first.result_path)
+        first.result_path.unlink()
+        with mock.patch.object(gui.messagebox, "showerror") as error:
+            details.buttons["open_pdf"].invoke()
+            details.buttons["reveal"].invoke()
+            assert error.call_count == 2
+        app.last_pdf = first.result_path
+        tree.selection_remove(*tree.selection())
+        root.update()
+        assert app.last_pdf == second.result_path
+        tree.selection_set("1")
+        app._remove_selected()
+        assert app.details is None and not details.window.winfo_exists()
+        pending.custom_name, pending.custom_dir = "example", str(folder)
+        tree.selection_set("3")
+        root.update()
+        app.folder_menu.invoke(1)
+        app.name_menu.invoke(1)
+        assert pending.custom_name is None and pending.custom_dir is None
+        app._show_details()
+        app.shared_folder_var.set(str(folder))
+        assert str(folder) in app.details.text.get("1.0", "end")
+        assert app.details.buttons["copy_path"].instate(["disabled"])
+        app._clear_tasks()
+        root.update()
+        assert app.details is None and app.last_pdf is None
+        assert second.result_path.is_file() and not app.open_pdf_btn.winfo_ismapped()
+    finally:
+        root.destroy()
+
+
 def _check_workspace(directory, language, theme, dpi):
     config = Path(directory) / "config.json"
     config.write_text(json.dumps({"window": {"width": 3000, "height": 2000}}))
@@ -221,10 +330,13 @@ def _check_workspace(directory, language, theme, dpi):
                 assert 0 <= top < top + y + h <= view.winfo_height()
                 assert app.tree.identify_row(y + h // 2) == "1"
                 for button in (app.download_btn, app.download_selected_btn, app.pause_btn,
-                               app.cancel_btn, app.merge_btn, app.set_folder_btn):
+                               app.cancel_btn, app.details_btn, app.set_folder_btn):
                     left = button.winfo_rootx() - root.winfo_rootx()
                     top = button.winfo_rooty() - root.winfo_rooty()
-                    assert button.winfo_ismapped()
+                    assert button.winfo_ismapped(), (
+                        button.cget("text"), width, height, button.winfo_manager(),
+                        app.selection_bar.winfo_geometry(), app.tree.selection(),
+                    )
                     assert 0 <= left < left + button.winfo_width() <= width
                     assert 0 <= top < top + button.winfo_height() <= height, (
                         button.cget("text"), top, button.winfo_height(), height, view.yview()

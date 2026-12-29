@@ -1,6 +1,15 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.details": "Details",
+    "gui.copy_link": "Copy link",
+    "gui.copy_path": "Copy path",
+    "gui.reveal": "Reveal file",
+    "gui.close_details": "Close",
+    "gui.copy_error": "Could not copy to clipboard. {error}",
+    "gui.file_stats": "{pages} pages · {size:.2f} MB",
+    "gui.selected_count": "Selected ({count})",
+    "gui.merge_short": "Merge…",
     "gui.input_toggle": "Add links",
     "gui.input_pin": "Keep open",
     "gui.change": "Change…",
@@ -251,8 +260,8 @@ TRANSLATIONS = {
     "gui.use_shared": "Use shared",
     "gui.set_name": "Set name…",
     "gui.default_name": "Default name",
-    "gui.remove": "Remove",
-    "gui.clear": "Clear",
+    "gui.remove": "Remove selected",
+    "gui.clear": "Clear queue",
     "gui.col_link": "Document",
     "gui.col_folder": "Destination",
     "gui.col_status": "Status",
@@ -278,10 +287,6 @@ TRANSLATIONS = {
     "gui.pages_exported_title": "Pages exported",
     "gui.pages_exported_body": "Saved the selected pages:\n\n{path}",
     "gui.pages_error": "Could not export the pages:\n{error}",
-    "gui.footer_hint": (
-        "Double-click a finished item to open it. Right-click a row for more "
-        "actions."
-    ),
     "gui.retry_failed": "Retry failed",
     "gui.remove_finished": "Remove finished",
     "gui.copy_log": "Copy log",

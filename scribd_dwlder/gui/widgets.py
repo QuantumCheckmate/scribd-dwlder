@@ -65,9 +65,11 @@ class WidgetMixin:
         self.shared_folder_label.configure(text=t("gui.shared_folder"))
         self.browse_btn.configure(text=t("gui.change"))
         self.set_folder_btn.configure(text=t("gui.set_folder"))
-        self.use_shared_btn.configure(text=t("gui.use_shared"))
+        self.folder_menu.entryconfigure(0, label=t("gui.set_folder"))
+        self.folder_menu.entryconfigure(1, label=t("gui.use_shared"))
         self.set_name_btn.configure(text=t("gui.set_name"))
-        self.default_name_btn.configure(text=t("gui.default_name"))
+        self.name_menu.entryconfigure(0, label=t("gui.set_name"))
+        self.name_menu.entryconfigure(1, label=t("gui.default_name"))
         self.remove_btn.configure(text=t("gui.remove"))
         self.clear_btn.configure(text=t("gui.clear"))
         self.tree.heading("link", text=t("gui.col_link"))
@@ -96,7 +98,7 @@ class WidgetMixin:
         self.open_pdf_btn.configure(text=t("gui.open_pdf"))
         self.open_folder_btn.configure(text=t("gui.open_folder"))
         self.merge_btn.configure(text=t("gui.merge_selected"))
-        self.footer_hint_label.configure(text=t("gui.footer_hint"))
+        self.details_btn.configure(text=t("gui.details"))
         self.activity_toggle_btn.configure(text=self._activity_caption())
         self.theme_label.configure(
             text=t(
@@ -385,17 +387,6 @@ class WidgetMixin:
         self.queue_label.grid(row=0, column=0, sticky="w")
         queue_cleanup = self._card_frame(queue_header)
         queue_cleanup.grid(row=0, column=1, sticky="e")
-        self.remove_btn = ttk.Button(
-            queue_cleanup,
-            text=t("gui.remove"),
-            width=7,
-            style="Danger.TButton",
-            command=commands._remove_selected,
-        )
-        self.remove_btn.pack(side="left")
-        self.cancel_selected_btn = ttk.Button(
-            queue_cleanup, style="Danger.TButton", command=commands._cancel_selected_downloads
-        )
         self.remove_finished_btn = ttk.Button(
             queue_cleanup,
             text=t("gui.remove_finished"),
@@ -405,48 +396,13 @@ class WidgetMixin:
         self.clear_btn = ttk.Button(
             queue_cleanup,
             text=t("gui.clear"),
-            width=6,
             style="Danger.TButton",
             command=commands._clear_tasks,
         )
         self.clear_btn.pack(side="left", padx=(6, 0))
 
-        tools_row = self._card_frame(queue_body)
-        tools_row.grid(row=1, column=0, sticky="ew", pady=5)
-        tools_row.grid_columnconfigure(0, weight=1)
-        selection_tools = self._card_frame(tools_row)
-        selection_tools.grid(row=0, column=0, sticky="w")
-        self.set_folder_btn = ttk.Button(
-            selection_tools,
-            text=t("gui.set_folder"),
-            width=11,
-            command=commands._set_selected_folder,
-        )
-        self.set_folder_btn.pack(side="left")
-        self.use_shared_btn = ttk.Button(
-            selection_tools,
-            text=t("gui.use_shared"),
-            width=10,
-            command=commands._use_shared_folder,
-        )
-        self.use_shared_btn.pack(side="left", padx=(6, 0))
-        self.set_name_btn = ttk.Button(
-            selection_tools,
-            text=t("gui.set_name"),
-            width=11,
-            command=commands._set_selected_name,
-        )
-        self.set_name_btn.pack(side="left", padx=(6, 0))
-        self.default_name_btn = ttk.Button(
-            selection_tools,
-            text=t("gui.default_name"),
-            width=12,
-            command=commands._default_selected_name,
-        )
-        self.default_name_btn.pack(side="left", padx=(6, 0))
-
-        maintenance_tools = self._card_frame(tools_row)
-        maintenance_tools.grid(row=0, column=1, sticky="e", padx=(12, 0))
+        maintenance_tools = self.maintenance_tools = self._card_frame(queue_body)
+        maintenance_tools.grid(row=1, column=0, sticky="w", pady=5)
         self.retry_failed_btn = ttk.Button(
             maintenance_tools,
             text=t("gui.retry_failed"),
@@ -601,13 +557,6 @@ class WidgetMixin:
         self.download_btn.grid(row=0, column=0, sticky="w")
         self.download_btn.bind("<Enter>", lambda _e: self._hover_download(True))
         self.download_btn.bind("<Leave>", lambda _e: self._hover_download(False))
-        self.download_selected_btn = ttk.Button(
-            action_row,
-            text=t("gui.download_selected"),
-            command=commands.start_selected_download,
-        )
-        self.download_selected_btn.grid(row=0, column=1, padx=(10, 0), sticky="w")
-        self.download_selected_btn.state(["disabled"])
         self.cancel_btn = ttk.Button(
             action_row,
             text=t("gui.cancel"),
@@ -725,47 +674,35 @@ class WidgetMixin:
         self.log_text.grid(row=0, column=0, sticky="nsew")
         self.log_scroll.grid(row=0, column=1, sticky="ns")
 
-        # Finished-PDF actions and usage hint.
-        footer = ttk.Frame(dock)
-        footer.grid(row=2, column=0, sticky="ew", pady=(6, 0))
-        footer.grid_columnconfigure(2, weight=1)
-        self.open_pdf_btn = ttk.Button(
-            footer, text=t("gui.open_pdf"), width=12, command=commands._open_pdf
+        # Keep one contextual action strip distinct from queue-wide commands.
+        footer = self.selection_bar = ttk.Frame(dock)
+        footer.grid(row=2, column=0, sticky="ew", pady=(5, 0))
+        self.selection_label = self._make_label(footer, "", "muted", font=(FONT_FAMILY, 9))
+        self.details_btn = ttk.Button(footer, command=commands._show_details)
+        self.open_pdf_btn = ttk.Button(footer, command=commands._open_pdf)
+        self.open_folder_btn = ttk.Button(footer, command=commands._open_folder)
+        self.merge_btn = ttk.Button(footer, command=commands._merge_selected)
+        self.download_selected_btn = ttk.Button(footer, command=commands.start_selected_download)
+        self.remove_btn = ttk.Button(
+            footer, style="Danger.TButton", command=commands._remove_selected,
         )
-        self.open_pdf_btn.grid(row=0, column=0, sticky="w")
-        self.open_pdf_btn.state(["disabled"])
-        self.open_folder_btn = ttk.Button(
-            footer, text=t("gui.open_folder"), width=13, command=commands._open_folder
+        self.cancel_selected_btn = ttk.Button(
+            footer, style="Danger.TButton", command=commands._cancel_selected_downloads,
         )
-        self.open_folder_btn.grid(row=0, column=1, padx=(8, 0), sticky="w")
-        self.merge_btn = ttk.Button(
-            footer,
-            text=t("gui.merge_selected"),
-            width=22,
-            command=commands._merge_selected,
+        self.set_folder_btn, self.folder_menu = self._editor_menu(
+            footer, commands._set_selected_folder, commands._use_shared_folder,
         )
-        self.merge_btn.grid(row=0, column=2, padx=(8, 0), sticky="w")
-        self.merge_btn.state(["disabled"])
-        self.footer_hint_label = self._make_label(
-            footer,
-            t("gui.footer_hint"),
-            "muted",
-            font=(FONT_FAMILY, 9),
+        self.set_name_btn, self.name_menu = self._editor_menu(
+            footer, commands._set_selected_name, commands._default_selected_name,
         )
-        self.footer_hint_label.grid(row=0, column=3, sticky="e")
+        self._selection_controls = ()
+        footer.bind("<Configure>", self._arrange_selection)
         self._fixed_controls = (activity_header, transfer_card, footer)
         self._layout_activity()
 
         def arrange(_event=None):
             self._layout_activity()
             width = view.winfo_width()
-            needed = selection_tools.winfo_reqwidth() + maintenance_tools.winfo_reqwidth() + 84
-            stacked = needed > width
-            if int(maintenance_tools.grid_info()["row"]) != int(stacked):
-                maintenance_tools.grid_configure(
-                    row=int(stacked), column=int(not stacked), sticky="w" if stacked else "e",
-                    padx=0 if stacked else (12, 0), pady=(5, 0) if stacked else 0,
-                )
             full_width = max(width, outer.winfo_reqwidth())
             full_height = max(view.winfo_height(), outer.winfo_reqheight())
             view.itemconfigure(item, width=full_width, height=full_height)
@@ -774,17 +711,11 @@ class WidgetMixin:
                 sideways.grid()
             else:
                 sideways.grid_remove()
-            buttons = (self.download_btn, self.download_selected_btn, self.cancel_btn,
-                       self.pause_btn)
-            wrap = sum(b.winfo_reqwidth() for b in buttons) + 100 > width
-            for i, button in enumerate(buttons[2:4]):
+            buttons = (self.download_btn, self.cancel_btn, self.pause_btn)
+            wrap = sum(b.winfo_reqwidth() for b in buttons) + 90 > width
+            for i, button in enumerate(buttons[1:]):
                 if int(button.grid_info()["row"]) != int(wrap):
                     button.grid_configure(row=int(wrap), column=i if wrap else i + 2)
-            if footer.winfo_reqwidth() > width and self.footer_hint_label.winfo_manager():
-                self.footer_hint_label.grid_remove()
-            elif (not self.footer_hint_label.winfo_manager()
-                  and footer.winfo_reqwidth() + self.footer_hint_label.winfo_reqwidth() + 24 < width):
-                self.footer_hint_label.grid()
             if self.tasks and _event and _event.widget is view:
                 self._queue_resized(_event)
 
@@ -801,6 +732,42 @@ class WidgetMixin:
         outer.bind("<Configure>", arrange)
         self.root.bind("<FocusIn>", self._reveal_focus, add="+")
         self._append_log_key("gui.ready_log", tag="muted")
+
+    def _editor_menu(self, parent, edit, reset):
+        button = ttk.Menubutton(parent, takefocus=True)
+        menu = tk.Menu(button, tearoff=0)
+        menu.add_command(command=edit)
+        menu.add_command(command=reset)
+        button.configure(menu=menu)
+        return button, menu
+
+    def _arrange_selection(self, _event=None) -> None:
+        bar = self.selection_bar
+        width = max(1, bar.winfo_width() if bar.winfo_width() > 1 else self.root.winfo_width() - 24)
+        rows = [[]]
+        used = 0
+        for widget in self._selection_controls:
+            size = widget.winfo_reqwidth() + 5
+            if used and used + size > width:
+                rows.append([])
+                used = 0
+            rows[-1].append(widget)
+            used += size
+        # Move controls in place. Reparenting via pack(in_=...) during a
+        # native resize can leave buttons unmapped and disrupt keyboard focus.
+        for widget in bar.place_slaves():
+            if widget not in self._selection_controls:
+                widget.place_forget()
+        y = 1
+        for row in rows:
+            height = max((widget.winfo_reqheight() for widget in row), default=0)
+            x = 0
+            for widget in row:
+                widget.place(x=x, y=y + (height - widget.winfo_reqheight()) // 2)
+                x += widget.winfo_reqwidth() + 5
+            y += height + 2
+        if int(bar.cget("height")) != y:
+            bar.configure(height=y)
 
     def _reveal_focus(self, event) -> None:
         widget = event.widget
@@ -1011,6 +978,8 @@ class WidgetMixin:
             str(task.id), values=self.queue_view.values(task, cancelling),
             tags=(task.status.lower(),),
         )
+        if self.details and self.details.task is task:
+            self.details.refresh()
 
     def _draft_changed(self, _event) -> None:
         if self.links_text.edit_modified():
@@ -1074,24 +1043,24 @@ class WidgetMixin:
         cancelled = sum(task.status == "Cancelled" for task in self.tasks)
         self.retry_failed_btn.configure(text=f"{t('gui.retry_failed')} ({failed})")
         self.restart_cancelled_btn.configure(text=f"{t('gui.restart_cancelled')} ({cancelled})")
-        if self.busy:
-            self.remove_btn.pack_forget()
-            count = len(self._cancellable_tasks(selected))
-            self.cancel_selected_btn.configure(text=f"{t('gui.cancel_selected')} ({count})")
-            self.cancel_selected_btn.pack(side="left", before=self.remove_finished_btn)
-            set_enabled(self.cancel_selected_btn, count > 0)
+        if failed or cancelled:
+            self.maintenance_tools.grid()
         else:
-            self.cancel_selected_btn.pack_forget()
-            self.remove_btn.pack(side="left", before=self.remove_finished_btn)
+            self.maintenance_tools.grid_remove()
+        count = len(self._cancellable_tasks(selected))
+        self.cancel_selected_btn.configure(text=f"{t('gui.cancel_selected')} ({count})")
+        set_enabled(self.cancel_selected_btn, count > 0)
+        self.selection_label.configure(text=t("gui.selected_count", count=len(selected)))
+        set_enabled(self.details_btn, len(selected) == 1)
         self._update_start_controls()
         set_enabled(self.paste_btn, idle)
         set_enabled(self.load_links_btn, idle)
         set_enabled(self.browse_btn, idle)
         set_enabled(self.download_selected_btn, idle and has_runnable)
         set_enabled(self.set_folder_btn, idle and has_editable)
-        set_enabled(self.use_shared_btn, idle and has_custom)
+        self.folder_menu.entryconfigure(1, state="normal" if idle and has_custom else "disabled")
         set_enabled(self.set_name_btn, idle and has_editable)
-        set_enabled(self.default_name_btn, idle and has_custom_name)
+        self.name_menu.entryconfigure(1, state="normal" if idle and has_custom_name else "disabled")
         set_enabled(self.remove_btn, idle and has_selection)
         set_enabled(self.clear_btn, idle and total > 0)
         set_enabled(self.retry_failed_btn, idle and failed > 0)
@@ -1107,36 +1076,37 @@ class WidgetMixin:
             return
         selected = self._selected_tasks()
         if selected:
-            has_pdf = any(
-                task.status == "Done" and task.result_path is not None
-                for task in selected
-            )
+            has_pdf = len(selected) == 1 and selected[0].status == "Done" and selected[0].result_path
         else:
-            has_pdf = bool(self.last_pdf and self.last_pdf.is_file())
-            if not has_pdf:
-                self.last_pdf = None
-                for task in reversed(self.tasks):
-                    if (
-                        task.status == "Done"
-                        and task.result_path
-                        and task.result_path.is_file()
-                    ):
-                        self.last_pdf = task.result_path
-                        has_pdf = True
-                        break
+            saved = [task.result_path for task in reversed(self.tasks)
+                     if task.status == "Done" and task.result_path]
+            if self.last_pdf not in saved or not self.last_pdf.is_file():
+                self.last_pdf = next((path for path in saved if path.is_file()), None)
+            has_pdf = self.last_pdf is not None
+        self.open_pdf_btn.state(["!disabled" if has_pdf else "disabled"])
+        if not hasattr(self, "selection_bar"):
+            return
+        self._refresh_details()
+        paths = self._selected_done_pdfs() if len(selected) > 1 else []
+        self.merge_btn.configure(text=f"{t('gui.merge_short')} ({len(paths)})")
+        can_merge = not self.busy and not self._pdf_operation_busy and len(paths) >= 2
+        self.merge_btn.state(["!disabled" if can_merge else "disabled"])
+        self.open_folder_btn.state(["disabled" if len(selected) > 1 else "!disabled"])
+        controls = [self.selection_label]
+        if len(selected) == 1:
+            controls.append(self.details_btn)
+        if selected and not self.busy and any(task.status != "Done" for task in selected):
+            controls.extend((self.download_selected_btn, self.set_folder_btn, self.set_name_btn))
         if has_pdf:
-            self.open_pdf_btn.state(["!disabled"])
-        else:
-            self.open_pdf_btn.state(["disabled"])
-        if hasattr(self, "merge_btn"):
-            if (
-                not self.busy
-                and not self._pdf_operation_busy
-                and len(self._selected_done_pdfs()) >= 2
-            ):
-                self.merge_btn.state(["!disabled"])
-            else:
-                self.merge_btn.state(["disabled"])
+            controls.append(self.open_pdf_btn)
+        if len(selected) <= 1:
+            controls.append(self.open_folder_btn)
+        if len(paths) >= 2:
+            controls.append(self.merge_btn)
+        if selected:
+            controls.append(self.cancel_selected_btn if self.busy else self.remove_btn)
+        self._selection_controls = tuple(controls)
+        self._arrange_selection()
 
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
