@@ -197,24 +197,52 @@ class QueueController:
         self._update_queue_controls()
 
     def _remove_selected(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        self._remove_rows(self._selected_tasks(), "gui.removed_items")
+
+    def _remove_rows(self, tasks: list[QueueTask], log_key: str) -> None:
+        if self.busy or self._pdf_operation_busy or not tasks:
             return
-        selected = self._selected_tasks()
-        if not selected:
-            return
-        position = self.tree.index(str(selected[0].id))
-        self.queue_state.remove(task.id for task in selected)
-        if any(task.result_path == self.last_pdf for task in selected):
-            self.last_pdf = None
-        for task in selected:
-            if self.tree.exists(str(task.id)):
-                self.tree.delete(str(task.id))
-        self._update_queue_controls()
-        self._update_footer_buttons()
-        self._append_log_key(
-            "gui.removed_items", tag="muted", count=len(selected)
+        focus = self.tree.focus()
+        removal = self.queue_state.remove_with_undo(
+            (task.id for task in tasks), tuple(map(int, self.tree.selection())),
+            int(focus) if focus else None,
         )
-        self._focus_after_removal(position)
+        self._last_removal = removal
+        if any(task.result_path == self.last_pdf for task in tasks):
+            self.last_pdf = None
+        self.tree.delete(*(str(task.id) for task in tasks if self.tree.exists(str(task.id))))
+        self._update_queue_controls()
+        self._append_log_key(log_key, tag="muted", count=len(tasks))
+        self._set_status_key("gui.cleanup_hint", count=len(tasks))
+        self._focus_after_removal(removal.rows[0][0])
+
+    def _undo_removal(self, _event=None):
+        removal = self._last_removal
+        if not removal or self.busy or self._pdf_operation_busy or self._closing:
+            return "break"
+        self._last_removal = None
+        existing = self.queue_state.document_ids()
+        restored = self.queue_state.restore_removal(removal)
+        for position, original in removal.rows:
+            self._insert_task_row(restored[original.id], position)
+
+        def row_id(old_id: int) -> str:
+            return str(restored[old_id].id if old_id in restored else old_id)
+
+        selected = [row_id(key) for key in removal.selection]
+        self.tree.selection_set(*selected)
+        target = row_id(removal.focus) if removal.focus else None
+        if not target:
+            target = selected[0] if selected else str(next(iter(restored.values())).id)
+        self.tree.focus(target)
+        self.tree.focus_set()
+        self._focus_row()
+        self._update_queue_controls()
+        repeated = existing.intersection(self.queue_state.document_ids(tasks=restored.values()))
+        key = "gui.undo_duplicates" if repeated else "gui.undo_restored"
+        self._set_status_key(key, count=len(restored))
+        self._append_log_key(key, tag="muted", count=len(restored))
+        return "break"
 
     def _focus_after_removal(self, position=0):
         remaining = self.tree.get_children()
@@ -227,20 +255,7 @@ class QueueController:
             self.input_toggle_btn.focus_set()
 
     def _clear_tasks(self) -> None:
-        if self.busy or self._pdf_operation_busy:
-            return
-        count = len(self.tasks)
-        if not count:
-            return
-        self.queue_state.clear()
-        self.last_pdf = None
-        for iid in self.tree.get_children():
-            self.tree.delete(iid)
-        self._update_queue_controls()
-        self._update_footer_buttons()
-        self._append_log_key("gui.cleared_items", tag="muted", count=count)
-        self._focus_after_removal()
-        self._set_status_key("gui.queue_cleared")
+        self._remove_rows(list(self.tasks), "gui.cleared_items")
 
     def _retry_failed(self) -> None:
         self._restart_by_status("Failed")
@@ -256,25 +271,8 @@ class QueueController:
             self._start_tasks(targets)
 
     def _remove_finished(self) -> None:
-        if self.busy or self._pdf_operation_busy:
-            return
         done = [task for task in self.tasks if task.status == "Done"]
-        if not done:
-            return
-        self.queue_state.remove(task.id for task in done)
-        for task in done:
-            if self.tree.exists(str(task.id)):
-                self.tree.delete(str(task.id))
-        if not any(task.status == "Done" for task in self.tasks):
-            self.last_pdf = None
-        self._update_queue_controls()
-        self._update_footer_buttons()
-        self._append_log_key(
-            "gui.removed_finished_log", tag="muted", count=len(done)
-        )
-        self._focus_after_removal()
-        if not self.tasks:
-            self._set_status_key("gui.queue_cleared")
+        self._remove_rows(done, "gui.removed_finished_log")
 
     def _first_missing_selected_pdf(self) -> Path | None:
         for task in self._selected_tasks():

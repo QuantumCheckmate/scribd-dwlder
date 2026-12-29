@@ -1,6 +1,10 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.undo_cleanup": "Annuler ({count})",
+    "gui.cleanup_hint": "Éléments retirés de la file : {count}. PDF inchangés. Ctrl+Z dans la file pour annuler.",
+    "gui.undo_restored": "Éléments restaurés dans la file : {count}.",
+    "gui.undo_duplicates": "Éléments restaurés : {count}. Vérifiez les doublons avant de télécharger.",
     "gui.status_missing": "Introuvable",
     "gui.locate_pdf": "Localiser le PDF…",
     "gui.download_again": "Télécharger à nouveau",
@@ -400,7 +404,6 @@ TRANSLATIONS = {
     "gui.queue_count_status": "File · {count} éléments",
     "gui.removed_items": "{count} élément(s) retiré(s) de la file.",
     "gui.cleared_items": "{count} élément(s) effacé(s) de la file.",
-    "gui.queue_cleared": "File vidée.",
     "gui.queue_title": "File de téléchargement ({total})",
     "gui.queue_title_done": (
         "File de téléchargement ({total}, {finished} terminés)"

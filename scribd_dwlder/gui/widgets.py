@@ -372,6 +372,7 @@ class WidgetMixin:
             command=commands._clear_tasks,
         )
         self.clear_btn.pack(side="left", padx=(6, 0))
+        self.undo_cleanup_btn = ttk.Button(queue_cleanup, command=commands._undo_removal)
 
         maintenance_tools = self.maintenance_tools = self._card_frame(queue_body)
         maintenance_tools.grid(row=1, column=0, sticky="w", pady=5)
@@ -470,6 +471,8 @@ class WidgetMixin:
         self.tree.bind("<Configure>", self._queue_resized)
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self._remove_selected())
+        self.tree.bind("<Control-z>", commands._undo_removal)
+        self.input_toggle_btn.bind("<Control-z>", commands._undo_removal)
         self.tree.bind("<Return>", self._activate_selected)
         self.tree.bind("<space>", self._toggle_row_selection)
         self.tree.bind("<F2>", self._rename_selected)
@@ -966,9 +969,9 @@ class WidgetMixin:
         self._arrange_workspace()
         self.root.after_idle(self._show_queue)
 
-    def _insert_task_row(self, task: QueueTask) -> None:
+    def _insert_task_row(self, task: QueueTask, index: int | str = "end") -> None:
         self.tree.insert(
-            "", "end", iid=str(task.id), values=self.queue_view.values(task),
+            "", index, iid=str(task.id), values=self.queue_view.values(task),
             tags=(task.status.lower(),),
         )
 
@@ -1066,6 +1069,12 @@ class WidgetMixin:
         self.name_menu.entryconfigure(1, state="normal" if idle and has_custom_name else "disabled")
         set_enabled(self.remove_btn, idle and has_selection)
         set_enabled(self.clear_btn, idle and total > 0)
+        if self._last_removal:
+            self.undo_cleanup_btn.configure(text=t("gui.undo_cleanup", count=len(self._last_removal.rows)))
+            self.undo_cleanup_btn.pack(side="left", padx=(6, 0))
+            set_enabled(self.undo_cleanup_btn, idle)
+        else:
+            self.undo_cleanup_btn.pack_forget()
         set_enabled(self.retry_failed_btn, idle and failed > 0)
         set_enabled(self.restart_cancelled_btn, idle and cancelled > 0)
         set_enabled(self.remove_finished_btn, idle and finished > 0)

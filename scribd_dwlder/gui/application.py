@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, simpledialog
 from .. import settings as settings_store
 from ..filesystem import default_download_dir, sanitize_filename
 from ..gui_state import (
+    QueueRemoval,
     QueueState,
     QueueTask,
     WorkerEvent,
@@ -88,6 +89,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._pdf_operation_id = 0
 
         self.queue_state = QueueState()
+        self._last_removal: QueueRemoval | None = None
         self.queue_view = QueueView()
         self.details: DetailsWindow | None = None
         self.run_task_ids: list[int] = []

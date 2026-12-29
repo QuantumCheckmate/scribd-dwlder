@@ -292,6 +292,93 @@ def _check_keyboard(directory):
         root.destroy()
 
 
+def test_undo_queue_cleanup(tmp_path):
+    _run_tk_case("_check_undo", tmp_path)
+
+
+def _check_undo(directory):
+    folder = Path(directory)
+    config = folder / "settings.json"
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    pdf = folder / "saved.pdf"
+    pdf.write_bytes(b"untouched fixture")
+    config.write_text(json.dumps({"queue": [
+        {"id": 11, "url": "111", "custom_name": "Notes", "custom_dir": directory},
+        {"id": 15, "url": "222", "status": "Failed", "error": "offline", "progress": 42},
+        {"id": 20, "url": "333", "status": "Done", "result_path": str(pdf), "page_count": 7},
+        {"id": 33, "url": "444", "status": "Cancelled"},
+        {"id": 40, "url": "555", "status": "Missing", "result_path": str(folder / "lost.pdf")},
+    ]}))
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"), mock.patch.object(
+            root, "winfo_fpixels", return_value=144
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+        root.geometry("840x560+0+0")
+        root.update()
+        tree, undo = app.tree, app.undo_cleanup_btn
+        original = app.queue_state.to_records()
+        chosen = ("11", "20", "40")
+        tree.selection_set(*chosen)
+        tree.focus("20")
+        tree.focus_force()
+        root.update()
+        tree.event_generate("<Delete>")
+        root.update()
+        assert tree.get_children() == ("15", "33") and undo.winfo_ismapped()
+        assert pdf.read_bytes() == b"untouched fixture"
+        for lang in i18n.LANGUAGES:
+            app.set_language(lang)
+            root.update()
+            assert undo.cget("text") == i18n.t("gui.undo_cleanup", count=3)
+            assert undo.winfo_width() >= undo.winfo_reqwidth()
+            assert undo.winfo_rootx() + undo.winfo_width() <= root.winfo_rootx() + root.winfo_width()
+        tree.focus_force()
+        root.update()
+        tree.event_generate("<Control-z>")
+        root.update()
+        assert not undo.winfo_ismapped()
+        assert tree.selection() == chosen and tree.focus() == "20"
+        assert app.queue_state.to_records() == original
+        for button in (app.remove_btn, app.remove_finished_btn, app.clear_btn):
+            button.invoke()
+            root.update()
+            assert app._last_removal and len(app.tasks) < 5
+            if button == app.clear_btn:
+                assert not app._collect_settings()["queue"]
+            app._set_busy(True)
+            undo.invoke()
+            assert app._last_removal
+            app._set_busy(False)
+            undo.invoke()
+            root.update()
+            assert tree.get_children() == ("11", "15", "20", "33", "40")
+            assert tree.selection() == chosen and tree.focus() == "20"
+            assert app.queue_state.to_records() == original
+        tree.selection_set("11")
+        app._remove_selected()
+        app._append_draft("111")
+        app._add_links_clicked()
+        undo.invoke()
+        root.update()
+        assert [task.id for task in app.tasks] == [11, 15, 20, 33, 40, 41]
+        assert app.status_label.cget("text") == i18n.t("gui.undo_duplicates", count=1)
+        app._remove_selected()
+        app._clear_tasks()
+        undo.invoke()
+        app._undo_removal()
+        assert [task.id for task in app.tasks] == [15, 20, 33, 40, 41]
+        assert pdf.read_bytes() == b"untouched fixture"
+    finally:
+        root.destroy()
+
+
 def test_missing_pdf_recovery(tmp_path):
     _run_tk_case("_check_missing_pdf", tmp_path)
 

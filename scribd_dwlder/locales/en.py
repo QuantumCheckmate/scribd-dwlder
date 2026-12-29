@@ -1,6 +1,10 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.undo_cleanup": "Undo ({count})",
+    "gui.cleanup_hint": "Removed {count} from the queue. PDFs are unchanged. Undo with Ctrl+Z in the queue.",
+    "gui.undo_restored": "Restored {count} to the queue.",
+    "gui.undo_duplicates": "Restored {count}. Duplicate links kept. Review before downloading.",
     "gui.status_missing": "Missing",
     "gui.locate_pdf": "Locate PDF…",
     "gui.download_again": "Download again",
@@ -366,7 +370,6 @@ TRANSLATIONS = {
     "gui.queue_count_status": "Queue · {count} items",
     "gui.removed_items": "Removed {count} item(s) from the queue.",
     "gui.cleared_items": "Cleared {count} item(s) from the queue.",
-    "gui.queue_cleared": "Queue cleared.",
     "gui.queue_title": "Download queue ({total})",
     "gui.queue_title_done": "Download queue ({total}, {finished} done)",
     "gui.name_dialog_title": "Output file name",

@@ -184,6 +184,11 @@ cancelled rows and click **Download Selected** to retry those items.
 **Restart cancelled** runs only cancelled rows. Each button shows its count.
 **Remove selected** affects just the selection. **Remove finished** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
+Choose **Undo** beside Clear queue or press Ctrl+Z with the queue focused to
+restore the most recent removal, including Delete. This also restores selection,
+order and individual settings. If you re-added a link, both rows remain. Review
+any duplicates before downloading. The next removal replaces Undo, and closing
+the app discards it. Ctrl+Z inside the link editor still edits the draft.
 For a mistyped link, open the failed row and choose **Edit link**.
 
 **Pause queue** stops new documents from starting until you click **Resume**.

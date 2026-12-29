@@ -240,6 +240,23 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def test_undo_handles_reused_ids_and_changed_files(tmp_path):
+    state = QueueState()
+    saved = state.add("111", "custom", "name")
+    saved.status = "Done"
+    saved.result_path = tmp_path / "gone.pdf"
+    state.add("222")
+    removal = state.remove_with_undo([1], (1,), 1)
+    saved.custom_name = "changed after removal"
+    added = state.restore_record({"id": 1, "url": "333"})
+    restored = state.restore_removal(removal)[1]
+    assert restored.status == "Missing" and restored.result_path == saved.result_path
+    assert restored.custom_dir == "custom" and restored.custom_name == "name"
+    assert [task.id for task in state.tasks] == [3, 2, 1]
+    assert state.task_by_id[1] is added and state.task_by_id[3] is restored
+    assert state.add("444").id == 4
+
+
 def test_restore_duplicate_history_and_rebuild_document_identity(tmp_path):
     from scribd_dwlder.gui_state import QueueState
 

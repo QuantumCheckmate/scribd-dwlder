@@ -103,6 +103,10 @@ flowchart TD
   document IDs and retains unmatched lines in the text editor. Only accepted
   normalized links become queue entries. The public link extractor returns
   the ordered list of unique links as before.
+- Queue cleanup retains one in-memory snapshot of removed tasks, original
+  positions, selection and focus. IDs remain monotonic. Undo rechecks saved
+  paths and leaves later additions intact. Neither action writes to PDFs.
+  Undo history is excluded from settings and replaced by the next cleanup.
 - Missing is a persistent, non-runnable state. A missing file retains its last
   path and metadata until explicit recovery. Locate validates on the serialized
   PDF thread and returns page and byte counts with the task ID. PDF failures

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -33,6 +33,15 @@ class QueueTask:
     error: str | None = None
     page_count: int = 0
     size_mb: float = 0.0
+
+
+@dataclass(frozen=True)
+class QueueRemoval:
+    """One session-only cleanup, independent of later queue edits."""
+
+    rows: tuple[tuple[int, QueueTask], ...]
+    selection: tuple[int, ...]
+    focus: int | None
 
 
 @dataclass
@@ -85,6 +94,37 @@ class QueueState:
         self.task_by_id.clear()
         return removed
 
+    def remove_with_undo(
+        self, task_ids: Iterable[int], selection: tuple[int, ...], focus: int | None,
+    ) -> QueueRemoval:
+        ids = set(task_ids)
+        rows = tuple((i, replace(task)) for i, task in enumerate(self.tasks) if task.id in ids)
+        self.remove(ids)
+        return QueueRemoval(rows, selection, focus)
+
+    def restore_removal(self, removal: QueueRemoval) -> dict[int, QueueTask]:
+        """Keep later additions, even when they refer to the same document."""
+        restored = {}
+        for index, original in removal.rows:
+            task = replace(original)
+            if task.id in self.task_by_id:
+                # Ordinary additions use monotonic IDs. An imported record may
+                # have reused an ID since cleanup, so keep both rows distinct.
+                task.id = self.next_task_id
+                self.next_task_id += 1
+            if task.status == "Done":
+                try:
+                    if not task.result_path or not task.result_path.is_file():
+                        task.status = "Missing"
+                except (OSError, ValueError):
+                    task.status = "Missing"
+                if task.status == "Missing":
+                    task.message = ""
+            self.tasks.insert(index, task)
+            restored[original.id] = task
+        self.rebuild_index()
+        return restored
+
     def rebuild_index(self) -> None:
         """Rebuild compatibility indexes after replacing the task list."""
         rebuilt: dict[int, QueueTask] = {}
@@ -98,9 +138,11 @@ class QueueState:
         highest_id = max(rebuilt, default=0)
         self.next_task_id = max(self.next_task_id, highest_id + 1)
 
-    def document_ids(self, *, exclude: QueueTask | None = None) -> set[str]:
+    def document_ids(
+        self, *, exclude: QueueTask | None = None, tasks: Iterable[QueueTask] | None = None,
+    ) -> set[str]:
         ids = set()
-        for task in self.tasks:
+        for task in self.tasks if tasks is None else tasks:
             if task is exclude:
                 continue
             try:

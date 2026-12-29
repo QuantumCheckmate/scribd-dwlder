@@ -1,6 +1,10 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.undo_cleanup": "Anulează ({count})",
+    "gui.cleanup_hint": "S-au eliminat {count} din coadă. PDF-urile sunt intacte. Anulează cu Ctrl+Z în coadă.",
+    "gui.undo_restored": "S-au restaurat {count} în coadă.",
+    "gui.undo_duplicates": "S-au restaurat {count}. Verifică linkurile duplicate înainte de descărcare.",
     "gui.status_missing": "Lipsește",
     "gui.locate_pdf": "Găsește PDF-ul…",
     "gui.download_again": "Descarcă din nou",
@@ -397,7 +401,6 @@ TRANSLATIONS = {
     "gui.queue_count_status": "Coadă · {count} elemente",
     "gui.removed_items": "S-au eliminat {count} element(e) din coadă.",
     "gui.cleared_items": "S-au golit {count} element(e) din coadă.",
-    "gui.queue_cleared": "Coada a fost golită.",
     "gui.queue_title": "Coadă de descărcare ({total})",
     "gui.queue_title_done": (
         "Coadă de descărcare ({total}, {finished} finalizate)"

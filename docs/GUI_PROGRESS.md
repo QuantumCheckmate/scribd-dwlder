@@ -46,8 +46,8 @@ Checked December 29, 2026.
 | B08 | Check the workspace across language and display settings | Done | ed4a03f |
 | B08a | Establish focus after mapping the Xvfb client | Done | 29972f5 |
 | C01 | Repair failures in place | Done | 12013c8 |
-| C02 | Distinguish missing files from runnable jobs | Done | — |
-| C03 | Undo queue cleanup | Pending | — |
+| C02 | Distinguish missing files from runnable jobs | Done | d9f435b |
+| C03 | Undo queue cleanup | Done | — |
 | C04 | Notify without blocking completion | Pending | — |
 | C05 | Migrate notification and privacy preferences | Pending | — |
 | C06 | Validate performance settings and detect browsers | Pending | — |
@@ -206,3 +206,9 @@ Checked December 29, 2026.
 - [C01 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52436702497) and the [release tracking update](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52446573546) passed. Work continues independently of the 1.4.0 review branch.
 - Missing rows retain the last saved path, file information and overrides on restart or failed open. Ordinary downloads and Download selected exclude them. Details offers Locate PDF and Download again once idle. Validation runs on the existing PDF thread and checks file type, password, page count, first page and file changes during inspection. The user must verify document identity. Older versions can read this new state as pending.
 - Tests moved a generated PDF, cancelled selection, rejected a corrupt file, linked the two-page replacement with a different row selected, removed it during another run and checked explicit restart. Removing the source during export marks the original row and explains recovery. Windows source and extracted suites each passed 440 tests and 144 subtests. Ruff, mypy, 76% coverage, wheel and CLI checks passed.
+
+### C03 · Queue cleanup undo · December 29, 2026
+
+- [C02 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52448854139) passed all seven jobs.
+- Undo and Ctrl+Z in the queue restore the most recent cleanup for the current session, including the removed positions, selection and focus. Later additions remain. Reused row IDs receive new IDs and skipped duplicates are reported. A saved PDF that disappeared returns as Missing. Cleanup and undo leave PDFs untouched. Ctrl+Z in the editor still undoes text edits.
+- Tests cover all cleanup commands, noncontiguous selections, busy guards, translated controls at 144 DPI and unchanged file bytes. Windows source under coverage and extracted source each passed 442 tests and 144 subtests. Ruff, mypy, 76% coverage, wheel and installed CLI checks passed.

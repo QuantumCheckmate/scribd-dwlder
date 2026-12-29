@@ -1,6 +1,10 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.undo_cleanup": "Rückgängig ({count})",
+    "gui.cleanup_hint": "Aus der Liste entfernt: {count}. PDFs bleiben erhalten. Strg+Z macht dies in der Liste rückgängig.",
+    "gui.undo_restored": "Wiederhergestellte Einträge: {count}.",
+    "gui.undo_duplicates": "Wiederhergestellt: {count}. Bitte doppelte Links vor dem Download prüfen.",
     "gui.status_missing": "Fehlt",
     "gui.locate_pdf": "PDF suchen…",
     "gui.download_again": "Erneut herunterladen",
@@ -400,7 +404,6 @@ TRANSLATIONS = {
     "gui.queue_count_status": "Warteschlange · {count} Dokumente",
     "gui.removed_items": "{count} Element(e) aus der Warteschlange entfernt.",
     "gui.cleared_items": "{count} Element(e) aus der Warteschlange gelöscht.",
-    "gui.queue_cleared": "Warteschlange geleert.",
     "gui.queue_title": "Download-Warteschlange ({total})",
     "gui.queue_title_done": (
         "Download-Warteschlange ({total}, {finished} fertig)"
