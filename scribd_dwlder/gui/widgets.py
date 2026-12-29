@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import time
 import tkinter as tk
+from collections import Counter
 from tkinter import ttk
 
 from ..gui_state import QueueTask
@@ -554,6 +555,23 @@ class WidgetMixin:
             anchor="w",
         )
         self.status_label.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+        self.batch_outcome_frame = self._card_frame(transfer)
+        self.batch_outcome_frame.grid(row=4, column=0, sticky="ew", pady=(5, 0))
+        self.batch_outcome_frame.grid_columnconfigure(0, weight=1)
+        self.batch_outcome_label = self._make_label(
+            self.batch_outcome_frame, "", "card_status", anchor="w", justify="left",
+        )
+        self.batch_outcome_label.grid(row=0, column=0, sticky="ew")
+        self.batch_outcome_actions = self._card_frame(self.batch_outcome_frame)
+        self.batch_outcome_actions.grid(row=1, column=0, sticky="ew")
+        self.batch_outcome_buttons = []
+        self._rendered_outcome = None
+        for key in ("gui.open_pdf", "gui.show_folders", "gui.review_failures"):
+            button = ttk.Menubutton(self.batch_outcome_actions, takefocus=True)
+            menu = tk.Menu(button, tearoff=False)
+            button.configure(menu=menu)
+            self.batch_outcome_buttons.append((key, button, menu))
+        self.batch_outcome_frame.grid_remove()
         transfer.bind("<Configure>", lambda event: self.status_label.configure(
             wraplength=max(200, event.width - 32), justify="left"
         ))
@@ -670,6 +688,8 @@ class WidgetMixin:
             wrap_controls(performance_groups, body_width, gap=12)
             wrap_controls((self.notify_finished_check, self.open_when_finished_check),
                           body_width, gap=12)
+            self.batch_outcome_label.configure(wraplength=max(200, body_width - 24))
+            wrap_controls(self._visible_outcome_buttons(), body_width - 24)
             self.links_hint_label.configure(wraplength=max(200, body_width - 8))
             # Treeview reports its previously expanded width as a request on
             # some Tk builds. A supported client width can always reflow.
@@ -727,6 +747,38 @@ class WidgetMixin:
         menu.add_command(command=reset)
         button.configure(menu=menu)
         return button, menu
+
+    def _visible_outcome_buttons(self):
+        return [button for _, button, menu in self.batch_outcome_buttons
+                if menu.index("end") is not None]
+
+    def _update_batch_outcome(self) -> None:
+        if not hasattr(self, "batch_outcome_frame") or self._batch_outcome is None:
+            return
+        outcome = self._batch_outcome
+        failures = tuple((task.id, task.url) for task in self._batch_rows(list(outcome.failed))
+                         if task.status == "Failed")
+        render_key = (outcome, failures, self.language)
+        if render_key == self._rendered_outcome:
+            return
+        self._rendered_outcome = render_key
+        self.batch_outcome_label.configure(text=outcome.caption())
+        self.batch_outcome_frame.grid()
+        for key, button, menu in self.batch_outcome_buttons:
+            button.configure(text=t(key))
+            menu.delete(0, "end")
+            button.grid_remove()
+        pdf_menu, folder_menu, failure_menu = (item[2] for item in self.batch_outcome_buttons)
+        for task_id, path in outcome.saved:
+            pdf_menu.add_command(label=f"#{task_id} · {path.name}",
+                                 command=lambda path=path: self._open_saved_path(path))
+        for folder, count in Counter(path.parent for _, path in outcome.saved).items():
+            folder_menu.add_command(label=f"{folder} ({count})",
+                                    command=lambda folder=folder: self._open_outcome_folder(folder))
+        for task_id, url in failures:
+            failure_menu.add_command(label=f"#{task_id} · {url}",
+                                     command=lambda task_id=task_id: self._review_outcome_failure(task_id))
+        wrap_controls(self._visible_outcome_buttons(), max(200, self.root.winfo_width() - 70))
 
     def _arrange_selection(self, _event=None) -> None:
         bar = self.selection_bar
@@ -1081,6 +1133,7 @@ class WidgetMixin:
         has_log = bool(self._log_entries)
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)
+        self._update_batch_outcome()
         self._update_footer_buttons()
         self._schedule_layout()
 

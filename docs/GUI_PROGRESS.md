@@ -2,7 +2,7 @@
 
 [Plan](GUI_PLAN.md) · [Original review](GUI_REVIEW.md) · [Release guide](RELEASING.md)
 
-**Working branch** · gui-improvements from origin/main at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). No release has been published by this project phase.
+**Working branch** · gui-improvements started at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). Phase C continues on this branch.
 
 **How to maintain this file** · Mark work done only after its listed checks. Add the commit ID in the next update. Use the evidence log for local runs, upstream verification, workflow results, limitations and changes to scope. A pending checkpoint is not a release.
 
@@ -13,10 +13,12 @@ Checked December 29, 2026.
 | Proposed version | Status | Evidence |
 |---|---|---|
 | 1.3.2 | Folded into 1.4.0 | A06 changed the default scope of Download. A08 reserved it for a minor version. |
-| 1.4.0 | Ready for review, unpublished | [A+B candidate ee41c81](https://github.com/QuantumCheckmate/scribd-dwlder/compare/063abbc...ee41c81) from 29972f5, before C01. [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443835872) passed all seven jobs. [Windows package](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443846362) passed and uploaded the review artifact. Publish was skipped. |
-| 1.4.1 and 1.5.0 | Proposed | Reassess at C09 and D09 against changes and published versions. |
+| 1.4.0 | [Published December 29, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.4.0) | A+B at ee41c81. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034415) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034375) passed. |
+| 1.4.1 | Approved after C09 | Verify the complete C checkpoint and its Windows package before publishing. |
+| 1.5.0 | Proposed | Reassess at D09 against changes and published versions. |
 
-- Review branch `release/1.4.0` at ee41c8148536d2144539f688d342c79550f891ca. Differences from B08a are version, changelog, release notes and tracker only. Main remains 063abbc. No v1.4.0 tag. Before publication, follow the release guide on the reviewed main SHA.
+- Review branch, main and annotated v1.4.0 tag all identify ee41c8148536d2144539f688d342c79550f891ca. Differences from B08a are version, changelog, release notes and tracker only. [Review Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443835872), [review Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443846362), [main Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831157) and [main Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831146) passed before tagging.
+- Downloaded the public ZIP and detached checksum. Both the detached checksum and GitHub asset digest matched SHA-256 360a9d30e5b79bcb1d1e3dd058fd5f35930f4f2344875a153d7a159a70bdc151. The extracted BUILD-INFO identified the exact tag commit. Frozen CLI version, argument validation, offline scan and browser PDF, both GUI themes, clean shutdown and isolated settings passed. GitHub marked v1.4.0 as latest. The release notes include upgrade, rollback and the unsigned Windows warning.
 - Clean hash-locked Windows x64 environment, Python 3.12.10. Both CLI versions, real Tk and browser required, Ruff, mypy, 77% coverage, 436 tests and 144 subtests in each of source and extracted suites. The isolated distribution build passed on retry after a DNS failure fetching setuptools. Wheel and CLI verified outside the checkout.
 - Discarded the preliminary build labeled with the parent SHA. Rebuilt and verified the committed revision, notices, metadata, both GUI themes, clean close, settings, CLI and offline scan and text PDF in the build and extracted folders. Local review ZIP under dist/review-1.4.0 has SHA-256 c93d6b0b5db29f01dcadff9287c1ee9e730a79dae897bd51dcaac5cb8d1fca99. The independently built hosted artifact expires January 12, 2027 UTC. Native popup and screen reader behavior still need manual review.
 
@@ -47,8 +49,8 @@ Checked December 29, 2026.
 | B08a | Establish focus after mapping the Xvfb client | Done | 29972f5 |
 | C01 | Repair failures in place | Done | 12013c8 |
 | C02 | Distinguish missing files from runnable jobs | Done | d9f435b |
-| C03 | Undo queue cleanup | Done | — |
-| C04 | Notify without blocking completion | Pending | — |
+| C03 | Undo queue cleanup | Done | c931d37 |
+| C04 | Notify without blocking completion | Done | — |
 | C05 | Migrate notification and privacy preferences | Pending | — |
 | C06 | Validate performance settings and detect browsers | Pending | — |
 | C07 | Expose troubleshooting options with units | Pending | — |
@@ -212,3 +214,9 @@ Checked December 29, 2026.
 - [C02 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52448854139) passed all seven jobs.
 - Undo and Ctrl+Z in the queue restore the most recent cleanup for the current session, including the removed positions, selection and focus. Later additions remain. Reused row IDs receive new IDs and skipped duplicates are reported. A saved PDF that disappeared returns as Missing. Cleanup and undo leave PDFs untouched. Ctrl+Z in the editor still undoes text edits.
 - Tests cover all cleanup commands, noncontiguous selections, busy guards, translated controls at 144 DPI and unchanged file bytes. Windows source under coverage and extracted source each passed 442 tests and 144 subtests. Ruff, mypy, 76% coverage, wheel and installed CLI checks passed.
+
+### C04 · Batch completion · December 29, 2026
+
+- [C03 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52512184386) passed. The branch SHA matched GitHub.
+- The latest summary and its actions stay under the progress meter. Menus show PDFs, destination counts and failed rows independently of queue selection. Batch completion no longer needs a dialog. An opted-in alert precedes a single automatic folder open. Whole-batch cancellation and close suppress automatic actions. Folder launch errors stay visible in the status and Activity without creating directories.
+- Tested saved, failed, cancelled and mixed outcomes, exact alert/open order, missing destinations, simulated Explorer failure, close suppression, keyboard-accessible menus and all four languages at 144 DPI. The initial mixed widget fixture exposed a stale test index after appending rows directly. Building the complete fixture through the queue setter fixed the test. Local source and extracted suites with real Tk and browser each passed 445 tests and 144 subtests. Ruff, mypy, 76% coverage, wheel and installed CLI checks passed.

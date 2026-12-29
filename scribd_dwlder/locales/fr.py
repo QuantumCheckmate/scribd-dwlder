@@ -483,29 +483,11 @@ TRANSLATIONS = {
     ),
     "gui.cancelled_log": "[{id}] Annulé.",
     "gui.failed_log": "[{id}] Échec : {error}",
-    "gui.cancelled_status": "Annulé",
-    "gui.cancelled_summary_log": (
-        "Annulé : {saved} enregistrés, {cancelled} annulés, {failed} échoués."
-    ),
     "gui.finished_status": "Terminé — {saved} sur {total} enregistrés",
     "gui.finished_failed_part": ", {failed} échoués",
+    "gui.show_folders": "Afficher les dossiers",
+    "gui.review_failures": "Examiner les échecs",
     "gui.finished_cancelled_part": ", {cancelled} annulés",
-    "gui.more_failures": "… et {count} de plus (voir Activité)",
-    "gui.failed_dialog_title": "Téléchargements terminés avec des erreurs",
-    "gui.failed_dialog_body": (
-        "Enregistrés : {saved}\nÉchoués : {failed}\n\n{detail}"
-    ),
-    "gui.download_complete_title": "Téléchargement terminé",
-    "gui.download_complete_body": (
-        "Votre PDF est prêt :\n\n{path}\n\n{pages} pages · {size:.1f} Mo"
-    ),
-    "gui.downloads_complete_title": "Téléchargements terminés",
-    "gui.downloads_complete_body": "{count} PDF enregistrés :\n\n{listed}",
-    "gui.more_files": "\n… et {count} de plus",
-    "gui.cancel_no_partial_log": (
-        "Téléchargement annulé. Aucun PDF incomplet n’a été conservé."
-    ),
-    "gui.download_failed_status": "Échec du téléchargement",
     "gui.error_log": "Erreur : {error}",
     "gui.close_confirm": (
         "Des téléchargements sont encore en cours.\n\n"

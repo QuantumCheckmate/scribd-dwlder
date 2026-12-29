@@ -199,9 +199,16 @@ only jobs that can still be cancelled. A row shows **Cancelling…** until the
 worker confirms the outcome. A PDF already saved when the request arrives
 remains available. Other downloads continue after a selection-only cancellation.
 
+The last batch summary stays below the progress meter for the current session.
+Use **Open PDF**, **Show folders**, or **Review failures** to choose a saved PDF,
+see how many PDFs went to each folder, or open Details for a failed document.
+These choices are independent of the current queue selection. Completion no
+longer pauses the GUI for a summary dialog.
+
 Use the checkboxes above the queue to turn on **Sound + flash when finished**
-(an alert and a flashing taskbar button when a batch ends) and **Open folder
-when finished** (opens the destination folder of the saved PDFs). The
+(sound and a Windows taskbar flash) and **Open folder when finished**. A folder
+opens automatically only if all saved PDFs went to a single destination and
+the batch finished without a request to cancel the whole batch. The
 **Copy log** and **Save log…** buttons in the Activity header copy the whole
 log to the clipboard or save it as a UTF-8 text file for troubleshooting.
 

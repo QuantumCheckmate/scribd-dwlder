@@ -479,29 +479,11 @@ TRANSLATIONS = {
     ),
     "gui.cancelled_log": "[{id}] Anulat.",
     "gui.failed_log": "[{id}] Eșuat: {error}",
-    "gui.cancelled_status": "Anulat",
-    "gui.cancelled_summary_log": (
-        "Anulat: {saved} salvate, {cancelled} anulate, {failed} eșuate."
-    ),
     "gui.finished_status": "Finalizat — {saved} din {total} salvate",
     "gui.finished_failed_part": ", {failed} eșuate",
+    "gui.show_folders": "Arată dosarele",
+    "gui.review_failures": "Verifică eșecurile",
     "gui.finished_cancelled_part": ", {cancelled} anulate",
-    "gui.more_failures": "… și încă {count} (vezi Activitate)",
-    "gui.failed_dialog_title": "Descărcările s-au terminat cu erori",
-    "gui.failed_dialog_body": (
-        "Salvate: {saved}\nEșuate: {failed}\n\n{detail}"
-    ),
-    "gui.download_complete_title": "Descărcare finalizată",
-    "gui.download_complete_body": (
-        "PDF-ul tău este gata:\n\n{path}\n\n{pages} pagini · {size:.1f} MB"
-    ),
-    "gui.downloads_complete_title": "Descărcări finalizate",
-    "gui.downloads_complete_body": "S-au salvat {count} PDF-uri:\n\n{listed}",
-    "gui.more_files": "\n… și încă {count}",
-    "gui.cancel_no_partial_log": (
-        "Descărcare anulată. Nu a fost păstrat niciun PDF incomplet."
-    ),
-    "gui.download_failed_status": "Descărcare eșuată",
     "gui.error_log": "Eroare: {error}",
     "gui.close_confirm": (
         "Descărcările sunt încă în curs.\n\nLe anulezi și închizi?"

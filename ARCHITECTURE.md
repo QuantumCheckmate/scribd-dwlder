@@ -184,6 +184,8 @@ Source/output alias checks use resolved paths and `samefile()` where available. 
 
 Download publication uses an atomic create-if-absent hard link where supported, with Windows no-replace rename as a fallback. If another process wins the selected name, the downloader chooses the next numeric suffix instead of overwriting it. Merge and extraction intentionally replace an existing, non-source destination selected by the caller only after successful completion.
 
+The Tk thread snapshots the latest batch totals, saved paths and failed task IDs. Its summary and menus remain available through queue selection changes. Failure actions resolve the current row by ID. Folder actions open an existing destination and report launch errors in the window and Activity. Cancellation and deferred close suppress automatic folder opens.
+
 ## Settings and localization
 
 `settings.py` stores GUI preferences and queue entries in JSON. Reads are size-bounded and tolerate malformed/deeply nested input. Writes use a same-directory temporary file, UTF-8 encoding, flush/fsync, atomic replacement, a best-effort directory fsync, and a `settings.json.bak` backup. A cross-process lock and optimistic revision check prevent one running instance from silently overwriting newer settings; the GUI requires an explicit overwrite choice.

@@ -484,30 +484,11 @@ TRANSLATIONS = {
     ),
     "gui.cancelled_log": "[{id}] Abgebrochen.",
     "gui.failed_log": "[{id}] Fehlgeschlagen: {error}",
-    "gui.cancelled_status": "Abgebrochen",
-    "gui.cancelled_summary_log": (
-        "Abgebrochen: {saved} gespeichert, {cancelled} abgebrochen, "
-        "{failed} fehlgeschlagen."
-    ),
     "gui.finished_status": "Fertig — {saved} von {total} gespeichert",
     "gui.finished_failed_part": ", {failed} fehlgeschlagen",
+    "gui.show_folders": "Ordner anzeigen",
+    "gui.review_failures": "Fehler prüfen",
     "gui.finished_cancelled_part": ", {cancelled} abgebrochen",
-    "gui.more_failures": "… und {count} weitere (siehe Aktivität)",
-    "gui.failed_dialog_title": "Downloads mit Fehlern beendet",
-    "gui.failed_dialog_body": (
-        "Gespeichert: {saved}\nFehlgeschlagen: {failed}\n\n{detail}"
-    ),
-    "gui.download_complete_title": "Download abgeschlossen",
-    "gui.download_complete_body": (
-        "Dein PDF ist fertig:\n\n{path}\n\n{pages} Seiten · {size:.1f} MB"
-    ),
-    "gui.downloads_complete_title": "Downloads abgeschlossen",
-    "gui.downloads_complete_body": "{count} PDFs gespeichert:\n\n{listed}",
-    "gui.more_files": "\n… und {count} weitere",
-    "gui.cancel_no_partial_log": (
-        "Download abgebrochen. Es wurde keine unvollständige PDF behalten."
-    ),
-    "gui.download_failed_status": "Download fehlgeschlagen",
     "gui.error_log": "Fehler: {error}",
     "gui.close_confirm": (
         "Downloads laufen noch.\n\nAbbrechen und beenden?"

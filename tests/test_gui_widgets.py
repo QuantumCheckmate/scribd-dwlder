@@ -296,6 +296,71 @@ def test_undo_queue_cleanup(tmp_path):
     _run_tk_case("_check_undo", tmp_path)
 
 
+def test_batch_outcome_actions(tmp_path):
+    _run_tk_case("_check_batch_outcome", tmp_path)
+
+
+def _check_batch_outcome(directory):
+    from scribd_dwlder.gui_state import QueueTask
+
+    folder = Path(directory)
+    os.environ["SCRIBD_CONFIG_PATH"] = str(folder / "settings.json")
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"), mock.patch.object(
+            root, "winfo_fpixels", return_value=144
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+        root.geometry("840x560+0+0")
+        other = folder / "other"
+        other.mkdir()
+        paths = [folder / "first.pdf", folder / "second.pdf", other / "third.pdf"]
+        for path in paths:
+            path.write_bytes(b"offline fixture")
+        app.tasks = [
+            *(QueueTask(i, str(i * 111), status="Done", result_path=path)
+              for i, path in enumerate(paths, start=1)),
+            QueueTask(4, "444", status="Failed", error="Offline error"),
+            QueueTask(5, "555", status="Cancelled"),
+        ]
+        for task in app.tasks:
+            app._insert_task_row(task)
+        app.open_when_finished_var.set(True)
+        app._run_id = 1
+        with mock.patch.object(gui, "_open_path") as opened:
+            app._complete_batch([1, 2, 3, 4, 5], app.tasks)
+            opened.assert_not_called()
+            app.tree.selection_set("1")
+            app._set_status_key("gui.ready_status")
+            for language in i18n.LANGUAGES:
+                app.set_language(language)
+                root.update()
+                assert app.batch_outcome_label.cget("text") == app._batch_outcome.caption()
+                for key, button, _ in app.batch_outcome_buttons:
+                    assert button.cget("text") == i18n.t(key)
+                    assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth(), (
+                        language, key, button.winfo_ismapped(), button.winfo_width(), button.winfo_reqwidth(),
+                        app.batch_outcome_frame.winfo_geometry(), app.batch_outcome_actions.winfo_geometry(),
+                    )
+                    assert button.winfo_rootx() + button.winfo_width() <= root.winfo_rootx() + root.winfo_width()
+            pdfs, folders, failures = [menu for _, _, menu in app.batch_outcome_buttons]
+            assert folders.entrycget(0, "label").endswith("(2)")
+            assert folders.entrycget(1, "label").endswith("(1)")
+            folders.invoke(1)
+            pdfs.invoke(2)
+            assert [call.args[0] for call in opened.call_args_list] == [other, paths[2]]
+            failures.invoke(0)
+            assert app.tree.selection() == ("4",)
+            assert app.details is not None
+    finally:
+        root.destroy()
+
+
 def _check_undo(directory):
     folder = Path(directory)
     config = folder / "settings.json"

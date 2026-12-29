@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, simpledialog
 from .. import settings as settings_store
 from ..filesystem import default_download_dir, sanitize_filename
 from ..gui_state import (
+    BatchOutcome,
     QueueRemoval,
     QueueState,
     QueueTask,
@@ -90,6 +91,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self.queue_state = QueueState()
         self._last_removal: QueueRemoval | None = None
+        self._batch_outcome: BatchOutcome | None = None
         self.queue_view = QueueView()
         self.details: DetailsWindow | None = None
         self.run_task_ids: list[int] = []
@@ -758,29 +760,35 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         except Exception:
             pass
 
-    def _after_batch_complete(self, run_tasks: list[QueueTask]) -> None:
+    def _after_batch_complete(self, outcome: BatchOutcome, *, interrupted: bool) -> None:
+        if interrupted or not (outcome.saved or outcome.failed):
+            return
         if self.notify_finished_var.get():
             self._play_completion_alert()
-        if not self.open_when_finished_var.get():
-            return
-        folder: Path | None = None
-        for task in reversed(run_tasks):
-            if (
-                task.status == "Done"
-                and task.result_path
-                and task.result_path.parent.is_dir()
-            ):
-                folder = task.result_path.parent
-                break
-        if folder is None:
-            folder = Path(self._shared_folder_text()).expanduser()
+        folders = {path.parent for _, path in outcome.saved}
+        if self.open_when_finished_var.get() and len(folders) == 1:
+            self._open_outcome_folder(next(iter(folders)))
+
+    def _open_outcome_folder(self, folder: Path) -> None:
         try:
-            folder.mkdir(parents=True, exist_ok=True)
+            if not folder.is_dir():
+                raise FileNotFoundError(folder)
             _open_path(folder)
         except Exception as exc:
+            self._set_status_key("gui.open_folder_error", error=exc)
             self._append_log_key(
                 "gui.open_folder_error", tag="error", error=exc
             )
+
+    def _review_outcome_failure(self, task_id: int) -> None:
+        task = self.task_by_id.get(task_id)
+        iid = str(task_id)
+        if task is None or task.status != "Failed" or not self.tree.exists(iid):
+            return
+        self.tree.selection_set(iid)
+        self.tree.focus(iid)
+        self.tree.see(iid)
+        self._show_details()
 
     def _open_pdf(self) -> None:
         selected = self._selected_tasks()

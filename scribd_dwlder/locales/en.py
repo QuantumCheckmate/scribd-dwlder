@@ -434,29 +434,11 @@ TRANSLATIONS = {
     ),
     "gui.cancelled_log": "[{id}] Cancelled.",
     "gui.failed_log": "[{id}] Failed: {error}",
-    "gui.cancelled_status": "Cancelled",
-    "gui.cancelled_summary_log": (
-        "Cancelled: {saved} saved, {cancelled} cancelled, {failed} failed."
-    ),
     "gui.finished_status": "Finished — {saved} of {total} saved",
     "gui.finished_failed_part": ", {failed} failed",
+    "gui.show_folders": "Show folders",
+    "gui.review_failures": "Review failures",
     "gui.finished_cancelled_part": ", {cancelled} cancelled",
-    "gui.more_failures": "… and {count} more (see Activity)",
-    "gui.failed_dialog_title": "Downloads finished with errors",
-    "gui.failed_dialog_body": (
-        "Saved: {saved}\nFailed: {failed}\n\n{detail}"
-    ),
-    "gui.download_complete_title": "Download complete",
-    "gui.download_complete_body": (
-        "Your PDF is ready:\n\n{path}\n\n{pages} pages · {size:.1f} MB"
-    ),
-    "gui.downloads_complete_title": "Downloads complete",
-    "gui.downloads_complete_body": "Saved {count} PDFs:\n\n{listed}",
-    "gui.more_files": "\n… and {count} more",
-    "gui.cancel_no_partial_log": (
-        "Download cancelled. No incomplete PDF was kept."
-    ),
-    "gui.download_failed_status": "Download failed",
     "gui.error_log": "Error: {error}",
     "gui.close_confirm": (
         "Downloads are still in progress.\n\nCancel them and exit?"

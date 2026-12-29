@@ -16,6 +16,7 @@ from ..gui_state import (
     BatchDoneEvent,
     BatchErrorEvent,
     BatchEvent,
+    BatchOutcome,
     BatchProgressEvent,
     ItemProgressEvent,
     ItemResultEvent,
@@ -774,141 +775,51 @@ class QueueController:
             if task_id in unresolved:
                 self._apply_item_result(task, item)
 
-        succeeded = len(summary.succeeded)
-        failed = len(summary.failed)
-        cancelled = len(summary.cancelled_items)
-        total_run = len(run_ids)
+        self._complete_batch(run_ids, run_tasks, interrupted=summary.cancelled)
+
+    def _complete_batch(
+        self, run_ids: list[int], run_tasks: list[QueueTask], *, interrupted: bool = False,
+    ) -> None:
+        outcome = self._batch_outcome = BatchOutcome.from_tasks(len(run_ids), run_tasks)
         self._show_processed(100)
-
+        self._set_status_key("gui.ready_status")
+        tag = "error" if outcome.failed else ("muted" if interrupted or outcome.cancelled else "success")
+        self._append_log_factory(outcome.caption, tag=tag)
         self._update_queue_controls()
-        self._update_footer_buttons()
-
-        if summary.cancelled:
-            self._set_status_key(
-                "gui.cancelled_summary_log", saved=succeeded, cancelled=cancelled, failed=failed
-            )
-            self._append_log_key(
-                "gui.cancelled_summary_log",
-                tag="muted",
-                saved=succeeded,
-                cancelled=cancelled,
-                failed=failed,
-            )
-            self._finish_pending_close()
-            return
-
-        def finished_text() -> str:
-            text = t("gui.finished_status", saved=succeeded, total=total_run)
-            if failed:
-                text += t("gui.finished_failed_part", failed=failed)
-            if cancelled:
-                text += t("gui.finished_cancelled_part", cancelled=cancelled)
-            return text
-
-        self._status_spec = finished_text
-        summary_text = finished_text()
-        self.status_label.configure(text=summary_text)
-        self._append_log_factory(
-            lambda: finished_text() + ".",
-            tag="error" if failed else ("muted" if cancelled else "success"),
-        )
-
-        try:
-            if failed:
-                lines = []
-                for task in run_tasks:
-                    if task.status == "Failed":
-                        first_line = (
-                            (task.error or t("gui.unknown_error"))
-                            .strip()
-                            .splitlines()[0]
-                        )
-                        lines.append(f"#{task.id}: {first_line}")
-                detail = "\n".join(lines[:6])
-                if len(lines) > 6:
-                    detail += t("gui.more_failures", count=len(lines) - 6)
-                messagebox.showwarning(
-                    t("gui.failed_dialog_title"),
-                    t(
-                        "gui.failed_dialog_body",
-                        saved=succeeded,
-                        failed=failed,
-                        detail=detail,
-                    ),
-                    parent=self.root,
-                )
-            else:
-                saved_tasks = [t for t in run_tasks if t.status == "Done"]
-                if len(saved_tasks) == 1:
-                    task = saved_tasks[0]
-                    messagebox.showinfo(
-                        t("gui.download_complete_title"),
-                        t(
-                            "gui.download_complete_body",
-                            path=task.result_path,
-                            pages=task.page_count,
-                            size=task.size_mb,
-                        ),
-                        parent=self.root,
-                    )
-                elif saved_tasks:
-                    listed = "\n".join(
-                        str(t.result_path) for t in saved_tasks[:8]
-                    )
-                    if len(saved_tasks) > 8:
-                        listed += t(
-                            "gui.more_files", count=len(saved_tasks) - 8
-                        )
-                    messagebox.showinfo(
-                        t("gui.downloads_complete_title"),
-                        t(
-                            "gui.downloads_complete_body",
-                            count=len(saved_tasks),
-                            listed=listed,
-                        ),
-                        parent=self.root,
-                    )
-        finally:
-            self._after_batch_complete(run_tasks)
+        if not self._closing and not getattr(self, "_confirming_close", False):
+            self._after_batch_complete(outcome, interrupted=interrupted)
         self._finish_pending_close()
+
+    def _batch_rows(self, ids: list[int]) -> list[QueueTask]:
+        return [self.task_by_id[task_id] for task_id in ids if task_id in self.task_by_id]
 
     def _handle_batch_cancelled(self) -> None:
         run_ids = list(self.run_task_ids)
         self._finalize_running_tasks()
-        for task_id in run_ids:
-            task = self.task_by_id.get(task_id)
-            if task is not None and task.status in ("Pending", "Running"):
+        tasks = self._batch_rows(run_ids)
+        for task in tasks:
+            if task.status in ("Pending", "Running"):
                 task.status = "Cancelled"
                 task.message = "Cancelled"
                 self._refresh_task_row(task)
         self._set_busy(False)
-        self._append_log_key("gui.cancel_no_partial_log", tag="error")
-        self._set_status_key("gui.cancelled_status")
-        self._update_queue_controls()
-        self._update_footer_buttons()
-        self._finish_pending_close()
+        self._complete_batch(run_ids, tasks, interrupted=True)
 
     def _handle_batch_error(self, message: str, details: str | None) -> None:
         run_ids = list(self.run_task_ids)
         self._finalize_running_tasks()
-        for task_id in run_ids:
-            task = self.task_by_id.get(task_id)
-            if task is not None and task.status in ("Pending", "Running"):
+        tasks = self._batch_rows(run_ids)
+        for task in tasks:
+            if task.status in ("Pending", "Running"):
                 task.status = "Failed"
                 task.message = "Failed"
                 task.error = message
                 self._refresh_task_row(task)
         self._set_busy(False)
-        self._set_status_key("gui.download_failed_status")
         self._append_log_key("gui.error_log", tag="error", error=message)
         if details:
             self._append_log(details.strip(), "muted")
-        self._update_queue_controls()
-        self._update_footer_buttons()
-        messagebox.showerror(
-            t("gui.download_failed_status"), message, parent=self.root
-        )
-        self._finish_pending_close()
+        self._complete_batch(run_ids, tasks)
 
     def _locate_pdf(self, task: QueueTask, path: Path) -> None:
         context: dict[str, int | str] = {"task_id": task.id}

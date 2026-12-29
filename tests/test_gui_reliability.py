@@ -59,6 +59,9 @@ class GuiReliabilityTests(unittest.TestCase):
         app.item_cancel_events = {}
         app._closing = False
         app._poll_after_id = "old-poll"
+        app.notify_finished_var = Variable(False)
+        app.open_when_finished_var = Variable(False)
+        app.status_label = mock.Mock()
         return app
 
     def test_progress_clamps_and_late_updates_leave_terminal_rows_untouched(self):
@@ -202,7 +205,9 @@ class GuiReliabilityTests(unittest.TestCase):
                 worker.join(10)
             self.assertFalse(worker.is_alive())
             app._dispatch_events()
-            warning.assert_called_once()
+            warning.assert_not_called()
+            self.assertEqual(app._batch_outcome.failed, (41,))
+            self.assertEqual([task_id for task_id, _ in app._batch_outcome.saved], [56, 80])
             self.assertFalse(app.busy)
             self.assertEqual(app.tasks[2].status, "Done")
             logged = [call.args[0] for call in app._append_log_key.call_args_list]
@@ -218,6 +223,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._set_busy = app._refresh_task_row = mock.Mock()
         app._update_queue_controls = app._update_footer_buttons = mock.Mock()
         app.status_label = app._append_log_key = mock.Mock()
+        app._append_log_factory = mock.Mock()
         result = DownloadResult(Path("saved.pdf"), "Saved", 1, 0.1, 1, 0)
         item = BatchDownloadItem("123", ".", result=result)
         app._handle_batch_done(BatchDownloadSummary([item], 0.1, cancelled=True))
@@ -582,16 +588,62 @@ class GuiReliabilityTests(unittest.TestCase):
         app._set_status_key = mock.Mock()
         app._append_log_key = mock.Mock()
         app._append_log = mock.Mock()
+        app._append_log_factory = mock.Mock()
         app._update_queue_controls = mock.Mock()
         app._update_footer_buttons = mock.Mock()
 
-        with mock.patch.object(gui.messagebox, "showerror"):
+        with mock.patch.object(gui.messagebox, "showerror") as error:
             app._handle_batch_error("batch failed", None)
+            error.assert_not_called()
 
         self.assertEqual(cancelled.status, "Cancelled")
         self.assertIsNone(cancelled.error)
         self.assertEqual(running.status, "Failed")
         self.assertEqual(running.error, "batch failed")
+
+    def test_batch_completion_alert_and_folder_policy(self) -> None:
+        app = self.make_gui()
+        app.notify_finished_var = Variable(True)
+        app.open_when_finished_var = Variable(True)
+        app._play_completion_alert = mock.Mock()
+        app._append_log_key = mock.Mock()
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = Path(scratch)
+            missing = folder / "never-create"
+            pdf = folder / "one.pdf"
+            pdf.write_bytes(b"fixture")
+            app._shared_folder_text = mock.Mock(return_value=str(missing))
+            events = mock.Mock()
+            events.attach_mock(app._play_completion_alert, "alert")
+            with mock.patch.object(gui, "_open_path") as opened:
+                events.attach_mock(opened, "open")
+                app._after_batch_complete(gui_state.BatchOutcome(1, ((1, pdf),), (), 0), interrupted=False)
+                self.assertEqual(events.mock_calls, [mock.call.alert(), mock.call.open(folder)])
+                events.reset_mock()
+                app._after_batch_complete(
+                    gui_state.BatchOutcome(2, ((1, pdf), (2, missing / "two.pdf")), (), 0),
+                    interrupted=False,
+                )
+                app._after_batch_complete(gui_state.BatchOutcome(1, (), (1,), 0), interrupted=False)
+                app._after_batch_complete(gui_state.BatchOutcome(1, (), (), 1), interrupted=True)
+                self.assertEqual(events.mock_calls, [mock.call.alert(), mock.call.alert()])
+                opened.side_effect = OSError("Explorer failed")
+                app._open_outcome_folder(folder)
+                self.assertIn("Explorer failed", app.status_label.configure.call_args.kwargs["text"])
+                app._append_log_key.assert_called_once()
+                self.assertFalse(missing.exists())
+
+    def test_completion_during_close_skips_external_actions(self) -> None:
+        app = self.make_gui()
+        app._closing = True
+        app._append_log_factory = mock.Mock()
+        app._update_queue_controls = mock.Mock()
+        app._after_batch_complete = mock.Mock()
+        app._finish_pending_close = mock.Mock()
+        app._complete_batch([1], [gui_state.QueueTask(1, "123", status="Cancelled")], interrupted=True)
+        self.assertEqual(app._batch_outcome.cancelled, 1)
+        app._after_batch_complete.assert_not_called()
+        app._finish_pending_close.assert_called_once_with()
 
     def test_cancelling_status_is_not_replaced_by_progress(self) -> None:
         app = self.make_gui()

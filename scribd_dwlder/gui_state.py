@@ -44,6 +44,35 @@ class QueueRemoval:
     focus: int | None
 
 
+@dataclass(frozen=True)
+class BatchOutcome:
+    """Snapshot the latest transfer independently of queue selection or edits."""
+
+    total: int
+    saved: tuple[tuple[int, Path], ...]
+    failed: tuple[int, ...]
+    cancelled: int
+
+    @classmethod
+    def from_tasks(cls, total: int, tasks: Iterable[QueueTask]) -> BatchOutcome:
+        rows = tuple(tasks)
+        return cls(
+            total,
+            tuple((row.id, row.result_path) for row in rows
+                  if row.status == "Done" and row.result_path is not None),
+            tuple(row.id for row in rows if row.status == "Failed"),
+            sum(row.status == "Cancelled" for row in rows),
+        )
+
+    def caption(self) -> str:
+        text = t("gui.finished_status", saved=len(self.saved), total=self.total)
+        if self.failed:
+            text += t("gui.finished_failed_part", failed=len(self.failed))
+        if self.cancelled:
+            text += t("gui.finished_cancelled_part", cancelled=self.cancelled)
+        return text
+
+
 @dataclass
 class QueueState:
     """Own the download queue independently of its tree-view representation."""
