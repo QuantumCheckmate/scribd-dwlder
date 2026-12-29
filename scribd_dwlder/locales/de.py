@@ -345,7 +345,6 @@ TRANSLATIONS = {
     "gui.remove_finished": "Fertige entfernen",
     "gui.copy_log": "Protokoll kopieren",
     "gui.save_log": "Protokoll speichern…",
-    "gui.notify_finished": "Ton + Blinken bei Abschluss",
     "gui.open_when_finished": "Ordner bei Abschluss öffnen",
     "gui.restart_cancelled": "Abgebrochene neu starten",
     "gui.removed_finished_log": (
@@ -389,10 +388,6 @@ TRANSLATIONS = {
     ),
     "gui.links_empty": (
         "Füge zuerst einen oder mehrere Scribd-Links in das Feld ein."
-    ),
-    "gui.clipboard_pasted_one": "1 Scribd-Link aus der Zwischenablage eingefügt.",
-    "gui.clipboard_pasted_many": (
-        "{count} Scribd-Links aus der Zwischenablage eingefügt."
     ),
     "gui.skipped_duplicate": "Doppelter Link übersprungen: {url}",
     "gui.added_one": "1 Dokument zur Warteschlange hinzugefügt.",
@@ -478,6 +473,22 @@ TRANSLATIONS = {
     "gui.cancel_this_document": "Dieses Dokument abbrechen",
     "gui.cancel_selected": "Ausgewählte abbrechen",
     "gui.worker_unexpected": "Unerwarteter Fehler: {error}",
+    "gui.completion_sound": "Ton abspielen",
+    "gui.completion_flash": "Taskleiste blinken (Windows)",
+    "gui.clipboard_suggestions": "Links aus Zwischenablage beim Start vorschlagen",
+    "gui.remember_queue": "Warteschlange speichern",
+    "gui.clear_history": "Verlauf löschen…",
+    "gui.quiet_completion": "Lautlos",
+    "gui.batch_summary": "Abschlussdialog",
+    "gui.summary_never": "Nie",
+    "gui.summary_errors": "Nur bei Fehlern",
+    "gui.summary_always": "Immer",
+    "gui.clipboard_suggestion": "Zwischenablage · {count} neue Scribd-Links",
+    "gui.clipboard_use_links": "Links verwenden",
+    "gui.dismiss": "Verwerfen",
+    "gui.clear_history_confirm": "Gespeicherten Verlauf löschen und Speichern der Warteschlange deaktivieren? Die aktuelle Warteschlange und PDFs bleiben erhalten. Der Aktivitätsverlauf dieser Sitzung wird gelöscht.",
+    "gui.history_cleared": "Verlauf gelöscht. Die Warteschlange bleibt für diese Sitzung erhalten.",
+    "gui.privacy_help": "Temporäre Dateien zur Fehlersuche können Seiteninhalte enthalten. Die Einstellungen behalten eine vorige Kopie. Bei deaktivierter Speicherung fehlt die Warteschlange nach dem Speichern auch in der Sicherung.",
     "gui.saved_log": (
         "[{id}] Gespeichert: {path}  ({pages} Seiten, {size:.1f} MB, "
         "{elapsed:.0f}s)"

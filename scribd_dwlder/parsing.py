@@ -68,7 +68,9 @@ class LinkReview:
     rejected: list[str]
 
 
-def review_links(text: str, existing: set[str] | None = None) -> LinkReview:
+def review_links(
+    text: str, existing: set[str] | None = None, *, allow_bare_ids: bool = True,
+) -> LinkReview:
     """Count duplicate occurrences and retain lines without any recognized document."""
     seen = set(existing or ())
     review = LinkReview([], 0, [])
@@ -76,7 +78,7 @@ def review_links(text: str, existing: set[str] | None = None) -> LinkReview:
         candidate = line.strip()
         if not candidate:
             continue
-        if re.fullmatch(r"\d{3,}", candidate):
+        if allow_bare_ids and re.fullmatch(r"\d{3,}", candidate):
             tokens = [candidate]
         else:
             tokens = [match.group(0).rstrip(").,;]}") for match in _SCRIBD_LINK_RE.finditer(line)]

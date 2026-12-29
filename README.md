@@ -202,13 +202,15 @@ remains available. Other downloads continue after a selection-only cancellation.
 The last batch summary stays below the progress meter for the current session.
 Use **Open PDF**, **Show folders**, or **Review failures** to choose a saved PDF,
 see how many PDFs went to each folder, or open Details for a failed document.
-These choices are independent of the current queue selection. Completion no
-longer pauses the GUI for a summary dialog.
+These choices are independent of the current queue selection. The batch dialog
+is off by default and can be set to **Never**, **Errors only**, or **Always**.
 
-Use the checkboxes above the queue to turn on **Sound + flash when finished**
-(sound and a Windows taskbar flash) and **Open folder when finished**. A folder
-opens automatically only if all saved PDFs went to a single destination and
-the batch finished without a request to cancel the whole batch. The
+Choose **Play sound**, **Flash taskbar (Windows)**, and **Open folder when
+finished** independently. On macOS and Linux, sound uses the system bell.
+**Quiet** turns off all automatic completion alerts, folder opens and dialogs.
+The old combined sound and flash setting enables both options on upgrade. A
+folder opens automatically only if all saved PDFs went to a single destination
+and the whole batch was never cancelled. The
 **Copy log** and **Save log…** buttons in the Activity header copy the whole
 log to the clipboard or save it as a UTF-8 text file for troubleshooting.
 
@@ -226,6 +228,16 @@ options and the complete queue (including per-item folders, file names and
 failed items) are saved when you close the window (in
 `%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and restored the next
 time you launch the app. `SCRIBD_CONFIG_PATH` can override the settings file.
+
+In **Settings**, turn off **Suggest clipboard links at startup** to prevent
+automatic clipboard reads. The suggestion shows where the links came from and
+waits for **Use links**. Bare numeric IDs require an explicit paste or entry.
+Turn off **Remember queue** to leave it out of future settings saves. Use
+**Clear history…** to apply that change immediately and clear this session’s
+Activity, prior batch summary and queue undo. The current queue and PDFs stay
+available. The settings backup also omits queue records after a privacy save.
+Manually saved logs, external backups and temporary debugging files are
+separate and may still contain document information.
 Active downloads are cancelled before shutdown; cancelled or otherwise
 unfinished items remain runnable and are restored on the next launch.
 If settings cannot be written, the application reports the error instead of

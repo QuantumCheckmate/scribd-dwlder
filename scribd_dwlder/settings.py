@@ -9,12 +9,42 @@ import shutil
 import sys
 import tempfile
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 APP_DIR_NAME = "ScribdPDFDownloader"
 SETTINGS_FILENAME = "settings.json"
 MAX_SETTINGS_BYTES = 4 * 1024 * 1024
+SUMMARY_MODES = ("never", "errors", "always")
+
+
+@dataclass(frozen=True)
+class CompletionPreferences:
+    sound: bool = False
+    flash: bool = False
+    open_folder: bool = False
+    summary: str = "never"
+    clipboard: bool = True
+    remember_queue: bool = True
+
+    @classmethod
+    def from_settings(cls, settings: dict[str, Any]) -> CompletionPreferences:
+        group = settings.get("preferences")
+        group = group if isinstance(group, dict) else {}
+
+        def flag(key: str, default: bool) -> bool:
+            value = group.get(key)
+            return value if type(value) is bool else default
+
+        coupled = settings.get("notify_finished") is True
+        summary = group.get("summary")
+        return cls(
+            flag("sound", coupled), flag("flash", coupled),
+            flag("open_folder", settings.get("open_when_finished") is True),
+            summary if summary in SUMMARY_MODES else "never",
+            flag("clipboard", True), flag("remember_queue", True),
+        )
 
 
 def settings_path() -> Path:
@@ -113,18 +143,28 @@ def _settings_lock(path: Path):
                 pass
 
 
-def _backup_existing_settings(path: Path) -> None:
+def _backup_existing_settings(path: Path, *, scrub_queue: bool = False) -> None:
     """Best-effort atomic backup of the last settings file."""
-    if not path.is_file() or path.stat().st_size > MAX_SETTINGS_BYTES:
-        return
     backup = path.with_name(path.name + ".bak")
+    if not scrub_queue and (not path.is_file() or path.stat().st_size > MAX_SETTINGS_BYTES):
+        return
+    source_path = path if path.is_file() else backup
+    if not source_path.is_file():
+        return
     fd, temporary = tempfile.mkstemp(
         prefix=backup.name + ".", suffix=".tmp", dir=str(path.parent)
     )
     temp_path = Path(temporary)
     try:
-        with open(path, "rb") as source, os.fdopen(fd, "wb") as target:
-            shutil.copyfileobj(source, target)
+        with os.fdopen(fd, "wb") as target:
+            if scrub_queue:
+                previous, _revision, _valid = _read_settings(source_path)
+                previous.pop("queue", None)
+                previous.pop("next_task_id", None)
+                target.write(json.dumps(previous, ensure_ascii=False).encode("utf-8"))
+            else:
+                with open(path, "rb") as source:
+                    shutil.copyfileobj(source, target)
             target.flush()
             os.fsync(target.fileno())
         os.replace(temp_path, backup)
@@ -149,8 +189,16 @@ def _fsync_directory(path: Path) -> None:
         pass
 
 
+def _serialize_settings(data: dict[str, Any]) -> bytes:
+    return json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+
+
+def settings_revision(data: dict[str, Any]) -> str:
+    return hashlib.sha256(_serialize_settings(data)).hexdigest()
+
+
 def save_settings(
-    data: dict[str, Any], *, expected_revision: str | None = None
+    data: dict[str, Any], *, expected_revision: str | None = None, scrub_queue: bool = False,
 ) -> bool:
     """Atomically write settings, optionally rejecting a stale revision."""
     path = settings_path()
@@ -164,7 +212,7 @@ def save_settings(
                     raise SettingsConflictError(
                         "Settings changed or are unreadable in another application instance"
                     )
-            serialized = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+            serialized = _serialize_settings(data)
             if len(serialized) > MAX_SETTINGS_BYTES:
                 raise ValueError("Settings exceed the supported file-size limit")
             fd, temp_name = tempfile.mkstemp(
@@ -178,9 +226,10 @@ def save_settings(
                     fh.flush()
                     os.fsync(fh.fileno())
                 try:
-                    _backup_existing_settings(path)
+                    _backup_existing_settings(path, scrub_queue=scrub_queue)
                 except OSError:
-                    pass
+                    if scrub_queue:
+                        raise
                 os.replace(temp_name, path)
                 temp_name = None
                 _fsync_directory(path.parent)

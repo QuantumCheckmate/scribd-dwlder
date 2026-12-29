@@ -59,7 +59,9 @@ class GuiReliabilityTests(unittest.TestCase):
         app.item_cancel_events = {}
         app._closing = False
         app._poll_after_id = "old-poll"
-        app.notify_finished_var = Variable(False)
+        app.sound_var = Variable(False)
+        app.flash_var = Variable(False)
+        app.summary_var = Variable("never")
         app.open_when_finished_var = Variable(False)
         app.status_label = mock.Mock()
         return app
@@ -603,7 +605,7 @@ class GuiReliabilityTests(unittest.TestCase):
 
     def test_batch_completion_alert_and_folder_policy(self) -> None:
         app = self.make_gui()
-        app.notify_finished_var = Variable(True)
+        app.sound_var = Variable(True)
         app.open_when_finished_var = Variable(True)
         app._play_completion_alert = mock.Mock()
         app._append_log_key = mock.Mock()
@@ -644,6 +646,29 @@ class GuiReliabilityTests(unittest.TestCase):
         self.assertEqual(app._batch_outcome.cancelled, 1)
         app._after_batch_complete.assert_not_called()
         app._finish_pending_close.assert_called_once_with()
+
+    def test_completion_summary_modes_order_alerts_before_dialogs(self) -> None:
+        app = self.make_gui()
+        app.sound_var = Variable(True)
+        app.flash_var = Variable(True)
+        events = mock.Mock()
+        app._play_completion_alert = events.sound
+        app._flash_taskbar = events.flash
+        failed = gui_state.BatchOutcome(1, (), (7,), 0)
+        saved = gui_state.BatchOutcome(1, ((7, Path("a.pdf")),), (), 0)
+        with mock.patch.object(gui.messagebox, "showwarning", events.warning), mock.patch.object(
+            gui.messagebox, "showinfo", events.info
+        ):
+            for mode, outcome, dialog in (
+                ("never", failed, None), ("errors", saved, None), ("errors", failed, "warning"),
+                ("always", saved, "info"), ("always", failed, "warning"),
+            ):
+                with self.subTest(mode=mode, dialog=dialog):
+                    events.reset_mock()
+                    app.summary_var.set(mode)
+                    app._after_batch_complete(outcome, interrupted=False)
+                    self.assertEqual([call[0] for call in events.mock_calls],
+                                     ["sound", "flash", *([dialog] if dialog else [])])
 
     def test_cancelling_status_is_not_replaced_by_progress(self) -> None:
         app = self.make_gui()

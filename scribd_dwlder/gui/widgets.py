@@ -11,7 +11,8 @@ from tkinter import ttk
 from ..gui_state import QueueTask
 from ..i18n import LANGUAGES, t
 from ..models import APP_NAME
-from .layout import bind_text_traversal, fit_table, stack_if_needed, wrap_controls
+from ..settings import SUMMARY_MODES
+from .layout import bind_text_traversal, fit_table, flow_controls, stack_if_needed, wrap_controls
 from .themes import FONT_FAMILY, MONO_FONT
 
 MIN_WINDOW_WIDTH = 840
@@ -87,8 +88,19 @@ class WidgetMixin:
         self.remove_finished_btn.configure(text=t("gui.remove_finished"))
         self.copy_log_btn.configure(text=t("gui.copy_log"))
         self.save_log_btn.configure(text=t("gui.save_log"))
-        self.notify_finished_check.configure(text=t("gui.notify_finished"))
+        self.sound_check.configure(text=t("gui.completion_sound"))
+        self.flash_check.configure(text=t("gui.completion_flash"))
         self.open_when_finished_check.configure(text=t("gui.open_when_finished"))
+        self.clipboard_check.configure(text=t("gui.clipboard_suggestions"))
+        self.remember_queue_check.configure(text=t("gui.remember_queue"))
+        self.clear_history_btn.configure(text=t("gui.clear_history"))
+        self.quiet_completion_btn.configure(text=t("gui.quiet_completion"))
+        self.privacy_help_label.configure(text=t("gui.privacy_help"))
+        self.summary_label.configure(text=t("gui.batch_summary"))
+        self.accept_clipboard_btn.configure(text=t("gui.clipboard_use_links"))
+        self.dismiss_clipboard_btn.configure(text=t("gui.dismiss"))
+        self._translate_summary_preference()
+        self._update_clipboard_suggestion()
         self.advanced_toggle_btn.configure(text=self._advanced_toggle_text())
         self.advanced_parallel_label.configure(text=t("gui.advanced_parallel"))
         self.advanced_workers_label.configure(text=t("gui.advanced_workers"))
@@ -322,26 +334,43 @@ class WidgetMixin:
         self.links_hint_label.grid(row=2, column=0, sticky="ew")
 
         completion_opts = self._card_frame(source)
-        completion_opts.grid(row=2, column=0, sticky="w", pady=(4, 0))
+        completion_opts.grid(row=2, column=0, sticky="ew", pady=(4, 0))
         check_style = {
-            "variable": self.notify_finished_var,
             "font": (FONT_FAMILY, 9),
             "bd": 0,
             "highlightthickness": 0,
             "cursor": "hand2",
         }
-        self.notify_finished_check = tk.Checkbutton(
-            completion_opts, text=t("gui.notify_finished"), **check_style
+        self.clipboard_suggestion_frame = self._card_frame(source)
+        self.clipboard_suggestion_frame.grid(row=3, column=0, sticky="ew", pady=(5, 0))
+        self.clipboard_suggestion_label = self._make_label(self.clipboard_suggestion_frame, "", "card_muted")
+        self.accept_clipboard_btn = ttk.Button(self.clipboard_suggestion_frame, command=self._accept_clipboard_suggestion)
+        self.dismiss_clipboard_btn = ttk.Button(self.clipboard_suggestion_frame, command=self._dismiss_clipboard_suggestion)
+        self.clipboard_suggestion_frame.grid_remove()
+
+        def preference(parent, variable, command=None):
+            check = tk.Checkbutton(parent, variable=variable, command=command, **check_style)
+            self._themed.append((check, "checkbutton", "card"))
+            return check
+
+        self.sound_check = preference(completion_opts, self.sound_var)
+        self.flash_check = preference(completion_opts, self.flash_var)
+        if not sys.platform.startswith("win"):
+            self.flash_check.configure(state="disabled")
+        self.open_when_finished_check = preference(completion_opts, self.open_when_finished_var)
+        self.quiet_completion_btn = ttk.Button(completion_opts, command=self._quiet_completion)
+        summary_group = self._card_frame(completion_opts)
+        self.summary_label = self._make_label(summary_group, "", "card_muted")
+        self.summary_label.pack(side="left", padx=(0, 5))
+        self.summary_combo = ttk.Combobox(
+            summary_group, textvariable=self.summary_display_var, state="readonly", width=14,
         )
-        self._themed.append((self.notify_finished_check, "checkbutton", "card"))
-        self.notify_finished_check.grid(row=0, column=0, sticky="w")
-        open_style = dict(check_style)
-        open_style["variable"] = self.open_when_finished_var
-        self.open_when_finished_check = tk.Checkbutton(
-            completion_opts, text=t("gui.open_when_finished"), **open_style
+        self.summary_combo.pack(side="left")
+        self.summary_combo.bind("<<ComboboxSelected>>", self._select_summary_preference)
+        completion_controls = (
+            self.sound_check, self.flash_check, self.open_when_finished_check,
+            summary_group, self.quiet_completion_btn,
         )
-        self._themed.append((self.open_when_finished_check, "checkbutton", "card"))
-        self.open_when_finished_check.grid(row=0, column=1, sticky="w", padx=(12, 0))
 
         # Queue editing tools and the document table.
         queue_card, queue_body = self._make_card(outer, padding=(10, 6))
@@ -436,6 +465,15 @@ class WidgetMixin:
         )
         self.advanced_keep_temp_check.configure(variable=self.keep_temp_var)
         self.advanced_keep_temp_check.grid(row=1, column=0, columnspan=3, sticky="w")
+        privacy = self._card_frame(self.advanced_frame)
+        privacy.pack(fill="x", pady=(5, 0))
+        privacy_controls = self._card_frame(privacy)
+        privacy_controls.pack(fill="x")
+        self.clipboard_check = preference(privacy_controls, self.clipboard_var, self._change_clipboard_preference)
+        self.remember_queue_check = preference(privacy_controls, self.remember_queue_var)
+        self.clear_history_btn = ttk.Button(privacy_controls, command=self._clear_saved_history)
+        self.privacy_help_label = self._make_label(privacy, "", "card_muted", justify="left", anchor="w")
+        self.privacy_help_label.pack(fill="x", pady=(3, 0))
         self.advanced_frame.grid_remove()
 
         queue_frame = tk.Frame(
@@ -686,8 +724,13 @@ class WidgetMixin:
             stack_if_needed(self.title_label, controls, width - 24)
             stack_if_needed(self.queue_label, queue_cleanup, body_width)
             wrap_controls(performance_groups, body_width, gap=12)
-            wrap_controls((self.notify_finished_check, self.open_when_finished_check),
-                          body_width, gap=12)
+            flow_controls(completion_opts, completion_controls, body_width, gap=10)
+            flow_controls(self.clipboard_suggestion_frame,
+                          (self.clipboard_suggestion_label, self.accept_clipboard_btn, self.dismiss_clipboard_btn),
+                          body_width)
+            flow_controls(privacy_controls, (self.clipboard_check, self.remember_queue_check, self.clear_history_btn),
+                          body_width)
+            self.privacy_help_label.configure(wraplength=max(200, body_width - 10))
             self.batch_outcome_label.configure(wraplength=max(200, body_width - 24))
             wrap_controls(self._visible_outcome_buttons(), body_width - 24)
             self.links_hint_label.configure(wraplength=max(200, body_width - 8))
@@ -748,14 +791,42 @@ class WidgetMixin:
         button.configure(menu=menu)
         return button, menu
 
+    def _translate_summary_preference(self) -> None:
+        values = [t("gui.summary_" + mode) for mode in SUMMARY_MODES]
+        self.summary_combo.configure(values=values, width=max(map(len, values)) + 2)
+        self.summary_combo.current(SUMMARY_MODES.index(self.summary_var.get()))
+
+    def _select_summary_preference(self, _event=None) -> None:
+        index = self.summary_combo.current()
+        if index >= 0:
+            self.summary_var.set(SUMMARY_MODES[index])
+
+    def _update_clipboard_suggestion(self) -> None:
+        if self._clipboard_suggestion:
+            self.clipboard_suggestion_label.configure(text=t(
+                "gui.clipboard_suggestion", count=len(self._clipboard_suggestion),
+            ))
+            self.clipboard_suggestion_frame.grid()
+        else:
+            self.clipboard_suggestion_frame.grid_remove()
+        self._schedule_layout()
+
     def _visible_outcome_buttons(self):
         return [button for _, button, menu in self.batch_outcome_buttons
                 if menu.index("end") is not None]
 
     def _update_batch_outcome(self) -> None:
-        if not hasattr(self, "batch_outcome_frame") or self._batch_outcome is None:
+        if not hasattr(self, "batch_outcome_frame"):
             return
         outcome = self._batch_outcome
+        if outcome is None:
+            if self._rendered_outcome is not None:
+                self._rendered_outcome = None
+                self.batch_outcome_frame.grid_remove()
+                self.batch_outcome_label.configure(text="")
+                for _, _, menu in self.batch_outcome_buttons:
+                    menu.delete(0, "end")
+            return
         failures = tuple((task.id, task.url) for task in self._batch_rows(list(outcome.failed))
                          if task.status == "Failed")
         render_key = (outcome, failures, self.language)
@@ -1133,6 +1204,8 @@ class WidgetMixin:
         has_log = bool(self._log_entries)
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)
+        set_enabled(self.accept_clipboard_btn, idle)
+        set_enabled(self.clear_history_btn, idle)
         self._update_batch_outcome()
         self._update_footer_buttons()
         self._schedule_layout()

@@ -70,3 +70,17 @@ def stack_if_needed(left, right, available):
     if int(right.grid_info()["row"]) != int(stacked):
         right.grid_configure(row=int(stacked), column=int(not stacked),
                              sticky="w" if stacked else "e", pady=(3 if stacked else 0, 0))
+
+
+def flow_controls(frame, controls, available, gap=8):
+    """Wrap rows independently when controls have different widths."""
+    x = y = height = 0
+    for widget in controls:
+        width = widget.winfo_reqwidth()
+        if x and x + width > available:
+            y += height + 4
+            x = height = 0
+        widget.place(x=x, y=y)
+        x += width + gap
+        height = max(height, widget.winfo_reqheight())
+    frame.configure(height=max(1, y + height))

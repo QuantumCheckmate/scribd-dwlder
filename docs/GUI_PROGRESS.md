@@ -50,8 +50,8 @@ Checked December 29, 2026.
 | C01 | Repair failures in place | Done | 12013c8 |
 | C02 | Distinguish missing files from runnable jobs | Done | d9f435b |
 | C03 | Undo queue cleanup | Done | c931d37 |
-| C04 | Notify without blocking completion | Done | — |
-| C05 | Migrate notification and privacy preferences | Pending | — |
+| C04 | Notify without blocking completion | Done | 28660d2 |
+| C05 | Migrate notification and privacy preferences | Done | — |
 | C06 | Validate performance settings and detect browsers | Pending | — |
 | C07 | Expose troubleshooting options with units | Pending | — |
 | C08 | Keep Activity useful across runs and language changes | Pending | — |
@@ -220,3 +220,10 @@ Checked December 29, 2026.
 - [C03 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52512184386) passed. The branch SHA matched GitHub.
 - The latest summary and its actions stay under the progress meter. Menus show PDFs, destination counts and failed rows independently of queue selection. Batch completion no longer needs a dialog. An opted-in alert precedes a single automatic folder open. Whole-batch cancellation and close suppress automatic actions. Folder launch errors stay visible in the status and Activity without creating directories.
 - Tested saved, failed, cancelled and mixed outcomes, exact alert/open order, missing destinations, simulated Explorer failure, close suppression, keyboard-accessible menus and all four languages at 144 DPI. The initial mixed widget fixture exposed a stale test index after appending rows directly. Building the complete fixture through the queue setter fixed the test. Local source and extracted suites with real Tk and browser each passed 445 tests and 144 subtests. Ruff, mypy, 76% coverage, wheel and installed CLI checks passed.
+
+### C05 · Notifications and privacy · December 29, 2026
+
+- [C04 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52518999184) passed and GitHub matched the local revision.
+- Separate sound, Windows taskbar flash, single-folder auto-open and dialog mode. Quiet turns off all four. Settings migrate the legacy coupled alert to both toggles. The default dialog mode is Never. Alerts run before any opted-in dialog. Clipboard suggestions require explicit acceptance. Disabled suggestions never read the clipboard on launch and bare numbers are excluded from suggestions.
+- Remember queue controls future settings saves. Clear history immediately disables retention, scrubs queue records from the previous settings copy, and clears Activity, the last batch summary and queue undo. The active queue and PDFs remain. Tested migration, malformed settings, old backup scrubbing, repeat saves, clipboard read counts, cancellation and modal order. Romanian controls exceeded the client width at 144 DPI on the first pass. Independent row wrapping fixed that and the full display matrix passed.
+- Source and extracted package each passed 449 tests and 149 subtests with real Tk and browser. Ruff, mypy, 76% branch-inclusive coverage, wheel and installed CLI checks passed.

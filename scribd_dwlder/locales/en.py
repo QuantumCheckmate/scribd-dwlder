@@ -317,7 +317,6 @@ TRANSLATIONS = {
     "gui.remove_finished": "Remove finished",
     "gui.copy_log": "Copy log",
     "gui.save_log": "Save log…",
-    "gui.notify_finished": "Sound + flash when finished",
     "gui.open_when_finished": "Open folder when finished",
     "gui.restart_cancelled": "Restart cancelled",
     "gui.removed_finished_log": (
@@ -357,10 +356,6 @@ TRANSLATIONS = {
         "https://ro.scribd.com/document/490121379/Title"
     ),
     "gui.links_empty": "Paste one or more Scribd links into the box first.",
-    "gui.clipboard_pasted_one": "Pasted 1 Scribd link from the clipboard.",
-    "gui.clipboard_pasted_many": (
-        "Pasted {count} Scribd links from the clipboard."
-    ),
     "gui.skipped_duplicate": "Skipped duplicate link: {url}",
     "gui.added_one": "Added 1 document to the queue.",
     "gui.added_many": "Added {count} documents to the queue.",
@@ -429,6 +424,22 @@ TRANSLATIONS = {
     "gui.cancel_this_document": "Cancel this document",
     "gui.cancel_selected": "Cancel selected",
     "gui.worker_unexpected": "Unexpected error: {error}",
+    "gui.completion_sound": "Play sound",
+    "gui.completion_flash": "Flash taskbar (Windows)",
+    "gui.clipboard_suggestions": "Suggest clipboard links at startup",
+    "gui.remember_queue": "Remember queue",
+    "gui.clear_history": "Clear history…",
+    "gui.quiet_completion": "Quiet",
+    "gui.batch_summary": "Batch dialog",
+    "gui.summary_never": "Never",
+    "gui.summary_errors": "Errors only",
+    "gui.summary_always": "Always",
+    "gui.clipboard_suggestion": "Clipboard · {count} new Scribd link(s)",
+    "gui.clipboard_use_links": "Use links",
+    "gui.dismiss": "Dismiss",
+    "gui.clear_history_confirm": "Clear saved queue history and disable queue remembering? The current queue and PDFs will stay. Activity for this session will be cleared.",
+    "gui.history_cleared": "History cleared. The queue will stay for this session.",
+    "gui.privacy_help": "Temporary files kept for troubleshooting may include page content. Settings keep one previous copy. Turning off queue remembering omits the queue from settings and its backup on save.",
     "gui.saved_log": (
         "[{id}] Saved: {path}  ({pages} pages, {size:.1f} MB, {elapsed:.0f}s)"
     ),

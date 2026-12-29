@@ -345,7 +345,6 @@ TRANSLATIONS = {
     "gui.remove_finished": "Elimină finalizatele",
     "gui.copy_log": "Copiază jurnalul",
     "gui.save_log": "Salvează jurnalul…",
-    "gui.notify_finished": "Sunet + clipire la finalizare",
     "gui.open_when_finished": "Deschide dosarul la finalizare",
     "gui.restart_cancelled": "Repornește anulatele",
     "gui.removed_finished_log": (
@@ -387,10 +386,6 @@ TRANSLATIONS = {
     ),
     "gui.links_empty": (
         "Lipește mai întâi unul sau mai multe linkuri Scribd în casetă."
-    ),
-    "gui.clipboard_pasted_one": "S-a lipit 1 link Scribd din clipboard.",
-    "gui.clipboard_pasted_many": (
-        "S-au lipit {count} linkuri Scribd din clipboard."
     ),
     "gui.skipped_duplicate": "Link duplicat omis: {url}",
     "gui.added_one": "S-a adăugat 1 document în coadă.",
@@ -474,6 +469,22 @@ TRANSLATIONS = {
     "gui.cancel_this_document": "Anulează acest document",
     "gui.cancel_selected": "Anulează selecția",
     "gui.worker_unexpected": "Eroare neașteptată: {error}",
+    "gui.completion_sound": "Redă un sunet",
+    "gui.completion_flash": "Clipește în bara de activități (Windows)",
+    "gui.clipboard_suggestions": "Sugerează linkuri din clipboard la pornire",
+    "gui.remember_queue": "Reține coada",
+    "gui.clear_history": "Șterge istoricul…",
+    "gui.quiet_completion": "Silențios",
+    "gui.batch_summary": "Dialog final",
+    "gui.summary_never": "Niciodată",
+    "gui.summary_errors": "Doar la erori",
+    "gui.summary_always": "Întotdeauna",
+    "gui.clipboard_suggestion": "Clipboard · {count} linkuri Scribd noi",
+    "gui.clipboard_use_links": "Folosește linkurile",
+    "gui.dismiss": "Ignoră",
+    "gui.clear_history_confirm": "Ștergi istoricul salvat și dezactivezi reținerea cozii? Coada curentă și PDF-urile vor rămâne. Activitatea sesiunii va fi ștearsă.",
+    "gui.history_cleared": "Istoricul a fost șters. Coada rămâne disponibilă în această sesiune.",
+    "gui.privacy_help": "Fișierele temporare păstrate pentru depanare pot conține pagini. Setările păstrează o copie anterioară. Cu reținerea oprită, coada este omisă din setări și din copia de rezervă la salvare.",
     "gui.saved_log": (
         "[{id}] Salvat: {path}  ({pages} pagini, {size:.1f} MB, {elapsed:.0f}s)"
     ),

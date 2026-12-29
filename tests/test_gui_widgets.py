@@ -131,10 +131,70 @@ def _run_tk_case(case, *args):
 
 
 @pytest.mark.parametrize("pin,clipboard,visible", [
-    (False, "", False), (True, "", True), (False, "https://scribd.com/doc/987", True),
+    (False, "", False), (True, "", True), (False, "https://scribd.com/doc/987", False),
 ])
 def test_restored_input(tmp_path, pin, clipboard, visible):
     _run_tk_case("_check_restored_input", tmp_path, int(pin), clipboard, int(visible))
+
+
+def test_notification_privacy_preferences(tmp_path):
+    _run_tk_case("_check_notification_privacy", tmp_path)
+
+
+def _check_notification_privacy(directory):
+    folder = Path(directory)
+    config = folder / "settings.json"
+    backup = config.with_name("settings.json.bak")
+    pdf = folder / "kept.pdf"
+    pdf.write_bytes(b"kept")
+    config.write_text(json.dumps({
+        "notify_finished": True, "open_when_finished": True,
+        "preferences": {"clipboard": False},
+        "queue": [{"url": "123", "status": "Done", "result_path": str(pdf)}],
+    }), encoding="utf-8")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    root.withdraw()
+    try:
+        with mock.patch.object(root, "clipboard_get", return_value="999") as read:
+            app = gui.ScribdDownloaderGUI(root)
+            read.assert_not_called()
+            assert app.sound_var.get() and app.flash_var.get() and app.open_when_finished_var.get()
+            assert app.summary_var.get() == "never" and len(app.tasks) == 1
+            app.clipboard_var.set(True)
+            app._prefill_from_clipboard()
+            assert not app._clipboard_suggestion
+            app._paste_links()
+            assert app.links_text.get("1.0", "end-1c") == "999"
+            read.return_value = "777\nhttps://scribd.com/doc/123\nhttps://scribd.com/doc/456"
+            app._prefill_from_clipboard()
+            assert len(app._clipboard_suggestion) == 1
+            app.dismiss_clipboard_btn.invoke()
+            assert not app._clipboard_suggestion and app.links_text.get("1.0", "end-1c") == "999"
+        app.summary_combo.current(1)
+        app._select_summary_preference()
+        app.set_language("ro")
+        assert app.summary_var.get() == "errors" and app.summary_display_var.get() == i18n.t("gui.summary_errors")
+        app.quiet_completion_btn.invoke()
+        assert not (app.sound_var.get() or app.flash_var.get() or app.open_when_finished_var.get())
+        assert app.summary_var.get() == "never" and len(app.tasks) == 1
+        with mock.patch.object(gui.messagebox, "askyesno", return_value=True):
+            app.clear_history_btn.invoke()
+        saved = json.loads(config.read_text(encoding="utf-8"))
+        old = json.loads(backup.read_text(encoding="utf-8"))
+        assert saved["queue"] == [] and saved["preferences"]["remember_queue"] is False
+        assert "queue" not in old and len(app.tasks) == 1 and pdf.read_bytes() == b"kept"
+        assert not app._log_entries
+        with mock.patch.object(gui.messagebox, "askyesno") as conflict:
+            assert app._save_settings()
+            conflict.assert_not_called()
+    finally:
+        root.destroy()
 
 
 def _check_restored_input(directory, pin, clipboard, visible):
@@ -157,6 +217,11 @@ def _check_restored_input(directory, pin, clipboard, visible):
         assert app.activity_visible and app.activity_height == 480
         assert app.input_visible == bool(int(visible))
         assert app.pin_input_var.get() == bool(int(pin))
+        assert bool(app._clipboard_suggestion) == bool(clipboard)
+        assert not app.links_text.get("1.0", "end-1c")
+        if clipboard:
+            app.accept_clipboard_btn.invoke()
+            assert app.input_visible and not app._clipboard_suggestion
         if not app.input_visible:
             app.input_toggle_btn.invoke()
         app._append_draft("456")
@@ -799,7 +864,9 @@ def _check_translated_fit(directory, dpi):
             for label in (
                 app.title_label, app.queue_label, app.shared_folder_label, app.advanced_workers_label,
                 app.advanced_batch_label, app.advanced_parallel_label, app.advanced_browser_label,
-                app.advanced_keep_temp_check, app.notify_finished_check, app.open_when_finished_check,
+                app.advanced_keep_temp_check, app.sound_check, app.open_when_finished_check,
+                app.flash_check, app.clipboard_check, app.remember_queue_check, app.clear_history_btn,
+                app.summary_label, app.summary_combo, app.quiet_completion_btn,
             ):
                 assert label.winfo_width() >= label.winfo_reqwidth(), (language, dpi, label["text"])
                 left = label.winfo_rootx() - root.winfo_rootx()

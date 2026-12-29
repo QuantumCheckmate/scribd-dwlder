@@ -26,6 +26,32 @@ def test_load_returns_defaults_for_missing_file(config_path):
     assert settings.load_settings() == {}
 
 
+def test_completion_preferences_migrate_and_validate():
+    preferences = settings.CompletionPreferences
+    assert preferences.from_settings({}) == preferences()
+    assert preferences.from_settings({"notify_finished": True, "open_when_finished": True}) == (
+        preferences(sound=True, flash=True, open_folder=True)
+    )
+    assert preferences.from_settings({"notify_finished": "false", "preferences": []}) == preferences()
+    assert preferences.from_settings({
+        "notify_finished": True, "open_when_finished": 1,
+        "preferences": {"sound": False, "flash": "false", "clipboard": False,
+                        "summary": [], "remember_queue": 0},
+    }) == preferences(flash=True, clipboard=False)
+
+
+def test_scrub_queue_from_current_settings_and_previous_copy(config_path):
+    assert settings.save_settings({"queue": ["old link"], "next_task_id": 99, "theme": "light"})
+    assert settings.save_settings({"queue": [], "theme": "dark"}, scrub_queue=True)
+    backup = config_path.with_name(config_path.name + ".bak")
+    assert json.loads(backup.read_text(encoding="utf-8")) == {"theme": "light"}
+    assert settings.load_settings() == {"queue": [], "theme": "dark"}
+    config_path.unlink()
+    backup.write_text('{"queue": ["older link"], "theme": "dark"}', encoding="utf-8")
+    assert settings.save_settings({"queue": []}, scrub_queue=True)
+    assert json.loads(backup.read_text(encoding="utf-8")) == {"theme": "dark"}
+
+
 @pytest.mark.parametrize("contents", ["not json", "[]", "null", '"text"', "42"])
 def test_load_returns_defaults_for_invalid_or_non_object_json(config_path, contents):
     config_path.parent.mkdir(parents=True)

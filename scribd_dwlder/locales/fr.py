@@ -347,7 +347,6 @@ TRANSLATIONS = {
     "gui.remove_finished": "Retirer les terminés",
     "gui.copy_log": "Copier le journal",
     "gui.save_log": "Enregistrer le journal…",
-    "gui.notify_finished": "Son + clignotement à la fin",
     "gui.open_when_finished": "Ouvrir le dossier à la fin",
     "gui.restart_cancelled": "Relancer les annulés",
     "gui.removed_finished_log": (
@@ -390,10 +389,6 @@ TRANSLATIONS = {
     ),
     "gui.links_empty": (
         "Collez d’abord un ou plusieurs liens Scribd dans la zone de texte."
-    ),
-    "gui.clipboard_pasted_one": "1 lien Scribd collé depuis le presse-papiers.",
-    "gui.clipboard_pasted_many": (
-        "{count} liens Scribd collés depuis le presse-papiers."
     ),
     "gui.skipped_duplicate": "Lien en double ignoré : {url}",
     "gui.added_one": "1 document ajouté à la file.",
@@ -477,6 +472,22 @@ TRANSLATIONS = {
     "gui.cancel_this_document": "Annuler ce document",
     "gui.cancel_selected": "Annuler la sélection",
     "gui.worker_unexpected": "Erreur inattendue : {error}",
+    "gui.completion_sound": "Jouer un son",
+    "gui.completion_flash": "Faire clignoter la barre des tâches (Windows)",
+    "gui.clipboard_suggestions": "Suggérer les liens du presse-papiers au démarrage",
+    "gui.remember_queue": "Mémoriser la file",
+    "gui.clear_history": "Effacer l’historique…",
+    "gui.quiet_completion": "Silencieux",
+    "gui.batch_summary": "Bilan de fin",
+    "gui.summary_never": "Jamais",
+    "gui.summary_errors": "Erreurs seulement",
+    "gui.summary_always": "Toujours",
+    "gui.clipboard_suggestion": "Presse-papiers · {count} nouveau(x) lien(s) Scribd",
+    "gui.clipboard_use_links": "Utiliser les liens",
+    "gui.dismiss": "Ignorer",
+    "gui.clear_history_confirm": "Effacer l’historique enregistré et désactiver la mémorisation de la file ? La file actuelle et les PDF seront conservés. L’activité de cette session sera effacée.",
+    "gui.history_cleared": "Historique effacé. La file reste disponible pour cette session.",
+    "gui.privacy_help": "Les fichiers temporaires gardés pour le dépannage peuvent contenir des pages. Les réglages conservent une copie précédente. Sans mémorisation, la file est exclue des réglages et de leur sauvegarde.",
     "gui.saved_log": (
         "[{id}] Enregistré : {path}  ({pages} pages, {size:.1f} Mo, "
         "{elapsed:.0f}s)"

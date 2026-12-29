@@ -28,7 +28,7 @@ from ..i18n import (
 )
 from ..i18n import set_language as set_ui_language
 from ..models import APP_NAME, DownloadOptions
-from ..parsing import extract_scribd_links
+from ..parsing import extract_scribd_links, review_links
 from .controller import QueueController
 from .details import DetailsWindow
 from .presentation import QueueView
@@ -126,12 +126,15 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self.shared_folder_var = tk.StringVar(value=saved_shared.strip())
         self.language_var = tk.StringVar(value=LANGUAGES[self.language])
-        self.notify_finished_var = tk.BooleanVar(
-            value=bool(self._saved_settings.get("notify_finished", False))
-        )
-        self.open_when_finished_var = tk.BooleanVar(
-            value=bool(self._saved_settings.get("open_when_finished", False))
-        )
+        preferences = settings_store.CompletionPreferences.from_settings(self._saved_settings)
+        self.sound_var = tk.BooleanVar(value=preferences.sound)
+        self.flash_var = tk.BooleanVar(value=preferences.flash)
+        self.open_when_finished_var = tk.BooleanVar(value=preferences.open_folder)
+        self.summary_var = tk.StringVar(value=preferences.summary)
+        self.summary_display_var = tk.StringVar()
+        self.clipboard_var = tk.BooleanVar(value=preferences.clipboard)
+        self.remember_queue_var = tk.BooleanVar(value=preferences.remember_queue)
+        self._clipboard_suggestion: tuple[str, ...] = ()
         saved_advanced = self._saved_settings.get("advanced")
         if not isinstance(saved_advanced, dict):
             saved_advanced = {}
@@ -182,7 +185,8 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.shared_folder_var.trace_add("write", lambda *_: self._refresh_details())
         self._apply_theme()
         self._retranslate()
-        self._restore_queue(self._saved_settings.get("queue"))
+        if self.remember_queue_var.get():
+            self._restore_queue(self._saved_settings.get("queue"))
         self._prefill_from_clipboard()
         if self.tasks and not self.pin_input_var.get() and not self.links_text.get("1.0", "end-1c"):
             self._set_input_visible(False)
@@ -215,20 +219,54 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         return self.shared_folder_var.get().strip() or default_download_dir()
 
     def _prefill_from_clipboard(self) -> None:
+        if not self.clipboard_var.get():
+            return
         try:
-            clip = self.root.clipboard_get().strip()
+            clip = self.root.clipboard_get()
         except Exception:
             return
-        links = extract_scribd_links(clip)
-        if links:
-            self.links_text.delete("1.0", "end")
-            self.links_text.insert("1.0", "\n".join(links))
-            if len(links) == 1:
-                self._append_log_key("gui.clipboard_pasted_one", tag="muted")
-            else:
-                self._append_log_key(
-                    "gui.clipboard_pasted_many", tag="muted", count=len(links)
-                )
+        review = review_links(clip, self.queue_state.document_ids(), allow_bare_ids=False)
+        self._clipboard_suggestion = tuple(review.links)
+        self._update_clipboard_suggestion()
+
+    def _dismiss_clipboard_suggestion(self) -> None:
+        self._clipboard_suggestion = ()
+        self._update_clipboard_suggestion()
+
+    def _accept_clipboard_suggestion(self) -> None:
+        if self.busy or not self._clipboard_suggestion:
+            return
+        text = "\n".join(self._clipboard_suggestion)
+        self._dismiss_clipboard_suggestion()
+        self._append_draft(text)
+
+    def _change_clipboard_preference(self) -> None:
+        if not self.clipboard_var.get():
+            self._dismiss_clipboard_suggestion()
+
+    def _quiet_completion(self) -> None:
+        for variable in (self.sound_var, self.flash_var, self.open_when_finished_var):
+            variable.set(False)
+        self.summary_var.set("never")
+        self._translate_summary_preference()
+
+    def _clear_saved_history(self) -> None:
+        if self.busy or self._pdf_operation_busy:
+            return
+        if not messagebox.askyesno(APP_NAME, t("gui.clear_history_confirm"), parent=self.root):
+            return
+        if self.busy or self._pdf_operation_busy or self._closing:
+            return
+        previous = self.remember_queue_var.get()
+        self.remember_queue_var.set(False)
+        if not self._save_settings():
+            self.remember_queue_var.set(previous)
+            return
+        self._clear_log()
+        self._last_removal = None
+        self._batch_outcome = None
+        self._set_status_key("gui.history_cleared")
+        self._update_queue_controls()
 
     def _paste_links(self) -> None:
         try:
@@ -724,7 +762,6 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                     winsound.MessageBeep(winsound.MB_ICONASTERISK)
                 except Exception:
                     self.root.bell()
-                self._flash_taskbar()
             else:
                 self.root.bell()
         except Exception:
@@ -761,13 +798,18 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             pass
 
     def _after_batch_complete(self, outcome: BatchOutcome, *, interrupted: bool) -> None:
-        if interrupted or not (outcome.saved or outcome.failed):
-            return
-        if self.notify_finished_var.get():
-            self._play_completion_alert()
-        folders = {path.parent for _, path in outcome.saved}
-        if self.open_when_finished_var.get() and len(folders) == 1:
-            self._open_outcome_folder(next(iter(folders)))
+        if not interrupted and (outcome.saved or outcome.failed):
+            if self.sound_var.get():
+                self._play_completion_alert()
+            if self.flash_var.get():
+                self._flash_taskbar()
+            folders = {path.parent for _, path in outcome.saved}
+            if self.open_when_finished_var.get() and len(folders) == 1:
+                self._open_outcome_folder(next(iter(folders)))
+        mode = self.summary_var.get()
+        if mode == "always" or (mode == "errors" and outcome.failed):
+            show = messagebox.showwarning if outcome.failed else messagebox.showinfo
+            show(t("gui.batch_summary"), outcome.caption(), parent=self.root)
 
     def _open_outcome_folder(self, folder: Path) -> None:
         try:
@@ -869,20 +911,25 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             width, height = DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT
         if width < 200 or height < 200:
             width, height = DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT
-        queue_items = self.queue_state.to_records()
+        remember = self.remember_queue_var.get()
         return {
             "version": 1,
             "language": self.language,
             "theme": self.theme_name,
             "shared_folder": self._shared_folder_text(),
             "window": {"width": width, "height": height},
-            "next_task_id": self._next_task_id,
+            "next_task_id": self._next_task_id if remember else 1,
             "pin_input": self.pin_input_var.get(),
             "activity_visible": self.activity_visible,
             "activity_height": self.activity_height,
-            "queue": queue_items,
-            "notify_finished": bool(self.notify_finished_var.get()),
+            "queue": self.queue_state.to_records() if remember else [],
+            "notify_finished": self.sound_var.get() and self.flash_var.get(),
             "open_when_finished": bool(self.open_when_finished_var.get()),
+            "preferences": {
+                "sound": self.sound_var.get(), "flash": self.flash_var.get(),
+                "open_folder": self.open_when_finished_var.get(), "summary": self.summary_var.get(),
+                "remember_queue": remember, "clipboard": self.clipboard_var.get(),
+            },
             "advanced": {
                 "parallel": _clamp_int(
                     self.parallel_var.get(),
@@ -904,11 +951,13 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
     def _save_settings(self) -> bool:
         error: str | None = None
         payload = self._collect_settings()
+        privacy = {"scrub_queue": True} if payload.get("preferences", {}).get("remember_queue") is False else {}
         try:
             try:
                 saved = settings_store.save_settings(
                     payload,
                     expected_revision=getattr(self, "_settings_revision", None),
+                    **privacy,
                 )
             except settings_store.SettingsConflictError:
                 if not messagebox.askyesno(
@@ -917,12 +966,13 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                     parent=self.root,
                 ):
                     return False
-                saved = settings_store.save_settings(payload)
+                saved = settings_store.save_settings(payload, **privacy)
             if not saved:
                 error = t("gui.settings_save_failed")
         except Exception as exc:
             error = str(exc) or exc.__class__.__name__
         if error is None:
+            self._settings_revision = settings_store.settings_revision(payload)
             return True
         messagebox.showerror(
             APP_NAME,
