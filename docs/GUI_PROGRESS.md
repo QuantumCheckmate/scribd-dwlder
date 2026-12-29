@@ -22,8 +22,8 @@
 | B03 | Allocate space to the queue and resize Activity | Done | 64c00e5 |
 | B04 | Make row details and selection actions visible | Done | a4ea1ff |
 | B04a | Read the selection bar height on Python 3.10 | Done | a574180 |
-| B05 | Improve contrast and stage readability | Done | — |
-| B06 | Reflow translated labels at different scales | Pending | — |
+| B05 | Improve contrast and stage readability | Done | 92a17c7 |
+| B06 | Reflow translated labels at different scales | Done | — |
 | B07 | Support complete keyboard workflows | Pending | — |
 | B08 | Check the workspace across language and display settings | Pending | — |
 | C01 | Repair failures in place | Pending | — |
@@ -140,3 +140,10 @@
 - Dark primary text on blue now measures 5.80∶1 normally and 7.45∶1 on hover. Light measures 4.61∶1 and 5.94∶1. Tests cover text, selected and disabled colors, focus and hover. A Tk probe revealed that unfocused entries inherited low-contrast selection colors from clam. Both focus states now have explicit colors.
 - Tk 8.6 colors the entire row through tags. Document names stay neutral. Short translated running stages follow the existing progress milestones and the full message stays in Details. Only worker results establish final outcomes. With both palettes converted to grayscale, the 96 DPI fixture retained five distinct status words and percentages.
 - Windows source under coverage and extracted runs each passed 429 tests and 144 subtests. Ruff, mypy, 77% coverage, wheel and installed CLI passed.
+
+### B06 · Translated controls · December 29, 2026
+
+- [B05 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52422548256) passed all seven jobs. Main stayed at 063abbc.
+- At 144 DPI the original German ID heading needed 135 px in 106 px, French Progress needed 120 px in 70 px and advanced settings could request 934 px in 781 px. The table now uses measured heading, stage and body fonts. A 25 px body line gets a 37 px row. Related settings wrap together and Browse has its own space.
+- Tested all four languages at 96, 120 and 144 DPI in an 840 × 560 client. Measured headings, total column width, button text with padding, control bounds and a mixed selection with Merge. The workspace now ignores stale expanded table requests during supported resizes.
+- Windows source and extracted runs each passed 432 tests and 144 subtests. Ruff, mypy, 77% coverage, wheel and installed CLI passed.

@@ -10,6 +10,7 @@ from tkinter import ttk
 from ..gui_state import QueueTask
 from ..i18n import LANGUAGES, t
 from ..models import APP_NAME
+from .layout import fit_table, stack_if_needed, wrap_controls
 from .themes import FONT_FAMILY, MONO_FONT
 
 MIN_WINDOW_WIDTH = 840
@@ -77,6 +78,7 @@ class WidgetMixin:
         self.tree.heading("document_id", text=t("gui.col_id"))
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
+        fit_table(self.tree, self.style)
         self.cancel_btn.configure(text=t("gui.cancel"))
         self.pause_btn.configure(
             text=t("gui.resume") if self.paused else t("gui.pause")
@@ -114,7 +116,6 @@ class WidgetMixin:
         self._render_log_entries()
         self.root.after_idle(self._arrange_workspace)
         self._update_queue_controls()
-        self._update_footer_buttons()
 
     def _configure_window(self) -> None:
         self.root.title(APP_NAME)
@@ -180,7 +181,7 @@ class WidgetMixin:
         header.grid_columnconfigure(0, weight=1)
         palette = self._palette()
         self.title_label = self._make_label(
-            header, APP_NAME, "title", font=(FONT_FAMILY, 13, "bold"), anchor="w", width=1,
+            header, APP_NAME, "title", font=(FONT_FAMILY, 13, "bold"), anchor="w",
         )
         self.title_label.grid(row=0, column=0, sticky="ew")
         controls = ttk.Frame(header)
@@ -321,13 +322,12 @@ class WidgetMixin:
         links_btns = self._card_frame(links_row)
         links_btns.grid(row=0, column=2, sticky="n", padx=(10, 0))
         self.paste_btn = ttk.Button(
-            links_btns, text=t("gui.paste"), width=15, command=commands._paste_links
+            links_btns, text=t("gui.paste"), command=commands._paste_links
         )
         self.paste_btn.pack(fill="x")
         self.add_btn = ttk.Button(
             links_btns,
             text=t("gui.add_queue"),
-            width=15,
             command=commands._add_links_clicked,
         )
         self.add_btn.pack(fill="x", pady=(7, 0))
@@ -340,12 +340,6 @@ class WidgetMixin:
             wraplength=700,
         )
         self.links_hint_label.grid(row=2, column=0, sticky="ew")
-        source.bind(
-            "<Configure>",
-            lambda event: self.links_hint_label.configure(
-                wraplength=max(200, event.width)
-            ),
-        )
 
         completion_opts = self._card_frame(source)
         completion_opts.grid(row=2, column=0, sticky="w", pady=(4, 0))
@@ -360,14 +354,14 @@ class WidgetMixin:
             completion_opts, text=t("gui.notify_finished"), **check_style
         )
         self._themed.append((self.notify_finished_check, "checkbutton", "card"))
-        self.notify_finished_check.pack(side="left")
+        self.notify_finished_check.grid(row=0, column=0, sticky="w")
         open_style = dict(check_style)
         open_style["variable"] = self.open_when_finished_var
         self.open_when_finished_check = tk.Checkbutton(
             completion_opts, text=t("gui.open_when_finished"), **open_style
         )
         self._themed.append((self.open_when_finished_check, "checkbutton", "card"))
-        self.open_when_finished_check.pack(side="left", padx=(18, 0))
+        self.open_when_finished_check.grid(row=0, column=1, sticky="w", padx=(12, 0))
 
         # Queue editing tools and the document table.
         queue_card, queue_body = self._make_card(outer, padding=(10, 6))
@@ -420,60 +414,39 @@ class WidgetMixin:
         adv_top = self._card_frame(self.advanced_frame)
         adv_top.pack(fill="x")
         small_label_font = (FONT_FAMILY, 9)
-        self.advanced_parallel_label = self._make_label(
-            adv_top,
-            t("gui.advanced_parallel"),
-            "card_muted",
-            font=small_label_font,
-        )
-        self.advanced_parallel_label.pack(side="left")
-        self.advanced_parallel_entry = ttk.Entry(
-            adv_top, textvariable=self.parallel_var, width=5, font=small_label_font
-        )
-        self.advanced_parallel_entry.pack(side="left", padx=(5, 14))
-        self.advanced_workers_label = self._make_label(
-            adv_top,
-            t("gui.advanced_workers"),
-            "card_muted",
-            font=small_label_font,
-        )
-        self.advanced_workers_label.pack(side="left")
-        self.advanced_workers_entry = ttk.Entry(
-            adv_top, textvariable=self.workers_var, width=5, font=small_label_font
-        )
-        self.advanced_workers_entry.pack(side="left", padx=(5, 14))
-        self.advanced_batch_label = self._make_label(
-            adv_top,
-            t("gui.advanced_batch"),
-            "card_muted",
-            font=small_label_font,
-        )
-        self.advanced_batch_label.pack(side="left")
-        self.advanced_batch_entry = ttk.Entry(
-            adv_top, textvariable=self.batch_size_var, width=5, font=small_label_font
-        )
-        self.advanced_batch_entry.pack(side="left", padx=(5, 0))
+        performance_groups = []
+        for key, variable in (("parallel", self.parallel_var), ("workers", self.workers_var),
+                              ("batch", self.batch_size_var)):
+            group = self._card_frame(adv_top)
+            performance_groups.append(group)
+            label = self._make_label(
+                group, t("gui.advanced_" + key), "card_muted", font=small_label_font,
+            )
+            label.pack(side="left")
+            entry = ttk.Entry(group, textvariable=variable, width=4, font=small_label_font)
+            entry.pack(side="left", padx=(5, 0))
+            setattr(self, f"advanced_{key}_label", label)
+            setattr(self, f"advanced_{key}_entry", entry)
         adv_bottom = self._card_frame(self.advanced_frame)
         adv_bottom.pack(fill="x", pady=(7, 0))
+        adv_bottom.columnconfigure(1, weight=1)
         self.advanced_browser_label = self._make_label(
             adv_bottom,
             t("gui.advanced_browser"),
             "card_muted",
             font=small_label_font,
         )
-        self.advanced_browser_label.pack(side="left")
+        self.advanced_browser_label.grid(row=0, column=0, sticky="w")
         self.advanced_browser_entry = ttk.Entry(
-            adv_bottom, textvariable=self.browser_var, font=small_label_font
+            adv_bottom, textvariable=self.browser_var, font=small_label_font, width=8
         )
-        self.advanced_browser_entry.pack(
-            side="left", fill="x", expand=True, padx=(5, 6)
-        )
+        self.advanced_browser_entry.grid(row=0, column=1, sticky="ew", padx=(5, 6))
         self.advanced_browse_btn = ttk.Button(
             adv_bottom,
             text=t("gui.browse"),
             command=commands._browse_advanced_browser,
         )
-        self.advanced_browse_btn.pack(side="left")
+        self.advanced_browse_btn.grid(row=0, column=2)
         self.advanced_keep_temp_check = tk.Checkbutton(
             adv_bottom, text=t("gui.advanced_keep_temp"), **check_style
         )
@@ -481,7 +454,7 @@ class WidgetMixin:
             (self.advanced_keep_temp_check, "checkbutton", "card")
         )
         self.advanced_keep_temp_check.configure(variable=self.keep_temp_var)
-        self.advanced_keep_temp_check.pack(side="left", padx=(12, 0))
+        self.advanced_keep_temp_check.grid(row=1, column=0, columnspan=3, sticky="w")
         self.advanced_frame.grid_remove()
 
         queue_frame = tk.Frame(
@@ -508,12 +481,6 @@ class WidgetMixin:
         self.tree.heading("document_id", text=t("gui.col_id"))
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
-        self.tree.column("num", width=38, minwidth=32, stretch=False, anchor="center")
-        self.tree.column("link", width=220, minwidth=140, stretch=True, anchor="w")
-        self.tree.column("folder", width=128, minwidth=100, stretch=True, anchor="w")
-        self.tree.column("document_id", width=106, minwidth=85, stretch=False, anchor="w")
-        self.tree.column("status", width=130, minwidth=105, stretch=False, anchor="w")
-        self.tree.column("progress", width=70, minwidth=58, stretch=False, anchor="center")
         self.tree_scroll = ttk.Scrollbar(
             queue_frame, orient="vertical", command=self.tree.yview
         )
@@ -703,7 +670,20 @@ class WidgetMixin:
         def arrange(_event=None):
             self._layout_activity()
             width = view.winfo_width()
-            full_width = max(width, outer.winfo_reqwidth())
+            if width <= 1:
+                return
+            body_width = width - 46  # Outer padding and the two card edges.
+            stack_if_needed(self.title_label, controls, width - 24)
+            stack_if_needed(self.queue_label, queue_cleanup, body_width)
+            wrap_controls(performance_groups, body_width, gap=12)
+            wrap_controls((self.notify_finished_check, self.open_when_finished_check),
+                          body_width, gap=12)
+            self.links_hint_label.configure(wraplength=max(200, body_width - 8))
+            # Treeview reports its previously expanded width as a request on
+            # some Tk builds. A supported client width can always reflow.
+            full_width = width if self.root.winfo_width() >= MIN_WINDOW_WIDTH else max(
+                width, outer.winfo_reqwidth()
+            )
             full_height = max(view.winfo_height(), outer.winfo_reqheight())
             view.itemconfigure(item, width=full_width, height=full_height)
             view.configure(scrollregion=(0, 0, full_width, full_height))
@@ -1070,6 +1050,7 @@ class WidgetMixin:
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)
         self._update_footer_buttons()
+        self.root.after_idle(self._arrange_workspace)
 
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):

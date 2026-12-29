@@ -286,6 +286,80 @@ def _check_details(directory):
         root.destroy()
 
 
+@pytest.mark.parametrize("dpi", [96, 120, 144])
+def test_translated_controls_fit(tmp_path, dpi):
+    _run_tk_case("_check_translated_fit", tmp_path, dpi)
+
+
+def _check_translated_fit(directory, dpi):
+    from tkinter import font
+
+    os.environ["SCRIBD_CONFIG_PATH"] = str(Path(directory) / "settings.json")
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(root, "winfo_fpixels", return_value=dpi), mock.patch.object(
+            gui.ScribdDownloaderGUI, "_prefill_from_clipboard"
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+        root.geometry("840x560+0+0")
+        app._append_draft("101\n102\n103")
+        app._add_links_clicked()
+        for task in app.tasks[:2]:
+            task.result_path = Path(directory) / f"layout-{task.id}.pdf"
+            task.result_path.touch()
+            task.status = "Done"
+            app._refresh_task_row(task)
+        app.tree.selection_set("1", "2", "3")
+        app._toggle_advanced()
+        app.input_toggle_btn.invoke()
+        root.update()
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            root.update()
+            tree = app.tree
+            assert app.workspace_view.xview() == (0, 1)
+            heading = font.Font(root=root, font=app.style.lookup("Queue.Treeview.Heading", "font"))
+            body = font.Font(root=root, font=app.style.lookup("Queue.Treeview", "font"))
+            assert tree.bbox("1")[3] >= body.metrics("linespace") + 8
+            widths = []
+            for key in tree["columns"]:
+                width = tree.column(key, "width")
+                widths.append(width)
+                label = tree.heading(key, "text")
+                assert width >= heading.measure(label) + 16, (language, dpi, label, width)
+            assert sum(widths) <= tree.winfo_width(), (language, dpi, widths, tree.winfo_width())
+            for button in (
+                app.advanced_browse_btn, app.merge_btn, app.browse_btn, app.add_btn,
+                app.paste_btn, app.download_selected_btn, app.remove_btn, app.load_links_btn,
+                app.clear_draft_btn, app.clear_btn, app.remove_finished_btn,
+                app.advanced_toggle_btn, app.copy_log_btn, app.save_log_btn, app.pause_btn,
+                app.cancel_btn, app.input_toggle_btn, app.set_name_btn, app.set_folder_btn,
+            ):
+                label = button.cget("text")
+                description = (language, dpi, label, button.winfo_geometry())
+                assert button.winfo_ismapped(), description
+                button_font = font.Font(root=root, font=app.style.lookup(button.winfo_class(), "font"))
+                assert button.winfo_width() >= button_font.measure(label) + 20, description
+                assert button.winfo_width() >= button.winfo_reqwidth(), description
+                left = button.winfo_rootx() - root.winfo_rootx()
+                assert 0 <= left <= root.winfo_width() - button.winfo_width(), description
+            for label in (
+                app.title_label, app.queue_label, app.shared_folder_label, app.advanced_workers_label,
+                app.advanced_batch_label, app.advanced_parallel_label, app.advanced_browser_label,
+                app.advanced_keep_temp_check, app.notify_finished_check, app.open_when_finished_check,
+            ):
+                assert label.winfo_width() >= label.winfo_reqwidth(), (language, dpi, label["text"])
+                left = label.winfo_rootx() - root.winfo_rootx()
+                assert 0 <= left <= root.winfo_width() - label.winfo_width(), (language, label["text"])
+    finally:
+        root.destroy()
+
+
 def _check_workspace(directory, language, theme, dpi):
     config = Path(directory) / "config.json"
     config.write_text(json.dumps({"window": {"width": 3000, "height": 2000}}))
@@ -410,7 +484,7 @@ def _check_row_capacity(app, root):
     for width, height in ((1000, 688), (840, 560), (1000, 688)):
         root.geometry(f"{width}x{height}+0+0")
         root.update()
-        assert view.xview() == (0.0, 1.0)
+        assert view.xview() == (0.0, 1.0), (width, view.bbox("all"), tree.winfo_reqwidth())
         offset = tree.winfo_rooty() - view.winfo_rooty()
         complete = []
         for iid in tree.get_children():

@@ -129,6 +129,8 @@ identifies the interpreter and gives the matching `python -m pip` command.
    a readable part of the link or the document ID until the actual saved name
    is available. **Document ID** identifies the source separately from the
    queue number. **Destination** shows **Shared** or the last folder name.
+   On compact displays, **ID** and **%** can stand for **Document ID** and
+   **Progress**. Use **Details** for long names and paths.
 3. **Download queued** starts pending items. Paste a link and choose
    **Add & download** to include new documents in one step. The preview shows
    new, queued, duplicate and unmatched counts. A draft with no new documents

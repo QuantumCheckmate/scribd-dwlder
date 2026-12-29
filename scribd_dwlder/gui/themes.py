@@ -397,7 +397,6 @@ class ThemeMixin:
             darkcolor=palette["tree_border"],
             borderwidth=0,
             relief="flat",
-            rowheight=30,
             font=(FONT_FAMILY, 9),
         )
         style.map(
