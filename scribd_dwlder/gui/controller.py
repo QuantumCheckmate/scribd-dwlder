@@ -110,6 +110,8 @@ class QueueController:
             return 0
         review = self._draft_review()
         if not review.links and not review.duplicates:
+            if hasattr(self, "input_panel"):
+                self._set_input_visible(True, focus=True)
             if not silent:
                 messagebox.showwarning(
                     t("gui.no_links_title"), t("gui.no_links_message"), parent=self.root,
@@ -132,8 +134,11 @@ class QueueController:
         self._append_log_key("gui.import_summary", **counts)
         self._set_status_key("gui.import_summary", **counts)
         self._update_queue_controls()
-        if added and not review.rejected and hasattr(self, "workspace_view"):
-            self.root.after_idle(self._show_queue)
+        if clear and hasattr(self, "input_panel"):
+            if review.rejected:
+                self._set_input_visible(True, focus=True)
+            elif added and not self.pin_input_var.get():
+                self._set_input_visible(False, focus=True)
         return added
 
     def _clear_draft(self) -> None:
@@ -289,6 +294,8 @@ class QueueController:
             # Never let an invalid or duplicate-only draft launch unrelated rows.
             review = self._draft_review()
             if not review.links:
+                if hasattr(self, "input_panel"):
+                    self._set_input_visible(True, focus=True)
                 self.links_text.focus_set()
                 if not review.duplicates:
                     messagebox.showwarning(

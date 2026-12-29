@@ -1,6 +1,9 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.input_toggle": "Add links",
+    "gui.input_pin": "Keep open",
+    "gui.change": "Change…",
     "gui.col_id": "Document ID",
     "gui.document_id": "Document {id}",
     "gui.shared_short": "Shared",
@@ -224,18 +227,15 @@ TRANSLATIONS = {
     "gui.language": "Language:",
     "gui.import_summary": "{added} added · {duplicates} duplicates · {rejected} lines to review",
     "gui.clear_draft": "Clear input",
-    "gui.subtitle": (
-        "Paste one or more Scribd links and save them as high-quality PDFs."
-    ),
     "gui.theme_dark": "Dark theme",
     "gui.theme_light": "Light theme",
-    "gui.links_heading": "Document links (one or more)",
+    "gui.links_heading": "Document links",
     "gui.load_links": "Load links…",
     "gui.load_links_title": "Choose a text file with Scribd links",
     "gui.file_read_error": "Could not read the file:\n{path}\n\n{error}",
     "gui.file_no_links": "No Scribd links were found in {name}.",
     "gui.links_loaded_log": "Loaded {count} link(s) from {name}.",
-    "gui.advanced": "Advanced",
+    "gui.advanced": "Settings",
     "gui.advanced_parallel": "Parallel documents",
     "gui.advanced_workers": "Workers per document",
     "gui.advanced_batch": "Pages per browser pass",
@@ -244,7 +244,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Keep temporary files",
     "gui.paste": "Paste",
     "gui.add_queue": "Add to queue",
-    "gui.links_hint": "Paste links or enter one numeric ID per line · Ctrl+Enter to add",
+    "gui.links_hint": "scribd.com/doc/123456 or one numeric ID per line · Ctrl+Enter to add",
     "gui.shared_folder": "Shared save folder",
     "gui.browse": "Browse…",
     "gui.set_folder": "Set folder…",

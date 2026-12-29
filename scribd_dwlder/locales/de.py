@@ -1,6 +1,9 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.input_toggle": "Links hinzufügen",
+    "gui.input_pin": "Offen halten",
+    "gui.change": "Ändern…",
     "gui.col_id": "Dokument-ID",
     "gui.document_id": "Dokument {id}",
     "gui.shared_short": "Gemeinsam",
@@ -250,13 +253,9 @@ TRANSLATIONS = {
     "gui.language": "Sprache:",
     "gui.import_summary": "Hinzugefügt: {added} · Duplikate: {duplicates} · Zeilen prüfen: {rejected}",
     "gui.clear_draft": "Eingabe leeren",
-    "gui.subtitle": (
-        "Füge einen oder mehrere Scribd-Links ein und speichere sie als "
-        "hochwertige PDFs."
-    ),
     "gui.theme_dark": "Dunkles Design",
     "gui.theme_light": "Helles Design",
-    "gui.links_heading": "Dokumentlinks (einer oder mehrere)",
+    "gui.links_heading": "Dokumentlinks",
     "gui.load_links": "Links laden…",
     "gui.load_links_title": "Textdatei mit Scribd-Links auswählen",
     "gui.file_read_error": (
@@ -264,7 +263,7 @@ TRANSLATIONS = {
     ),
     "gui.file_no_links": "In {name} wurden keine Scribd-Links gefunden.",
     "gui.links_loaded_log": "{count} Link(s) aus {name} geladen.",
-    "gui.advanced": "Erweitert",
+    "gui.advanced": "Einstellungen",
     "gui.advanced_parallel": "Parallele Dokumente",
     "gui.advanced_workers": "Arbeitsthreads pro Dokument",
     "gui.advanced_batch": "Seiten pro Browser-Durchlauf",
@@ -273,7 +272,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Temporäre Dateien behalten",
     "gui.paste": "Einfügen",
     "gui.add_queue": "Zur Warteschlange",
-    "gui.links_hint": "Links einfügen oder eine numerische ID pro Zeile eingeben · Strg+Eingabe zum Hinzufügen",
+    "gui.links_hint": "scribd.com/doc/123456 oder eine numerische ID pro Zeile · Strg+Eingabe zum Hinzufügen",
     "gui.shared_folder": "Gemeinsamer Speicherordner",
     "gui.browse": "Durchsuchen…",
     "gui.set_folder": "Ordner…",

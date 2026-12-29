@@ -437,8 +437,6 @@ class ThemeMixin:
                         highlightbackground=palette["border"],
                         highlightcolor=palette["border"],
                     )
-                elif kind == "brand_icon":
-                    widget.configure(bg=palette["accent"], fg="#ffffff")
                 elif kind == "log_frame":
                     widget.configure(
                         bg=palette["log_bg"],

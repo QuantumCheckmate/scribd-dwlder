@@ -169,15 +169,17 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             value=bool(saved_advanced.get("keep_temp", False))
         )
         self.advanced_visible = False
+        self.pin_input_var = tk.BooleanVar(value=self._saved_settings.get("pin_input") is True)
 
         self._configure_window()
         self._build_ui(commands=self)
         self._apply_theme()
         self._retranslate()
         self._restore_queue(self._saved_settings.get("queue"))
-        if self.tasks:
-            self.root.after_idle(self._show_queue)
         self._prefill_from_clipboard()
+        if self.tasks and not self.pin_input_var.get() and not self.links_text.get("1.0", "end-1c"):
+            self._set_input_visible(False)
+            self.root.after_idle(self._show_queue)
         self._update_queue_controls()
         self._update_footer_buttons()
         self._poll_after_id = self.root.after(80, self._poll_queue)
@@ -238,7 +240,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.links_text.insert("end", separator + text.rstrip("\r\n"))
         self.links_text.edit_separator()
         self.links_text.see("end")
-        self.links_text.focus_set()
+        self._set_input_visible(True, focus=True)
 
     def _browse_advanced_browser(self) -> None:
         current = self.browser_var.get().strip()
@@ -802,6 +804,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             "shared_folder": self._shared_folder_text(),
             "window": {"width": width, "height": height},
             "next_task_id": self._next_task_id,
+            "pin_input": self.pin_input_var.get(),
             "queue": queue_items,
             "notify_finished": bool(self.notify_finished_var.get()),
             "open_when_finished": bool(self.open_when_finished_var.get()),

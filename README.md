@@ -114,6 +114,9 @@ identifies the interpreter and gives the matching `python -m pip` command.
    and how many lines still need review. Lines without a recognized document
    stay in the box. Edit them or choose **Clear input** to discard the draft.
    A line containing a valid link is accepted even if it includes prose.
+   The editor folds away after a successful addition if no lines need review.
+   **Add links** reopens it with the same undo history. **Keep open** remembers
+   your preference across launches. **Change…** stays beside the shared folder.
 2. Choose a **Shared save folder** for the queue (defaults to your Downloads
    folder). To save a document somewhere else, select it in the queue and click
    **Set folder…**; **Use shared** switches it back to the shared folder.
@@ -194,7 +197,7 @@ were loaded, the application asks before overwriting those newer changes.
 
 Click **Load links…** to import Scribd links from a `.txt` file into the
 **Document links** box (you can then review or edit them before clicking
-**Add to queue**). Use the **Advanced** toggle above the queue to change how
+**Add to queue**). Use **Settings** in the header to change how
 downloads run: **Parallel documents** (default 2), **Workers per document**
 (default 8), **Pages per browser pass** (default 40), an optional **Browser
 path** to `msedge.exe`/`chrome.exe`, and **Keep temporary files** for
@@ -379,7 +382,7 @@ If an older Windows queue file exceeds 4 MiB, copy it and its .bak file to a saf
 
 ## Queue and export behavior
 
-On short screens, scroll the workspace to reach Advanced and the log. The action
+On short screens, scroll the workspace to reach settings and the log. The action
 bar stays visible. Adding another URL for the same document ID skips the new
 entry. Existing duplicate rows in saved queues retain their individual settings.
 When exporting pages, retained child bookmarks move up if a parent was removed.

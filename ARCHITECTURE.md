@@ -33,6 +33,8 @@ The application has no server, account database, telemetry service, or backgroun
 | `packaging/windows/` | PyInstaller GUI/CLI specs, runtime notices, archive builder, and packaged-application smoke tests. |
 | `tests/`, `.github/workflows/` | Network-free regression tests plus cross-platform CI and tested Windows release automation. |
 
+The link editor keeps one Text widget for the session so folding it preserves undo. Only the `pin_input` preference is saved for this panel. Startup opens the editor for an empty queue, a pinned editor or a clipboard suggestion.
+
 ## High-level data flow
 
 ```mermaid

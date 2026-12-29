@@ -53,7 +53,8 @@ class WidgetMixin:
     def _retranslate(self) -> None:
         if not hasattr(self, "tree"):
             return
-        self.title_label.configure(text=t("gui.subtitle"))
+        self.input_toggle_btn.configure(text=self._input_toggle_text())
+        self.input_pin.configure(text=t("gui.input_pin"))
         self.language_label.configure(text=t("gui.language"))
         self.links_heading_label.configure(text=t("gui.links_heading"))
         self.load_links_btn.configure(text=t("gui.load_links"))
@@ -62,7 +63,7 @@ class WidgetMixin:
         self.add_btn.configure(text=t("gui.add_queue"))
         self.links_hint_label.configure(text=t("gui.links_hint"))
         self.shared_folder_label.configure(text=t("gui.shared_folder"))
-        self.browse_btn.configure(text=t("gui.browse"))
+        self.browse_btn.configure(text=t("gui.change"))
         self.set_folder_btn.configure(text=t("gui.set_folder"))
         self.use_shared_btn.configure(text=t("gui.use_shared"))
         self.set_name_btn.configure(text=t("gui.set_name"))
@@ -174,43 +175,17 @@ class WidgetMixin:
 
         # Brand header, language selector, and theme toggle.
         header = ttk.Frame(outer)
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         header.grid_columnconfigure(0, weight=1)
-        brand = ttk.Frame(header)
-        brand.grid(row=0, column=0, sticky="w")
         palette = self._palette()
-        self.brand_icon = tk.Label(
-            brand,
-            text="S",
-            width=2,
-            bg=palette["accent"],
-            fg="#ffffff",
-            font=(FONT_FAMILY, 18, "bold"),
-            padx=3,
-            pady=3,
-        )
-        self._themed.append((self.brand_icon, "brand_icon", ""))
-        self.brand_icon.pack(side="left")
-        title_col = ttk.Frame(brand)
-        title_col.pack(side="left", padx=(14, 0))
-        self._make_label(
-            title_col,
-            APP_NAME,
-            "title",
-            font=(FONT_FAMILY, 21, "bold"),
-        ).pack(anchor="w")
         self.title_label = self._make_label(
-            title_col,
-            t("gui.subtitle"),
-            "muted",
-            font=(FONT_FAMILY, 10),
+            header, APP_NAME, "title", font=(FONT_FAMILY, 13, "bold"), anchor="w", width=1,
         )
-        self.title_label.pack(anchor="w", pady=(3, 0))
-
+        self.title_label.grid(row=0, column=0, sticky="ew")
         controls = ttk.Frame(header)
-        controls.grid(row=0, column=1, sticky="ne", padx=(20, 0))
+        controls.grid(row=0, column=1, sticky="e")
         lang_row = ttk.Frame(controls)
-        lang_row.pack(anchor="e")
+        lang_row.pack(side="left")
         self.language_label = self._make_label(
             lang_row,
             t("gui.language"),
@@ -229,7 +204,7 @@ class WidgetMixin:
         self.language_combo.pack(side="left")
         self.language_combo.bind("<<ComboboxSelected>>", self._on_language_selected)
         toggle = ttk.Frame(controls)
-        toggle.pack(anchor="e", pady=(8, 0))
+        toggle.pack(side="left", padx=12)
         self.theme_canvas = tk.Canvas(
             toggle,
             width=46,
@@ -253,11 +228,40 @@ class WidgetMixin:
         self.theme_canvas.bind("<Return>", self._toggle_theme)
         self.theme_label.bind("<Button-1>", self._toggle_theme)
 
-        # Source links, shared destination, and completion preferences.
-        source_card, source = self._make_card(outer)
+        self.advanced_toggle_btn = ttk.Button(
+            controls, text=self._advanced_toggle_text(), command=commands._toggle_advanced,
+        )
+        self.advanced_toggle_btn.pack(side="left")
+
+        # The destination stays visible when the editor is folded away.
+        source_card, source = self._make_card(outer, padding=(10, 6))
         source_card.grid(row=1, column=0, sticky="ew")
         source.grid_columnconfigure(0, weight=1)
-        links_header = self._card_frame(source)
+        out_row = self._card_frame(source)
+        out_row.grid(row=0, column=0, sticky="ew")
+        out_row.grid_columnconfigure(2, weight=1)
+        self.input_visible = True
+        self.input_toggle_btn = ttk.Button(
+            out_row, text=self._input_toggle_text(), command=self._toggle_input,
+        )
+        self.input_toggle_btn.grid(row=0, column=0, padx=(0, 10))
+        self.shared_folder_label = self._make_label(
+            out_row, t("gui.shared_folder"), "card_heading", font=(FONT_FAMILY, 9, "bold"),
+        )
+        self.shared_folder_label.grid(row=0, column=1, padx=(0, 8))
+        self.shared_entry = ttk.Entry(
+            out_row, textvariable=self.shared_folder_var, font=(FONT_FAMILY, 10), width=10,
+        )
+        self.shared_entry.grid(row=0, column=2, sticky="ew")
+        self.browse_btn = ttk.Button(
+            out_row, text=t("gui.change"), command=commands._browse_shared_folder
+        )
+        self.browse_btn.grid(row=0, column=3, padx=(8, 0))
+
+        self.input_panel = self._card_frame(source)
+        self.input_panel.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+        self.input_panel.grid_columnconfigure(0, weight=1)
+        links_header = self._card_frame(self.input_panel)
         links_header.grid(row=0, column=0, sticky="ew")
         links_header.grid_columnconfigure(0, weight=1)
         self.links_heading_label = self._make_label(
@@ -275,16 +279,23 @@ class WidgetMixin:
         self.clear_draft_btn = ttk.Button(
             links_header, text=t("gui.clear_draft"), command=commands._clear_draft
         )
-        self.clear_draft_btn.grid(row=0, column=1, padx=(0, 6))
-        self.load_links_btn.grid(row=0, column=2, sticky="e")
+        self.input_pin = tk.Checkbutton(
+            links_header, text=t("gui.input_pin"), variable=self.pin_input_var,
+            font=(FONT_FAMILY, 9), bd=0, cursor="hand2",
+        )
+        self._themed.append((self.input_pin, "checkbutton", "card"))
+        self.input_pin.grid(row=0, column=1, padx=(0, 10))
+        self.clear_draft_btn.grid(row=0, column=2, padx=(0, 6))
+        self.load_links_btn.grid(row=0, column=3, sticky="e")
 
-        links_row = self._card_frame(source)
+        links_row = self._card_frame(self.input_panel)
         links_row.grid(row=1, column=0, sticky="ew", pady=(8, 5))
         links_row.grid_columnconfigure(0, weight=1)
         self.links_text = tk.Text(
             links_row,
-            height=2,
-            wrap="none",
+            height=3,
+            width=1,
+            wrap="char",
             font=(FONT_FAMILY, 10),
             bg=palette["entry_bg"],
             fg=palette["entry_fg"],
@@ -301,11 +312,14 @@ class WidgetMixin:
             undo=True,
         )
         self._themed.append((self.links_text, "links_text", ""))
-        self.links_text.grid(row=0, column=0, sticky="ew")
+        self.links_text.grid(row=0, column=0, sticky="nsew")
+        self.links_scroll = ttk.Scrollbar(links_row, command=self.links_text.yview)
+        self.links_scroll.grid(row=0, column=1, sticky="ns")
+        self.links_text.configure(yscrollcommand=self.links_scroll.set)
         self.links_text.bind("<Control-Return>", self._on_links_ctrl_enter)
         self.links_text.bind("<<Modified>>", self._draft_changed)
         links_btns = self._card_frame(links_row)
-        links_btns.grid(row=0, column=1, sticky="n", padx=(10, 0))
+        links_btns.grid(row=0, column=2, sticky="n", padx=(10, 0))
         self.paste_btn = ttk.Button(
             links_btns, text=t("gui.paste"), width=15, command=commands._paste_links
         )
@@ -318,7 +332,7 @@ class WidgetMixin:
         )
         self.add_btn.pack(fill="x", pady=(7, 0))
         self.links_hint_label = self._make_label(
-            source,
+            self.input_panel,
             t("gui.links_hint"),
             "card_muted",
             font=(FONT_FAMILY, 9),
@@ -333,27 +347,8 @@ class WidgetMixin:
             ),
         )
 
-        self.shared_folder_label = self._make_label(
-            source,
-            t("gui.shared_folder"),
-            "card_heading",
-            font=(FONT_FAMILY, 9, "bold"),
-        )
-        self.shared_folder_label.grid(row=3, column=0, sticky="w", pady=(12, 0))
-        out_row = self._card_frame(source)
-        out_row.grid(row=4, column=0, sticky="ew", pady=(5, 0))
-        out_row.grid_columnconfigure(0, weight=1)
-        self.shared_entry = ttk.Entry(
-            out_row, textvariable=self.shared_folder_var, font=(FONT_FAMILY, 10)
-        )
-        self.shared_entry.grid(row=0, column=0, sticky="ew")
-        self.browse_btn = ttk.Button(
-            out_row, text=t("gui.browse"), width=10, command=commands._browse_shared_folder
-        )
-        self.browse_btn.grid(row=0, column=1, padx=(8, 0))
-
         completion_opts = self._card_frame(source)
-        completion_opts.grid(row=5, column=0, sticky="w", pady=(10, 0))
+        completion_opts.grid(row=2, column=0, sticky="w", pady=(4, 0))
         check_style = {
             "variable": self.notify_finished_var,
             "font": (FONT_FAMILY, 9),
@@ -465,12 +460,6 @@ class WidgetMixin:
             command=commands._restart_cancelled,
         )
         self.restart_cancelled_btn.pack(side="left", padx=(6, 0))
-        self.advanced_toggle_btn = ttk.Button(
-            maintenance_tools,
-            text=self._advanced_toggle_text(),
-            command=commands._toggle_advanced,
-        )
-        self.advanced_toggle_btn.pack(side="left", padx=(6, 0))
 
         self.advanced_frame = self._card_frame(queue_body)
         self.advanced_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
@@ -890,6 +879,30 @@ class WidgetMixin:
     def _set_progress(self, percent: float, message: str) -> None:
         self._show_processed(percent)
         self._set_status_text(message)
+
+    def _input_toggle_text(self) -> str:
+        return t("gui.input_toggle") + (" ▾" if self.input_visible else " ▸")
+
+    def _toggle_input(self) -> None:
+        self._set_input_visible(not self.input_visible, focus=True)
+
+    def _set_input_visible(self, visible: bool, *, focus: bool = False) -> None:
+        self.input_visible = visible
+        if visible:
+            self.input_panel.grid()
+            if focus:
+                self.workspace_view.yview_moveto(0)
+                self.links_text.focus_set()
+        else:
+            self.input_panel.grid_remove()
+            # Finish reflow before positioning the queue against the shorter editor.
+            self.root.update_idletasks()
+            self.workspace_view.yview_moveto(0)
+            if focus:
+                self.tree.focus_set()
+                self.root.after_idle(self._show_queue)
+        self.input_toggle_btn.configure(text=self._input_toggle_text())
+        self.root.after_idle(self._arrange_workspace)
 
     def _advanced_toggle_text(self) -> str:
         arrow = " ▾" if self.advanced_visible else " ▸"

@@ -32,7 +32,14 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
             app = gui.ScribdDownloaderGUI(root)
         assert str(app.download_btn.cget("state")) == "disabled"
         app.links_text.insert("1.0", "123\n456\n123")
+        assert app.input_visible
         assert app._add_links_from_box() == 2
+        assert not app.input_visible and not app.input_panel.winfo_manager()
+        app.input_toggle_btn.invoke()
+        app.links_text.edit_undo()
+        assert app.links_text.get("1.0", "end-1c") == "123\n456\n123"
+        app.links_text.edit_redo()
+        app.input_pin.invoke()
         app.tree.selection_set("1")
         assert app._selected_tasks() == [app.tasks[0]]
         app._set_busy(True)
@@ -69,6 +76,7 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
             app._load_links()
         app._on_links_ctrl_enter()
         assert app.links_text.get("1.0", "end-1c") == "bad link"
+        assert app.input_visible and app.input_panel.winfo_manager()
         assert app.status_label.cget("text") == i18n.t(
             "gui.import_summary", added=1, duplicates=2, rejected=1
         )
@@ -91,6 +99,7 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
         saved = json.loads(config.read_text(encoding="utf-8"))
         assert saved["language"] == "fr" and saved["theme"] == "light"
         assert len(saved["queue"]) == 3
+        assert saved["pin_input"] is True
     finally:
         i18n.set_language(previous)
         try:
@@ -120,6 +129,43 @@ def _run_tk_case(case, *args):
     result.check_returncode()
 
 
+@pytest.mark.parametrize("pin,clipboard,visible", [
+    (False, "", False), (True, "", True), (False, "https://scribd.com/doc/987", True),
+])
+def test_restored_input(tmp_path, pin, clipboard, visible):
+    _run_tk_case("_check_restored_input", tmp_path, int(pin), clipboard, int(visible))
+
+
+def _check_restored_input(directory, pin, clipboard, visible):
+    config = Path(directory) / "settings.json"
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    config.write_text(json.dumps({"pin_input": bool(int(pin)), "queue": [{"url": "123"}]}))
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    root.withdraw()
+    try:
+        with mock.patch.object(root, "clipboard_get", return_value=clipboard):
+            app = gui.ScribdDownloaderGUI(root)
+        assert app.input_visible == bool(int(visible))
+        assert app.pin_input_var.get() == bool(int(pin))
+        if not app.input_visible:
+            app.input_toggle_btn.invoke()
+        app._append_draft("456")
+        draft = app.links_text.get("1.0", "end-1c")
+        app.input_toggle_btn.invoke()
+        app.input_toggle_btn.invoke()
+        assert app.links_text.get("1.0", "end-1c") == draft
+        app._add_links_clicked()
+        assert app.input_visible == bool(int(pin))
+        assert len(app.tasks) == 2 + bool(clipboard)
+    finally:
+        root.destroy()
+
+
 def _check_workspace(directory, language, theme, dpi):
     config = Path(directory) / "config.json"
     config.write_text(json.dumps({"window": {"width": 3000, "height": 2000}}))
@@ -143,8 +189,16 @@ def _check_workspace(directory, language, theme, dpi):
         assert root.winfo_height() <= 688 and root.winfo_width() <= 1000
         app.set_language(language)
         app.set_theme(theme)
+        root.update()
+        assert app.links_scroll.winfo_ismapped()
         app.links_text.insert("1.0", "123")
         app._add_links_from_box()
+        root.update()
+        assert app.shared_entry.winfo_ismapped() and not app.links_text.winfo_ismapped()
+        app.input_toggle_btn.invoke()
+        root.update()
+        assert app.links_text.winfo_ismapped()
+        app.input_toggle_btn.invoke()
         app.tree.selection_set("1")
         view = app.workspace_view
         for width, height in ((1000, 688), (1100, 900), (1400, 1000), (1000, 688)):
@@ -168,7 +222,9 @@ def _check_workspace(directory, language, theme, dpi):
                     top = button.winfo_rooty() - root.winfo_rooty()
                     assert button.winfo_ismapped()
                     assert 0 <= left < left + button.winfo_width() <= width
-                    assert 0 <= top < top + button.winfo_height() <= height
+                    assert 0 <= top < top + button.winfo_height() <= height, (
+                        button.cget("text"), top, button.winfo_height(), height, view.yview()
+                    )
         view.yview_moveto(1)
         root.update()
         assert app.log_scroll.winfo_ismapped()

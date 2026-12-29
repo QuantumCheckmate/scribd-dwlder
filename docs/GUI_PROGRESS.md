@@ -17,8 +17,8 @@
 | A07 | Show processed work and live outcome counts | Done | 0b3bba1 |
 | A08 | Verify the reliability checkpoint | Done | 45e9782 |
 | A08a | Isolate the Tk lifecycle fixture | Done | ec25e6e |
-| B01 | Separate queue presentation from task identity | Done | — |
-| B02 | Collapse input after successful intake | Pending | — |
+| B01 | Separate queue presentation from task identity | Done | e4a3133 |
+| B02 | Collapse input after successful intake | Done | — |
 | B03 | Allocate space to the queue and resize Activity | Pending | — |
 | B04 | Make row details and selection actions visible | Pending | — |
 | B05 | Improve contrast and stage readability | Pending | — |
@@ -107,3 +107,9 @@
 - [A08a CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52414381500) passed all seven jobs, including both Windows versions, macOS and required Linux Tk. Confirmed the remote branch matched ec25e6e.
 - Queue presentation now keeps task identity and canonical order independent of translated names, decoded slugs and shortened folders. Saved filenames take priority even for legacy links. Shared destinations no longer need a table refresh on every keystroke. D08 still needs measurements.
 - Windows source and extracted runs each passed 423 tests and 144 subtests. Real widgets exercised column order, French labels, overrides, resets and restoration. Ruff, mypy, wheel, installed CLI and 78% coverage passed.
+
+### B02 · Foldable input · December 29, 2026
+
+- [B01 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52415112594) passed all seven jobs on the verified remote revision.
+- The compact header holds Settings, language and theme. Add links folds the editor without replacing its text widget. Clean additions fold it automatically unless pinned. The shared destination remains editable. Rejected text, clipboard suggestions and imported drafts stay visible.
+- A German 144 DPI test caught premature scrolling on editor collapse. Finish geometry updates before revealing the table. Nine Tk cases passed, including restored and pinned editors, undo and mixed input. Windows source and extracted runs each passed 426 tests and 144 subtests. Ruff, mypy, 78% coverage, wheel and installed CLI passed.

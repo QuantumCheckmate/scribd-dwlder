@@ -1,6 +1,9 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.input_toggle": "Adaugă linkuri",
+    "gui.input_pin": "Menține deschis",
+    "gui.change": "Schimbă…",
     "gui.col_id": "ID document",
     "gui.document_id": "Document {id}",
     "gui.shared_short": "Comun",
@@ -250,13 +253,9 @@ TRANSLATIONS = {
     "gui.language": "Limbă:",
     "gui.import_summary": "Adăugate: {added} · Duplicate: {duplicates} · Rânduri de verificat: {rejected}",
     "gui.clear_draft": "Șterge textul",
-    "gui.subtitle": (
-        "Lipește unul sau mai multe linkuri Scribd și salvează-le ca PDF-uri "
-        "de înaltă calitate."
-    ),
     "gui.theme_dark": "Temă întunecată",
     "gui.theme_light": "Temă deschisă",
-    "gui.links_heading": "Linkuri documente (unul sau mai multe)",
+    "gui.links_heading": "Linkuri",
     "gui.load_links": "Încarcă linkuri…",
     "gui.load_links_title": "Alege un fișier text cu linkuri Scribd",
     "gui.file_read_error": (
@@ -264,7 +263,7 @@ TRANSLATIONS = {
     ),
     "gui.file_no_links": "Nu s-au găsit linkuri Scribd în {name}.",
     "gui.links_loaded_log": "S-au încărcat {count} link(uri) din {name}.",
-    "gui.advanced": "Avansat",
+    "gui.advanced": "Setări",
     "gui.advanced_parallel": "Documente paralele",
     "gui.advanced_workers": "Fire de lucru per document",
     "gui.advanced_batch": "Pagini per trecere a browserului",
@@ -273,7 +272,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Păstrează fișierele temporare",
     "gui.paste": "Lipește",
     "gui.add_queue": "Adaugă în coadă",
-    "gui.links_hint": "Lipește linkuri sau introdu câte un ID numeric pe rând · Ctrl+Enter pentru a adăuga",
+    "gui.links_hint": "scribd.com/doc/123456 sau un ID numeric pe rând · Ctrl+Enter pentru a adăuga",
     "gui.shared_folder": "Dosar de salvare comun",
     "gui.browse": "Răsfoiește…",
     "gui.set_folder": "Dosar…",

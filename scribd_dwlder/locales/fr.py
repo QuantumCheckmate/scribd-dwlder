@@ -1,6 +1,9 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.input_toggle": "Ajouter des liens",
+    "gui.input_pin": "Garder ouvert",
+    "gui.change": "Modifier…",
     "gui.col_id": "ID document",
     "gui.document_id": "Document {id}",
     "gui.shared_short": "Partagé",
@@ -250,13 +253,9 @@ TRANSLATIONS = {
     "gui.language": "Langue :",
     "gui.import_summary": "Ajouts : {added} · Doublons : {duplicates} · Lignes à vérifier : {rejected}",
     "gui.clear_draft": "Effacer la saisie",
-    "gui.subtitle": (
-        "Collez un ou plusieurs liens Scribd et enregistrez-les en PDF de "
-        "haute qualité."
-    ),
     "gui.theme_dark": "Thème sombre",
     "gui.theme_light": "Thème clair",
-    "gui.links_heading": "Liens des documents (un ou plusieurs)",
+    "gui.links_heading": "Liens",
     "gui.load_links": "Charger des liens…",
     "gui.load_links_title": (
         "Choisissez un fichier texte contenant des liens Scribd"
@@ -266,7 +265,7 @@ TRANSLATIONS = {
     ),
     "gui.file_no_links": "Aucun lien Scribd trouvé dans {name}.",
     "gui.links_loaded_log": "{count} lien(s) chargé(s) depuis {name}.",
-    "gui.advanced": "Avancé",
+    "gui.advanced": "Paramètres",
     "gui.advanced_parallel": "Documents en parallèle",
     "gui.advanced_workers": "Tâches par document",
     "gui.advanced_batch": "Pages par lot du navigateur",
@@ -275,7 +274,7 @@ TRANSLATIONS = {
     "gui.advanced_keep_temp": "Conserver les fichiers temporaires",
     "gui.paste": "Coller",
     "gui.add_queue": "Ajouter à la file",
-    "gui.links_hint": "Collez des liens ou saisissez un identifiant numérique par ligne · Ctrl+Entrée pour ajouter",
+    "gui.links_hint": "scribd.com/doc/123456 ou un identifiant numérique par ligne · Ctrl+Entrée pour ajouter",
     "gui.shared_folder": "Dossier d’enregistrement partagé",
     "gui.browse": "Parcourir…",
     "gui.set_folder": "Dossier…",
