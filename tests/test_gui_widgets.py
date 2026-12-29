@@ -292,6 +292,86 @@ def _check_keyboard(directory):
         root.destroy()
 
 
+def test_failure_recovery(tmp_path):
+    _run_tk_case("_check_repair", tmp_path)
+
+
+def _check_repair(directory):
+    config = Path(directory) / "settings.json"
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    config.write_text(json.dumps({"queue": [
+        {"id": 19, "url": "101", "status": "Failed", "error": "Stored failure\nfull reason",
+         "progress": 57, "custom_name": "Notes", "custom_dir": directory},
+        {"id": 27, "url": "102"},
+    ]}))
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"), mock.patch.object(
+            root, "winfo_fpixels", return_value=144
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+        root.update()
+        _, top, _, height = app.tree.bbox("19")
+        app._on_tree_double_click(mock.Mock(y=top + height // 2))
+        root.update()
+        details = app.details
+        failed, other = app.tasks
+        assert failed.error in details.text.get("1.0", "end")
+        app.tree.selection_set("27")
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            root.update()
+            for key in ("copy_failure", "edit_link", "repair_folder", "retry_one"):
+                button = details.buttons[key]
+                assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth()
+                assert button.cget("text") == i18n.t("gui." + key)
+        with mock.patch.object(details.window, "clipboard_clear"), mock.patch.object(
+            details.window, "clipboard_append"
+        ) as copy, mock.patch.object(gui.messagebox, "showerror") as error:
+            details.buttons["copy_failure"].invoke()
+            copy.assert_called_once_with(failed.error)
+            copy.side_effect = gui.tk.TclError("clipboard busy")
+            details.buttons["copy_failure"].invoke()
+            error.assert_called_once()
+        before = app.queue_state.to_records()
+        with mock.patch.object(gui.simpledialog, "askstring", side_effect=[
+            "not a link", "https://fr.scribd.com/doc/102", None,
+        ]), mock.patch.object(gui.messagebox, "showerror") as error:
+            for _ in range(3):
+                details.buttons["edit_link"].invoke()
+            assert error.call_count == 2
+            assert app.queue_state.to_records() == before
+        app.item_cancel_events = {27: threading.Event()}
+        app.run_task_ids = [19, 27]
+        app._set_busy(True)
+        target = Path(directory) / "other"
+        with mock.patch.object(gui.simpledialog, "askstring", return_value="303"), mock.patch.object(
+            gui.filedialog, "askdirectory", return_value=str(target)
+        ), mock.patch.object(app, "_start_tasks") as start:
+            details.buttons["edit_link"].invoke()
+            assert failed.custom_dir == directory and failed.url.endswith("/303")
+            details.buttons["repair_folder"].invoke()
+            assert failed.progress == 0 and failed.custom_name == "Notes"
+            assert failed.custom_dir == str(target) and failed.status == "Failed" and failed.error
+            assert app.tree.get_children() == ("19", "27")
+            assert app.queue_state.to_records()[1] == before[1]
+            assert app.run_task_ids == [19, 27] and not app.item_cancel_events[27].is_set()
+            details.buttons["retry_one"].invoke()
+            start.assert_not_called()
+            app._finalize_running_tasks()
+            app._set_busy(False)
+            details.buttons["retry_one"].invoke()
+            start.assert_called_once_with([failed])
+            assert app._selected_tasks() == [other]
+    finally:
+        root.destroy()
+
+
 def test_selection_actions_and_details(tmp_path):
     _run_tk_case("_check_details", tmp_path)
 

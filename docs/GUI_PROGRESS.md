@@ -26,8 +26,8 @@
 | B06 | Reflow translated labels at different scales | Done | 0bebf5f |
 | B07 | Support complete keyboard workflows | Done | 66128ec |
 | B08 | Check the workspace across language and display settings | Done | ed4a03f |
-| B08a | Establish focus after mapping the Xvfb client | Done | — |
-| C01 | Repair failures in place | Pending | — |
+| B08a | Establish focus after mapping the Xvfb client | Done | 29972f5 |
+| C01 | Repair failures in place | Done | — |
 | C02 | Distinguish missing files from runnable jobs | Pending | — |
 | C03 | Undo queue cleanup | Pending | — |
 | C04 | Notify without blocking completion | Pending | — |
@@ -176,3 +176,9 @@
 
 - [B08 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52430605182) passed six jobs. Xvfb reported no focused widget after moving the first client at each DPI. Set focus after mapping each geometry. Still assert focus, selection and visible row before, during and after opening Settings. The full 96-case Windows matrix, Ruff and mypy passed with the fixture change.
 - Repeated the internal Windows build and all smoke checks on ed4a03f. Both themes and the CLI passed from the build and the extracted ZIP. Revision and SHA-256 verified (5acca4463adf09fdda9abb860652145c6b03f314b86d2d32851d4baddbf29995). Removed the disposable candidate.
+
+### C01 · Repair failures in place · December 29, 2026
+
+- [B08a Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52432817692) passed all seven jobs, including the Linux display matrix. GitHub lists v1.3.1 as latest. A08 deferred the proposed 1.3.2 patch because A06 changed GUI download defaults. B08a marks the A+B checkpoint for 1.4.0. The previous smoke builds still carried the 1.3.1 version and were discarded.
+- Enter or double-click a failure to inspect and copy its last error, correct the link or folder and retry just that document. Edits keep the row and previous error through restart. They never start work automatically. A retry waits for idle. Tests cover rejection of invalid or duplicate IDs, clipboard errors, changed selection, active work and button fit in four languages at 144 DPI.
+- Windows source under coverage passed at 76%. The extracted suite passed 438 tests and 144 subtests. Ruff, mypy, wheel installation and CLI checks passed.

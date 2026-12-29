@@ -145,12 +145,12 @@ identifies the interpreter and gives the matching `python -m pip` command.
    the run is accounted for, including failures and cancellations. Check the
    saved count for successful PDFs. Active and waiting counts cover only this run.
 4. Double-click a finished item to open its PDF, or use **Open PDF** /
-   **Open Folder** for the selected item. Double-clicking an item that is not
-   finished opens the folder chooser for it. Right-click any queue row for a
+   **Open Folder** for the selected item. Double-click a failed row for Details
+   or a waiting row for its folder. Right-click any queue row for a
    menu with download, folder, name and remove actions.
    With the table focused, press **Shift+F10** or **Menu** for the same
    commands, including export and cancellation. **Enter** opens the saved PDF
-   or the folder chooser for one editable row. **F2** edits the output name
+   or performs the same action as a double-click. **F2** edits the output name
    and **Space** toggles the focused row. **Delete** removes selected rows
    from the queue. In the link editor,
    **Enter** inserts a line break and **Tab** or **Shift+Tab** leaves the field.
@@ -160,6 +160,11 @@ identifies the interpreter and gives the matching `python -m pip` command.
    With several rows selected, the action bar shows eligible counts. For example,
    two saved files and three queued rows offer **Merge… (2)** and **Download Selected (3)**.
    Select just one row to open a file or folder.
+6. Double-click a failed row to read its last error, even after restarting.
+   **Copy error**, **Edit link** and **Change folder** apply to the document
+   shown in Details. Correcting a link keeps its name and position. You can
+   edit a failed row while other documents finish. Choose **Retry this item**
+   once the queue is idle. Edits alone never start a download.
 
 Each row updates as soon as its document finishes. You can open a saved PDF
 with **Open PDF** or by double-clicking its row while other downloads continue.

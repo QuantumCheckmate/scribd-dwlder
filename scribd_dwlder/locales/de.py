@@ -1,6 +1,14 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.copy_failure": "Fehler kopieren",
+    "gui.edit_link": "Link ändern…",
+    "gui.repair_folder": "Ordner ändern…",
+    "gui.retry_one": "Erneut versuchen",
+    "gui.repair_duplicate": "Dokument {id} steht bereits in der Warteschlange.",
+    "gui.retry_hint": "Änderungen gelten für den nächsten Versuch. Nach Abschluss der Warteschlange erneut versuchen.",
+    "gui.last_error": "Letzter Fehler · {reason}",
+    "gui.repair_prompt": "Scribd-Link oder numerische ID",
     "gui.stage_pages": "Seitendaten",
     "gui.stage_fonts": "Schriften",
     "gui.stage_images": "Bilder",

@@ -1,6 +1,14 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.copy_failure": "Copy error",
+    "gui.edit_link": "Edit link…",
+    "gui.repair_folder": "Change folder…",
+    "gui.retry_one": "Retry this item",
+    "gui.repair_duplicate": "Document {id} is already in the queue.",
+    "gui.retry_hint": "Edits apply to the next attempt. Retry when the queue is idle.",
+    "gui.last_error": "Last error · {reason}",
+    "gui.repair_prompt": "Scribd link or numeric ID",
     "gui.stage_pages": "Page data",
     "gui.stage_fonts": "Fonts",
     "gui.stage_images": "Images",

@@ -380,6 +380,8 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             task = selected[0]
             if task.status == "Done" and task.result_path:
                 self._open_task_pdf(task)
+            elif task.status == "Failed":
+                self._show_details()
             elif not self.busy:
                 self._set_selected_folder()
             else:
@@ -529,6 +531,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.tree.focus_set()
         if not folder:
             return
+        self._apply_folder(selected, folder)
+
+    def _apply_folder(self, selected: list[QueueTask], folder: str) -> None:
         folder = str(Path(folder))
         shared_norm = os.path.normcase(os.path.abspath(self._shared_folder_text()))
         chosen_norm = os.path.normcase(os.path.abspath(folder))

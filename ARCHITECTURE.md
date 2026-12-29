@@ -17,7 +17,7 @@ The application has no server, account database, telemetry service, or backgroun
 | gui/application.py | Window lifetime, preferences, dialogs, polling timer and final close. |
 | gui/widgets.py and gui/themes.py | Responsive layout, commands, palettes, platform fonts and translated labels. |
 | gui/layout.py | Measures translated table headings, stages and row heights using the active Tk fonts. Groups controls by their requested widths. |
-| gui/details.py | One modeless inspector bound to a task and its stable queue ID. The Tk thread refreshes it on row or preference changes and closes it on removal. |
+| gui/details.py | One modeless inspector bound to a task and its stable queue ID. Failed rows can be corrected after their worker result arrives. The last error and failed state remain until explicit retry. Dialogs recheck identity after nested event loops. |
 | gui/presentation.py | Pure queue labels, shortening and download eligibility in model order. Shared rows use a translated label so typing a destination never repaints the queue. |
 | Queue keyboard actions | Bound to the table so text fields keep editing keys. Enter and double-click share one action. Focus can move independently of selection after removal. |
 | gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. Workers load the download and PDF libraries on demand. |

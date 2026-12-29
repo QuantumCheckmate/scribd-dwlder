@@ -1,6 +1,14 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.copy_failure": "Copiază eroarea",
+    "gui.edit_link": "Editează linkul…",
+    "gui.repair_folder": "Schimbă folderul…",
+    "gui.retry_one": "Reîncearcă acest document",
+    "gui.repair_duplicate": "Documentul {id} este deja în coadă.",
+    "gui.retry_hint": "Modificările se aplică la următoarea încercare. Reîncearcă după încheierea descărcărilor.",
+    "gui.last_error": "Ultima eroare · {reason}",
+    "gui.repair_prompt": "Link Scribd sau ID numeric",
     "gui.stage_pages": "Date pagini",
     "gui.stage_fonts": "Fonturi",
     "gui.stage_images": "Imagini",

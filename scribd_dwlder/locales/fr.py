@@ -1,6 +1,14 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.copy_failure": "Copier l’erreur",
+    "gui.edit_link": "Modifier le lien…",
+    "gui.repair_folder": "Changer de dossier…",
+    "gui.retry_one": "Réessayer ce document",
+    "gui.repair_duplicate": "Le document {id} est déjà dans la file.",
+    "gui.retry_hint": "Les modifications s’appliqueront au prochain essai. Réessayez quand la file sera inactive.",
+    "gui.last_error": "Dernière erreur · {reason}",
+    "gui.repair_prompt": "Lien Scribd ou identifiant numérique",
     "gui.stage_pages": "Pages",
     "gui.stage_fonts": "Polices",
     "gui.stage_images": "Images",

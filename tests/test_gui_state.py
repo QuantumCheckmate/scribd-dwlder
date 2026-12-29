@@ -19,6 +19,31 @@ from scribd_dwlder.gui_state import (
 
 
 class QueueStateTests(unittest.TestCase):
+    def test_corrected_failure_survives_restart_without_joining_pending_work(self):
+        from scribd_dwlder.gui.presentation import download_targets
+        from scribd_dwlder.models import DownloadError
+
+        state = QueueState()
+        pending = state.add("https://fr.scribd.com/doc/887")
+        failed = state.add("bad saved link", "archive", "Chapter")
+        failed.status, failed.error, failed.progress = "Failed", "last attempt", 76
+        before = state.to_records()
+        for bad in ("", "two words", "887", "https://de.scribd.com/document/887"):
+            with self.assertRaises(DownloadError):
+                state.correct_failed_link(failed, bad)
+            self.assertEqual(state.to_records(), before)
+        with self.assertRaises(ValueError):
+            state.correct_failed_link(pending, "123")
+        state.correct_failed_link(failed, "303")
+        self.assertEqual(download_targets(state.tasks), [pending])
+        restored = QueueState()
+        for record in state.to_records():
+            restored.restore_record(record)
+        self.assertEqual(state.to_records(), restored.to_records())
+        self.assertEqual(restored.tasks[1].progress, 0)
+        self.assertEqual(restored.tasks[1].error, "last attempt")
+        self.assertEqual(restored.tasks[1].url, "https://www.scribd.com/document/303")
+
     def test_add_remove_and_clear_keep_indexes_consistent(self) -> None:
         state = QueueState()
         first = state.add("one")

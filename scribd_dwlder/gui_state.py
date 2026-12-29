@@ -98,14 +98,27 @@ class QueueState:
         highest_id = max(rebuilt, default=0)
         self.next_task_id = max(self.next_task_id, highest_id + 1)
 
-    def document_ids(self) -> set[str]:
+    def document_ids(self, *, exclude: QueueTask | None = None) -> set[str]:
         ids = set()
         for task in self.tasks:
+            if task is exclude:
+                continue
             try:
                 ids.add(normalize_scribd_url(task.url)[1])
             except DownloadError:
                 continue
         return ids
+
+    def correct_failed_link(self, task: QueueTask, value: str) -> None:
+        """Update the next attempt while retaining the previous failure for review."""
+        if self.task_by_id.get(task.id) is not task or task.status != "Failed":
+            raise ValueError("Expected a failed queue item")
+        url, number = normalize_scribd_url(value)
+        if number in self.document_ids(exclude=task):
+            raise DownloadError(t("gui.repair_duplicate", id=number))
+        task.url = url
+        task.progress = 0.0
+        task.message = ""
 
     def restore_record(self, record: object) -> QueueTask | None:
         """Restore an independent saved row, including historical duplicates."""

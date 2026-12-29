@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..i18n import t
-from ..models import APP_NAME
+from ..models import APP_NAME, DownloadError
 from .layout import bind_text_traversal
 from .presentation import document_label
 from .themes import FONT_FAMILY
@@ -25,7 +25,7 @@ class DetailsWindow:
         panel.columnconfigure(0, weight=1)
         panel.rowconfigure(0, weight=1)
         self.text = tk.Text(
-            panel, width=58, height=15, wrap="word", font=(FONT_FAMILY, 10),
+            panel, width=54, height=11, wrap="word", font=(FONT_FAMILY, 10),
             padx=10, pady=8, spacing3=3, takefocus=True,
         )
         self.text.grid(row=0, column=0, sticky="nsew")
@@ -36,16 +36,19 @@ class DetailsWindow:
         actions = ttk.Frame(panel)
         actions.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         self.buttons = {}
-        for i, (key, command) in enumerate((
+        actions.columnconfigure((0, 1), weight=1)
+        for key, command in (
             ("copy_link", lambda: self._copy(task.url)),
             ("copy_path", lambda: self._copy(str(task.result_path)) if task.result_path else None),
             ("reveal", self._reveal),
             ("open_pdf", lambda: app._open_task_pdf(task)),
+            ("copy_failure", lambda: self._copy(task.error or "")),
+            ("edit_link", self._edit_link),
+            ("repair_folder", self._change_folder),
+            ("retry_one", self._retry),
             ("close_details", self.close),
-        )):
-            button = self.buttons[key] = ttk.Button(actions, command=command)
-            button.grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
-            actions.columnconfigure(i % 3, weight=1)
+        ):
+            self.buttons[key] = ttk.Button(actions, command=command)
         self.refresh()
         self.text.focus_set()
 
@@ -55,6 +58,43 @@ class DetailsWindow:
             self.window.clipboard_append(value)
         except tk.TclError as exc:
             messagebox.showerror(APP_NAME, t("gui.copy_error", error=exc), parent=self.window)
+
+    def _can_repair(self):
+        return (self.app.task_by_id.get(self.task.id) is self.task
+                and self.task.status == "Failed" and not self.app._closing
+                and self.task.id not in self.app.item_cancel_events)
+
+    def _edit_link(self):
+        if not self._can_repair():
+            return
+        value = simpledialog.askstring(
+            t("gui.edit_link"), t("gui.repair_prompt"), initialvalue=self.task.url, parent=self.window,
+        )
+        if value is None or not self._can_repair():
+            return
+        try:
+            self.app.queue_state.correct_failed_link(self.task, value)
+        except DownloadError as exc:
+            messagebox.showerror(APP_NAME, str(exc), parent=self.window)
+            return
+        self.app._refresh_task_row(self.task)
+        self.app._update_queue_controls()
+
+    def _change_folder(self):
+        if not self._can_repair():
+            return
+        folder = filedialog.askdirectory(
+            parent=self.window, title=t("gui.folder_title_one"),
+            initialdir=self.task.custom_dir or self.app._shared_folder_text(),
+        )
+        if folder and self._can_repair():
+            self.task.progress = 0.0
+            self.app._apply_folder([self.task], folder)
+
+    def _retry(self):
+        if self._can_repair() and not self.app.busy and not self.app._pdf_operation_busy:
+            self.text.focus_set()
+            self.app._start_tasks([self.task])
 
     def _reveal(self):
         path = self.task.result_path
@@ -79,8 +119,26 @@ class DetailsWindow:
         for key, button in self.buttons.items():
             button.configure(text=t("gui." + key))
         path = task.result_path
+        failed = task.status == "Failed"
+        visible = ["copy_link"]
+        if failed:
+            visible.extend(("copy_failure", "edit_link", "repair_folder", "retry_one"))
+        elif path:
+            visible.extend(("copy_path", "reveal", "open_pdf"))
+        visible.append("close_details")
+        for key, button in self.buttons.items():
+            if key in visible:
+                i = visible.index(key)
+                button.grid(row=i // 2, column=i % 2, padx=3, pady=3, sticky="ew")
+            else:
+                button.grid_remove()
         for key in ("open_pdf", "reveal", "copy_path"):
             self.buttons[key].state(["!disabled" if path else "disabled"])
+        self.buttons["copy_failure"].state(["!disabled" if task.error else "disabled"])
+        for key in ("edit_link", "repair_folder"):
+            self.buttons[key].state(["!disabled" if self._can_repair() else "disabled"])
+        can_retry = self._can_repair() and not app.busy and not app._pdf_operation_busy
+        self.buttons["retry_one"].state(["!disabled" if can_retry else "disabled"])
         name, number = document_label(task)
         directory = str(path.parent) if path else task.custom_dir or app._shared_folder_text()
         stage = app.tree.set(str(task.id), "status")
@@ -91,7 +149,10 @@ class DetailsWindow:
             f"{t('gui.col_status')} · {stage}  {progress}",
         ]
         reason = task.error or task.message
-        if reason and reason not in (stage, task.status):
+        if failed:
+            lines.append(t("gui.last_error", reason=task.error or t("gui.unknown_error")))
+            lines.append(t("gui.retry_hint"))
+        elif reason and reason not in (stage, task.status):
             lines.append(reason)
         if path:
             lines.append(t("gui.file_stats", pages=task.page_count, size=task.size_mb))
