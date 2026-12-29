@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 
 from ..i18n import t
 from ..models import APP_NAME
+from .layout import bind_text_traversal
 from .presentation import document_label
 from .themes import FONT_FAMILY
 
@@ -28,8 +29,7 @@ class DetailsWindow:
             padx=10, pady=8, spacing3=3, takefocus=True,
         )
         self.text.grid(row=0, column=0, sticky="nsew")
-        self.text.bind("<Tab>", lambda e: self._focus(self.text.tk_focusNext()))
-        self.text.bind("<Shift-Tab>", lambda e: self._focus(self.text.tk_focusPrev()))
+        bind_text_traversal(self.text)
         scrollbar = ttk.Scrollbar(panel, command=self.text.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
         self.text.configure(yscrollcommand=scrollbar.set)
@@ -48,11 +48,6 @@ class DetailsWindow:
             actions.columnconfigure(i % 3, weight=1)
         self.refresh()
         self.text.focus_set()
-
-    @staticmethod
-    def _focus(widget):
-        widget.focus_set()
-        return "break"
 
     def _copy(self, value):
         try:

@@ -148,6 +148,12 @@ identifies the interpreter and gives the matching `python -m pip` command.
    **Open Folder** for the selected item. Double-clicking an item that is not
    finished opens the folder chooser for it. Right-click any queue row for a
    menu with download, folder, name and remove actions.
+   With the table focused, press **Shift+F10** or **Menu** for the same
+   commands, including export and cancellation. **Enter** opens the saved PDF
+   or the folder chooser for one editable row. **F2** edits the output name
+   and **Space** toggles the focused row. **Delete** removes selected rows
+   from the queue. In the link editor,
+   **Enter** inserts a line break and **Tab** or **Shift+Tab** leaves the field.
 5. Select a single row and choose **Details** to inspect its full link, destination,
    status and any error. Copy the link or saved path, reveal the file or open the
    PDF. Details stays on that document as you select other rows. Press Escape to close.
@@ -182,9 +188,8 @@ when finished** (opens the destination folder of the saved PDFs). The
 **Copy log** and **Save log…** buttons in the Activity header copy the whole
 log to the clipboard or save it as a UTF-8 text file for troubleshooting.
 
-The GUI uses a dark theme by default. Use the **Dark theme** switch in the
-top-right corner to toggle between dark and light appearance at any time,
-including while downloads are running.
+The **Dark theme** checkbox is selected by default. Press **Space** or
+**Enter** on it to switch themes, even during a download.
 
 Use the **Language** selector in the top-right corner to switch between
 English, Română, Français and Deutsch at any time. Controls and new status

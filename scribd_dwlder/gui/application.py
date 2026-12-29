@@ -362,42 +362,70 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.details = DetailsWindow(self, selected[0])
 
     def _on_tree_double_click(self, event):
-        if self._pdf_operation_busy:
-            return "break"
         iid = self.tree.identify_row(event.y)
-        if not iid:
-            return "break"
-        try:
-            task = self.task_by_id.get(int(iid))
-        except ValueError:
-            return "break"
-        if task is None:
-            return "break"
-        if task.status == "Done" and task.result_path:
-            self._open_task_pdf(task)
-        elif not self.busy:
+        if iid:
             self.tree.selection_set(iid)
             self.tree.focus(iid)
-            self._set_selected_folder()
+            self._activate_selected()
+        return "break"
+
+    def _select_focused_row(self):
+        if not self.tree.selection() and self.tree.focus():
+            self.tree.selection_set(self.tree.focus())
+
+    def _activate_selected(self, _event=None):
+        self._select_focused_row()
+        selected = self._selected_tasks()
+        if len(selected) == 1 and not self._pdf_operation_busy:
+            task = selected[0]
+            if task.status == "Done" and task.result_path:
+                self._open_task_pdf(task)
+            elif not self.busy:
+                self._set_selected_folder()
+            else:
+                self._show_details()
+        return "break"
+
+    def _rename_selected(self, _event):
+        self._select_focused_row()
+        self._set_selected_name()
+        return "break"
+
+    def _on_tree_menu_key(self, _event):
+        self._select_focused_row()
+        selected = self.tree.selection()
+        if selected:
+            iid = self.tree.focus() if self.tree.focus() in selected else selected[0]
+            self.tree.focus(iid)
+            self._show_queue()
+            self.root.update_idletasks()
+            bounds = self.tree.bbox(iid)
+            if bounds:
+                x, y, _, height = bounds
+                self._popup_row_menu(self.tree.winfo_rootx() + x + 12,
+                                     self.tree.winfo_rooty() + y + height, keyboard=True)
         return "break"
 
     def _on_tree_right_click(self, event):
         iid = self.tree.identify_row(event.y)
-        if not iid:
-            return "break"
-        if iid not in self.tree.selection():
-            self.tree.selection_set(iid)
-        self.tree.focus(iid)
+        if iid:
+            if iid not in self.tree.selection():
+                self.tree.selection_set(iid)
+            self.tree.focus(iid)
+            self._popup_row_menu(event.x_root, event.y_root)
+        return "break"
+
+    def _popup_row_menu(self, x, y, *, keyboard=False):
+        self.tree.focus_set()
         self._update_queue_controls()
         menu = self._populate_tree_menu()
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            try:
-                menu.grab_release()
-            except tk.TclError:
-                pass
-        return "break"
+        first = None
+        if keyboard:
+            first = next((i for i in range(menu.index("end") + 1)
+                          if menu.type(i) == "command" and menu.entrycget(i, "state") == "normal"), None)
+            if first is None:
+                return
+        menu.tk_popup(x, y, first)
 
     def _populate_tree_menu(self) -> tk.Menu:
         menu = self.tree_menu
@@ -449,7 +477,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             ),
         )
         menu.add_command(
-            label=t("gui.set_name"),
+            label=t("gui.set_name"), accelerator="F2",
             command=self._set_selected_name,
             state="normal" if idle and editable else "disabled",
         )
@@ -464,7 +492,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         )
         menu.add_separator()
         menu.add_command(
-            label=t("gui.remove"),
+            label=t("gui.remove"), accelerator="Delete",
             command=self._remove_selected,
             state="normal" if idle and selected else "disabled",
         )
@@ -498,6 +526,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 else t("gui.folder_title_one")
             ),
         )
+        self.tree.focus_set()
         if not folder:
             return
         folder = str(Path(folder))
@@ -557,6 +586,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             initialvalue=initial,
             parent=self.root,
         )
+        self.tree.focus_set()
         if entered is None:
             return
         name = entered.strip()

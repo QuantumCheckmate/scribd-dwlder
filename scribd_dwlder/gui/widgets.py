@@ -10,7 +10,7 @@ from tkinter import ttk
 from ..gui_state import QueueTask
 from ..i18n import LANGUAGES, t
 from ..models import APP_NAME
-from .layout import fit_table, stack_if_needed, wrap_controls
+from .layout import bind_text_traversal, fit_table, stack_if_needed, wrap_controls
 from .themes import FONT_FAMILY, MONO_FONT
 
 MIN_WINDOW_WIDTH = 840
@@ -102,13 +102,7 @@ class WidgetMixin:
         self.merge_btn.configure(text=t("gui.merge_selected"))
         self.details_btn.configure(text=t("gui.details"))
         self.activity_toggle_btn.configure(text=self._activity_caption())
-        self.theme_label.configure(
-            text=t(
-                "gui.theme_dark"
-                if self.theme_name == "dark"
-                else "gui.theme_light"
-            )
-        )
+        self.theme_check.configure(text=t("gui.theme_dark"))
         self._update_status()
         self._show_processed(float(self.progress["value"]))
         for task in self.tasks:
@@ -205,30 +199,15 @@ class WidgetMixin:
         )
         self.language_combo.pack(side="left")
         self.language_combo.bind("<<ComboboxSelected>>", self._on_language_selected)
-        toggle = ttk.Frame(controls)
-        toggle.pack(side="left", padx=12)
-        self.theme_canvas = tk.Canvas(
-            toggle,
-            width=46,
-            height=24,
-            highlightthickness=0,
-            bd=0,
-            cursor="hand2",
-            takefocus=1,
+        self.theme_var = tk.StringVar(value=self.theme_name)
+        self.theme_check = tk.Checkbutton(
+            controls, text=t("gui.theme_dark"), variable=self.theme_var,
+            onvalue="dark", offvalue="light", command=lambda: self.set_theme(self.theme_var.get()),
+            font=(FONT_FAMILY, 9, "bold"), takefocus=True, highlightthickness=2, cursor="hand2",
         )
-        self.theme_canvas.pack(side="left")
-        self.theme_label = self._make_label(
-            toggle,
-            t("gui.theme_dark" if self.theme_name == "dark" else "gui.theme_light"),
-            "text",
-            font=(FONT_FAMILY, 9, "bold"),
-            cursor="hand2",
-        )
-        self.theme_label.pack(side="left", padx=(8, 0))
-        self.theme_canvas.bind("<Button-1>", self._toggle_theme)
-        self.theme_canvas.bind("<space>", self._toggle_theme)
-        self.theme_canvas.bind("<Return>", self._toggle_theme)
-        self.theme_label.bind("<Button-1>", self._toggle_theme)
+        self.theme_check.pack(side="left", padx=12)
+        self.theme_check.bind("<Return>", self._theme_return)
+        self._themed.append((self.theme_check, "checkbutton", "header"))
 
         self.advanced_toggle_btn = ttk.Button(
             controls, text=self._advanced_toggle_text(), command=commands._toggle_advanced,
@@ -491,6 +470,13 @@ class WidgetMixin:
         self.tree.bind("<Configure>", self._queue_resized)
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self._remove_selected())
+        self.tree.bind("<Return>", self._activate_selected)
+        self.tree.bind("<space>", self._toggle_row_selection)
+        self.tree.bind("<F2>", self._rename_selected)
+        self.tree.bind("<Shift-F10>", self._on_tree_menu_key)
+        # Tk on Windows names the physical context-menu key VK_APPS.
+        self.tree.bind("<App>" if sys.platform == "win32" else "<Menu>", self._on_tree_menu_key)
+        self.tree.bind("<FocusIn>", self._focus_row)
         self.tree_menu = tk.Menu(self.root, tearoff=0)
         self.tree.bind("<Button-3>", self._on_tree_right_click)
         if sys.platform == "darwin":
@@ -638,6 +624,9 @@ class WidgetMixin:
             log_frame, orient="vertical", command=self.log_text.yview
         )
         self.log_text.configure(yscrollcommand=self.log_scroll.set)
+        self.log_text.configure(takefocus=True)
+        for editor in (self.links_text, self.log_text):
+            bind_text_traversal(editor)
         self.log_text.grid(row=0, column=0, sticky="nsew")
         self.log_scroll.grid(row=0, column=1, sticky="ns")
 
@@ -749,6 +738,25 @@ class WidgetMixin:
         if bar.winfo_reqheight() != y:
             bar.configure(height=y)
 
+    def _theme_return(self, _event):
+        self.theme_check.invoke()
+        return "break"
+
+    def _toggle_row_selection(self, _event):
+        iid = self.tree.focus()
+        if iid:
+            self.tree.selection_toggle(iid)
+        return "break"
+
+    def _focus_row(self, _event=None):
+        selected = self.tree.selection()
+        current = self.tree.focus()
+        if selected and current not in selected:
+            self.tree.focus(selected[0])
+        elif not current and self.tree.get_children():
+            self.tree.focus(self.tree.get_children()[0])
+        self.root.after_idle(self._show_queue)
+
     def _reveal_focus(self, event) -> None:
         widget = event.widget
         view = self.workspace_view
@@ -773,7 +781,7 @@ class WidgetMixin:
         view = self.workspace_view
         selection = self.tree.selection()
         active = self.tree.focus()
-        target = active if active in selection else next(iter(selection), "")
+        target = active if active in selection else next(iter(selection), active)
         if target:
             self.tree.see(target)
         bounds = self.tree.bbox(target) if target else ()

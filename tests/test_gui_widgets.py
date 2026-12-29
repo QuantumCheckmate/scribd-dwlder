@@ -170,6 +170,127 @@ def _check_restored_input(directory, pin, clipboard, visible):
         root.destroy()
 
 
+def test_keyboard_workflow(tmp_path):
+    _run_tk_case("_check_keyboard", tmp_path)
+
+
+def _check_keyboard(directory):
+    import time
+
+    import pymupdf
+
+    folder = Path(directory)
+    os.environ["SCRIBD_CONFIG_PATH"] = str(folder / "settings.json")
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+
+    def key(widget, sequence):
+        assert root.focus_get() == widget, (sequence, root.focus_get(), widget)
+        widget.event_generate(sequence)
+        root.update()
+
+    def choose(label):
+        # Native popup navigation is OS-owned. Exercise Tk's actual command.
+        menu = app.tree_menu
+        for i in range(menu.index("end") + 1):
+            if menu.type(i) == "command" and menu.entrycget(i, "label") == i18n.t(label):
+                assert menu.entrycget(i, "state") == "normal"
+                menu.invoke(i)
+                root.update()
+                return
+        raise AssertionError(label)
+
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        root.geometry("840x560+0+0")
+        root.update()
+        editor, tree = app.links_text, app.tree
+        editor.focus_force()
+        editor.insert("1.0", "101")
+        root.update()
+        key(editor, "<Return>")
+        editor.insert("insert", "102")
+        key(editor, "<Delete>")
+        key(editor, "<Tab>")
+        assert root.focus_get() != editor
+        key(root.focus_get(), "<Shift-Tab>")
+        assert editor.get("1.0", "end-1c") == "101\n102"
+        key(editor, "<Control-Return>")
+        assert len(app.tasks) == 2 and tree.focus() == "1"
+        with mock.patch.object(gui.simpledialog, "askstring", return_value="Lecture"):
+            key(tree, "<F2>")
+        assert app.tasks[0].custom_name == "Lecture"
+        with mock.patch.object(gui.filedialog, "askdirectory", return_value="") as dialog:
+            key(tree, "<Return>")
+            dialog.assert_called_once()
+        for target in (app.theme_check, tree):
+            for _ in range(50):
+                if root.focus_get() == target:
+                    break
+                key(root.focus_get(), "<Tab>")
+            assert root.focus_get() == target
+            if target == app.theme_check:
+                assert target.cget("text") == i18n.t("gui.theme_dark")
+                assert target.cget("highlightcolor") != target.cget("highlightbackground")
+                key(target, "<space>")
+                assert app.theme_var.get() == app.theme_name == "light"
+                key(target, "<Return>")
+                assert app.theme_var.get() == app.theme_name == "dark"
+        task = app.tasks[0]
+        task.result_path = folder / "source.pdf"
+        with pymupdf.open() as pdf:
+            pdf.new_page()
+            pdf.new_page().insert_text((50, 50), "second page")
+            pdf.save(task.result_path)
+        task.status = "Done"
+        app._refresh_task_row(task)
+        with mock.patch.object(gui, "_open_path") as opened:
+            key(tree, "<Return>")
+            opened.assert_called_once_with(task.result_path)
+        output = folder / "page.pdf"
+        with mock.patch.object(app.tree_menu, "tk_popup") as popup, mock.patch.object(
+            gui.simpledialog, "askstring", return_value="2"
+        ), mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(output)), \
+                mock.patch.object(gui.messagebox, "showinfo") as info:
+            key(tree, "<Shift-F10>")
+            popup.assert_called_once()
+            choose("gui.export_pages")
+            deadline = time.monotonic() + 10
+            while app._pdf_operation_busy and time.monotonic() < deadline:
+                root.update()
+                root.after(5)
+            info.assert_called_once()
+            with pymupdf.open(output) as result:
+                assert len(result) == 1 and "second page" in result[0].get_text()
+            key(tree, "<Down>")
+            assert tree.selection() == ("2",)
+            app.item_cancel_events = {2: threading.Event()}
+            app._set_busy(True)
+            key(tree, "<App>" if sys.platform == "win32" else "<Menu>")
+            assert popup.call_count == 2
+            choose("gui.cancel_this_document")
+            assert app.item_cancel_events[2].is_set()
+            key(tree, "<Delete>")
+            assert len(app.tasks) == 2
+            app._set_busy(False)
+        key(tree, "<Delete>")
+        assert tree.focus() == "1" and not tree.selection()
+        key(tree, "<Delete>")
+        assert len(app.tasks) == 1  # A neighbouring row was focused, never auto-selected.
+        key(tree, "<space>")
+        assert tree.selection() == ("1",), tree.focus()
+        key(tree, "<Delete>")
+        assert root.focus_get() == app.input_toggle_btn and not app.tasks, root.focus_get()
+        assert task.result_path.is_file()
+    finally:
+        root.destroy()
+
+
 def test_selection_actions_and_details(tmp_path):
     _run_tk_case("_check_details", tmp_path)
 

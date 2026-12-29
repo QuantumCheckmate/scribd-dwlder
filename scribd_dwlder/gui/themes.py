@@ -5,8 +5,6 @@ from __future__ import annotations
 import sys
 import tkinter as tk
 
-from ..i18n import t
-
 THEMES = {
     "dark": {
         "bg": "#0b1220",
@@ -42,8 +40,6 @@ THEMES = {
         "scrollbar_hover": "#435a78",
         "scrollbar_trough": "#0d1829",
         "scrollbar_fg": "#b7c6da",
-        "toggle_off": "#435a78",
-        "toggle_knob": "#ffffff",
         "tree_bg": "#0d1829",
         "tree_fg": "#dbe5f1",
         "tree_border": "#2b3b53",
@@ -86,8 +82,6 @@ THEMES = {
         "scrollbar_hover": "#a9b8cb",
         "scrollbar_trough": "#f1f4f8",
         "scrollbar_fg": "#52657e",
-        "toggle_off": "#b9c5d5",
-        "toggle_knob": "#ffffff",
         "tree_bg": "#fbfcfe",
         "tree_fg": "#27364a",
         "tree_border": "#d9e2ee",
@@ -141,29 +135,6 @@ class ThemeMixin:
             self.theme_name = name
             self._apply_theme()
             self._refresh_details()
-
-    def _toggle_theme(self, _event=None):
-        self.set_theme("light" if self.theme_name == "dark" else "dark")
-        return "break"
-
-    def _draw_theme_toggle(self) -> None:
-        palette = self._palette()
-        canvas = self.theme_canvas
-        canvas.delete("all")
-        canvas.configure(bg=palette["bg"])
-
-        is_dark = self.theme_name == "dark"
-        track = palette["accent"] if is_dark else palette["toggle_off"]
-        knob = palette["toggle_knob"]
-
-        # Pill-shaped track (x: 1..45, y: 3..21) with a circular knob.
-        canvas.create_oval(1, 3, 19, 21, fill=track, outline=track)
-        canvas.create_oval(27, 3, 45, 21, fill=track, outline=track)
-        canvas.create_rectangle(10, 3, 36, 21, fill=track, outline=track)
-        knob_x = 34 if is_dark else 12
-        canvas.create_oval(
-            knob_x - 7, 5, knob_x + 7, 19, fill=knob, outline=knob
-        )
 
     def _style_download_button(self) -> None:
         palette = self._palette()
@@ -492,15 +463,8 @@ class ThemeMixin:
                 relief="flat",
                 borderwidth=1,
             )
-        if hasattr(self, "theme_label"):
-            self.theme_label.configure(
-                text=t(
-                    "gui.theme_dark"
-                    if self.theme_name == "dark"
-                    else "gui.theme_light"
-                )
-            )
-        self._draw_theme_toggle()
+        self.theme_var.set(self.theme_name)
+        self.theme_check.configure(highlightcolor=palette["accent"], highlightbackground=palette["bg"])
 
     def _hover_download(self, entering: bool) -> None:
         if str(self.download_btn.cget("state")) == "disabled":

@@ -8,6 +8,19 @@ from ..i18n import t
 from .presentation import RUNNING_STAGES
 
 
+def bind_text_traversal(widget):
+    """Use Tab to leave multiline fields. Return still edits the draft."""
+    def traverse(event):
+        target = widget.tk_focusPrev() if event.state & 1 else widget.tk_focusNext()
+        target.focus_set()
+        return "break"
+
+    widget.bind("<Tab>", traverse)
+    widget.bind("<Shift-Tab>", traverse)
+    if widget.tk.call("tk", "windowingsystem") == "x11":
+        widget.bind("<ISO_Left_Tab>", traverse)
+
+
 def fit_table(tree, style):
     body = font.Font(root=tree, font=style.lookup("Queue.Treeview", "font"))
     heading = font.Font(root=tree, font=style.lookup("Queue.Treeview.Heading", "font"))

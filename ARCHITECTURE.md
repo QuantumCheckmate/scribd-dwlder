@@ -19,6 +19,7 @@ The application has no server, account database, telemetry service, or backgroun
 | gui/layout.py | Measures translated table headings, stages and row heights using the active Tk fonts. Groups controls by their requested widths. |
 | gui/details.py | One modeless inspector bound to a task and its stable queue ID. The Tk thread refreshes it on row or preference changes and closes it on removal. |
 | gui/presentation.py | Pure queue labels, shortening and download eligibility in model order. Shared rows use a translated label so typing a destination never repaints the queue. |
+| Queue keyboard actions | Bound to the table so text fields keep editing keys. Enter and double-click share one action. Focus can move independently of selection after removal. |
 | gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. Workers load the download and PDF libraries on demand. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |

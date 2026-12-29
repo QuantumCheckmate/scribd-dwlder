@@ -202,6 +202,7 @@ class QueueController:
         selected = self._selected_tasks()
         if not selected:
             return
+        position = self.tree.index(str(selected[0].id))
         self.queue_state.remove(task.id for task in selected)
         if any(task.result_path == self.last_pdf for task in selected):
             self.last_pdf = None
@@ -213,6 +214,17 @@ class QueueController:
         self._append_log_key(
             "gui.removed_items", tag="muted", count=len(selected)
         )
+        self._focus_after_removal(position)
+
+    def _focus_after_removal(self, position=0):
+        remaining = self.tree.get_children()
+        if remaining:
+            if not self.tree.selection():
+                self.tree.focus(remaining[min(position, len(remaining) - 1)])
+            self.tree.focus_set()
+            self._focus_row()
+        else:
+            self.input_toggle_btn.focus_set()
 
     def _clear_tasks(self) -> None:
         if self.busy or self._pdf_operation_busy:
@@ -227,6 +239,7 @@ class QueueController:
         self._update_queue_controls()
         self._update_footer_buttons()
         self._append_log_key("gui.cleared_items", tag="muted", count=count)
+        self._focus_after_removal()
         self._set_status_key("gui.queue_cleared")
 
     def _retry_failed(self) -> None:
@@ -259,6 +272,7 @@ class QueueController:
         self._append_log_key(
             "gui.removed_finished_log", tag="muted", count=len(done)
         )
+        self._focus_after_removal()
         if not self.tasks:
             self._set_status_key("gui.queue_cleared")
 
@@ -1059,6 +1073,7 @@ class QueueController:
             initialvalue="1-",
             parent=self.root,
         )
+        self.tree.focus_set()
         if spec is None or not spec.strip():
             return
         spec = spec.strip()
@@ -1073,6 +1088,7 @@ class QueueController:
                 (t("gui.filetype_all"), "*.*"),
             ],
         )
+        self.tree.focus_set()
         if not chosen:
             return
 

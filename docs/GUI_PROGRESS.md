@@ -23,8 +23,8 @@
 | B04 | Make row details and selection actions visible | Done | a4ea1ff |
 | B04a | Read the selection bar height on Python 3.10 | Done | a574180 |
 | B05 | Improve contrast and stage readability | Done | 92a17c7 |
-| B06 | Reflow translated labels at different scales | Done | — |
-| B07 | Support complete keyboard workflows | Pending | — |
+| B06 | Reflow translated labels at different scales | Done | 0bebf5f |
+| B07 | Support complete keyboard workflows | Done | — |
 | B08 | Check the workspace across language and display settings | Pending | — |
 | C01 | Repair failures in place | Pending | — |
 | C02 | Distinguish missing files from runnable jobs | Pending | — |
@@ -147,3 +147,10 @@
 - At 144 DPI the original German ID heading needed 135 px in 106 px, French Progress needed 120 px in 70 px and advanced settings could request 934 px in 781 px. The table now uses measured heading, stage and body fonts. A 25 px body line gets a 37 px row. Related settings wrap together and Browse has its own space.
 - Tested all four languages at 96, 120 and 144 DPI in an 840 × 560 client. Measured headings, total column width, button text with padding, control bounds and a mixed selection with Merge. The workspace now ignores stale expanded table requests during supported resizes.
 - Windows source and extracted runs each passed 432 tests and 144 subtests. Ruff, mypy, 77% coverage, wheel and installed CLI passed.
+
+### B07 · Keyboard workflows · December 29, 2026
+
+- [B06 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52425702190) passed all seven jobs, including the Linux Xvfb layout checks.
+- Enter shares the row double-click action. Shift+F10 and Menu open row actions. A Windows Tk probe reported keycode 93 as App, while Menu produced an unknown key. Bind App on Windows. The first test also exposed Space failing to select a focused neighbour. Space now toggles selection and repeated Delete leaves an unselected neighbour alone.
+- A real Tk fixture exercised multiline editing, Tab both ways, Ctrl+Enter, F2, folder cancellation, both theme keys and state, PDF open, export, individual cancellation, cleanup and focus return. Verified page two text in the one-page export. Native menu display, dialogs and external opening were intercepted. No screen reader was active. Speech output and native popup navigation still need manual verification.
+- Windows source under coverage and extracted runs passed 433 tests and 144 subtests each. Ruff, mypy, 77% coverage, installed CLI and wheel passed.
