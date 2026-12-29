@@ -40,6 +40,8 @@ The link editor keeps one Text widget for the session so folding it preserves un
 
 Activity and transfer controls share a fixed dock. The queue absorbs spare vertical space. The log remembers a requested height between 64 and 480 pixels, bounded on screen by a third of the current client height. A short viewport retains workspace scrolling for overflow.
 
+Activity retains timestamped text, severity, and optional run and stable row IDs in memory on the Tk thread. It evicts the oldest records at the entry or character limit and shortens long entries at line boundaries. The view filters the retained records. Incremental updates preserve the reading position when the reader scrolls away from the bottom. Full exports ignore the view filters. The redacted copy applies best-effort masking to the exported text.
+
 The selection bar wraps eligible commands using their requested widths. Opening requires a single selected row or the last valid saved PDF when no row is selected. The inspector retains its own command targets across selection changes.
 
 ## High-level data flow
@@ -190,7 +192,7 @@ The Tk thread snapshots the latest batch totals, saved paths and failed task IDs
 
 `settings.py` stores GUI preferences and queue entries in JSON. Reads are size-bounded and tolerate malformed/deeply nested input. Writes use a same-directory temporary file, UTF-8 encoding, flush/fsync, atomic replacement, a best-effort directory fsync, and a `settings.json.bak` backup. A cross-process lock and optimistic revision check prevent one running instance from silently overwriting newer settings; the GUI requires an explicit overwrite choice.
 
-The application supports English, Romanian, French, and German. Locale catalogs are tested for exact key and placeholder parity. Core messages are translated at production time; GUI-generated persistent status/log specifications can be re-evaluated after a language change.
+The application supports English, Romanian, French, and German. Locale catalogs are tested for exact key and placeholder parity. Core messages and retained Activity entries keep the language used at production time. Live GUI status and controls are translated when the language changes.
 
 ## External dependencies
 

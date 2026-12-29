@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-import time
 import tkinter as tk
 from collections import Counter
 from tkinter import ttk
@@ -12,6 +11,7 @@ from ..gui_state import QueueTask
 from ..i18n import LANGUAGES, t
 from ..models import APP_NAME
 from ..settings import SUMMARY_MODES
+from .activity import ActivityEntry, ActivityFilter
 from .layout import bind_text_traversal, fit_table, flow_controls, stack_if_needed, wrap_controls
 from .themes import FONT_FAMILY, MONO_FONT
 
@@ -88,6 +88,13 @@ class WidgetMixin:
         self.remove_finished_btn.configure(text=t("gui.remove_finished"))
         self.copy_log_btn.configure(text=t("gui.copy_log"))
         self.save_log_btn.configure(text=t("gui.save_log"))
+        self.redact_log_btn.configure(text=t("gui.activity_redacted_copy"))
+        self.activity_errors_check.configure(text=t("gui.activity_errors_only"))
+        self.activity_selected_check.configure(text=t("gui.activity_selected"))
+        self.activity_follow_check.configure(text=t("gui.activity_follow"))
+        self._update_activity_runs(translate=True)
+        if not self._activity_last:
+            self.activity_preview.configure(text=t("gui.activity_empty"))
         self.sound_check.configure(text=t("gui.completion_sound"))
         self.flash_check.configure(text=t("gui.completion_flash"))
         self.open_when_finished_check.configure(text=t("gui.open_when_finished"))
@@ -130,7 +137,6 @@ class WidgetMixin:
         self._show_processed(float(self.progress["value"]))
         for task in self.tasks:
             self._refresh_task_row(task)
-        self._render_log_entries()
         self.root.after_idle(self._arrange_workspace)
         self._update_queue_controls()
 
@@ -689,10 +695,33 @@ class WidgetMixin:
             log_btns, text=t("gui.copy_log"), command=commands._copy_log
         )
         self.copy_log_btn.pack(side="left")
+        self.redact_log_btn = ttk.Button(log_btns, command=lambda: commands._copy_log(redacted=True))
+        self.redact_log_btn.pack(side="left", padx=(6, 0))
         self.save_log_btn = ttk.Button(
             log_btns, text=t("gui.save_log"), command=commands._save_log
         )
         self.save_log_btn.pack(side="left", padx=(6, 0))
+        self.activity_filters = self._card_frame(activity)
+        self.activity_filters.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        self.activity_run_combo = ttk.Combobox(self.activity_filters, state="readonly", width=16)
+        self.activity_run_combo.bind("<<ComboboxSelected>>", self._apply_activity_filter)
+        self.activity_errors_var = tk.BooleanVar(value=False)
+        self.activity_selected_var = tk.BooleanVar(value=False)
+        self.activity_follow_var = tk.BooleanVar(value=True)
+        self.activity_errors_check = ttk.Checkbutton(
+            self.activity_filters, variable=self.activity_errors_var, command=self._apply_activity_filter,
+        )
+        self.activity_selected_check = ttk.Checkbutton(
+            self.activity_filters, variable=self.activity_selected_var, command=self._apply_activity_filter,
+        )
+        self.activity_follow_check = ttk.Checkbutton(
+            self.activity_filters, variable=self.activity_follow_var, command=self._follow_activity,
+        )
+        activity_filter_controls = (self.activity_run_combo, self.activity_errors_check,
+                                    self.activity_selected_check, self.activity_follow_check)
+        self._activity_runs = ()
+        self._activity_filter = ActivityFilter()
+        self._activity_last = None
         log_frame = tk.Frame(
             activity,
             bg=palette["log_bg"],
@@ -701,7 +730,7 @@ class WidgetMixin:
         )
         self._themed.append((log_frame, "log_frame", ""))
         self.activity_body = log_frame
-        log_frame.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        log_frame.grid(row=2, column=0, sticky="ew", pady=(4, 0))
         log_frame.grid_propagate(False)
         log_frame.grid_rowconfigure(0, weight=1)
         log_frame.grid_columnconfigure(0, weight=1)
@@ -775,6 +804,7 @@ class WidgetMixin:
             self.detected_browser_label.configure(wraplength=max(200, body_width - 10))
             flow_controls(troubleshooting_row, troubleshooting_controls, body_width)
             self.troubleshooting_note.configure(wraplength=max(200, body_width - 10))
+            flow_controls(self.activity_filters, activity_filter_controls, width - 24)
             flow_controls(completion_opts, completion_controls, body_width, gap=10)
             flow_controls(self.clipboard_suggestion_frame,
                           (self.clipboard_suggestion_label, self.accept_clipboard_btn, self.dismiss_clipboard_btn),
@@ -997,9 +1027,11 @@ class WidgetMixin:
         if self.activity_visible:
             limit = self._activity_limit()
             self.activity_body.configure(height=min(self.activity_height, limit))
+            self.activity_filters.grid()
             self.activity_body.grid()
             self.activity_preview.configure(cursor="sb_v_double_arrow")
         else:
+            self.activity_filters.grid_remove()
             self.activity_body.grid_remove()
             self.activity_preview.configure(cursor="hand2")
 
@@ -1027,59 +1059,117 @@ class WidgetMixin:
         # Leave room for at least a heading and a selected row on short screens.
         height = self.root.winfo_height()
         available = height - sum(widget.winfo_reqheight() for widget in self._fixed_controls)
+        available -= self.activity_filters.winfo_reqheight() + 4
         return max(64, min(480, height // 3, available - 164))
 
     def _set_activity_height(self, height: int) -> None:
         self.activity_height = max(64, min(self._activity_limit(), height))
         self._layout_activity()
 
-    def _insert_log_line(
-        self, stamp: str, message: str, tag: str | None = None
-    ) -> None:
-        self.activity_preview.configure(text=message.partition("\n")[0])
-        self.log_text.configure(state="normal")
-        self.log_text.insert(
-            "end", f"[{stamp}] {message}\n", (tag,) if tag else ()
-        )
-        self.log_text.see("end")
-        self.log_text.configure(state="disabled")
+    def _update_activity_runs(self, *, translate=False) -> bool:
+        runs = self._activity_history.run_ids()
+        if not translate and runs == self._activity_runs:
+            return False
+        self._activity_runs = runs
+        current = self._activity_filter.run_id
+        self.activity_run_combo.configure(values=(t("gui.activity_all_runs"), *(
+            t("gui.activity_run", run=run) for run in runs
+        )))
+        self.activity_run_combo.current(runs.index(current) + 1 if current in runs else 0)
+        return current is not None and current not in runs
 
-    def _append_log(self, message: str, tag: str | None = None) -> None:
-        stamp = time.strftime("%H:%M:%S")
-        tags = (tag,) if tag else ()
-        self._log_entries.append((stamp, str(message), tags))
-        self._insert_log_line(stamp, str(message), tag)
+    def _apply_activity_filter(self, _event=None) -> None:
+        index = self.activity_run_combo.current()
+        selected_only = self.activity_selected_var.get()
+        ids = self.tree.selection() if selected_only else ()
+        filters = ActivityFilter(
+            run_id=self._activity_runs[index - 1] if index > 0 else None,
+            errors_only=self.activity_errors_var.get(),
+            selected_only=selected_only,
+            task_id=int(ids[0]) if len(ids) == 1 else None,
+        )
+        if filters != self._activity_filter:
+            self._activity_filter = filters
+            self._render_log_entries()
+
+    def _follow_activity(self) -> None:
+        if self.activity_follow_var.get():
+            self.log_text.see("end")
+
+    def _activity_preview(self) -> None:
+        entry = self._activity_last
+        text = entry.message.partition("\n")[0] if entry else t("gui.activity_empty")
+        self.activity_preview.configure(text=text[:250])
+
+    def _insert_log_entry(self, entry: ActivityEntry) -> None:
+        self.log_text.insert("end", entry.line(), (entry.severity,) if entry.severity else ())
+        self._activity_last = entry
+
+    def _append_log(
+        self, message: str, tag: str | None = None, *, run_id: int | None = None, task_id: int | None = None,
+    ) -> None:
+        was_empty = not self._activity_history.entries
+        entry, evicted = self._activity_history.append(str(message), tag, run_id=run_id, task_id=task_id)
+        if was_empty:
+            self._update_activity_export_buttons()
+        if self._update_activity_runs():
+            self._apply_activity_filter()
+            return
+        matches = self._activity_filter.matches
+        removed = [old for old in evicted if matches(old)]
+        visible = matches(entry)
+        if not (visible or removed):
+            return
+        log = self.log_text
+        follow = self.activity_follow_var.get() and (not self.activity_visible or log.yview()[1] == 1.0)
+        log.configure(state="normal")
+        if removed:
+            if not follow:
+                log.mark_set("activity_top", "@0,0")
+            lines = sum(old.message.count("\n") + 1 for old in removed)
+            log.delete("1.0", f"1.0 + {lines} lines")
+            if self._activity_last in removed:
+                self._activity_last = None
+        if visible:
+            self._insert_log_entry(entry)
+        if follow:
+            log.see("end")
+        elif removed:
+            log.yview("activity_top")
+            log.mark_unset("activity_top")
+        log.configure(state="disabled")
+        self._activity_preview()
 
     def _append_log_key(
-        self, key: str, tag: str | None = None, **kwargs
+        self, key: str, tag: str | None = None, *, run_id: int | None = None,
+        task_id: int | None = None, **kwargs,
     ) -> None:
-        self._append_log_factory(lambda: t(key, **kwargs), tag=tag)
+        self._append_log(t(key, **kwargs), tag, run_id=run_id, task_id=task_id)
 
-    def _append_log_factory(self, factory, tag: str | None = None) -> None:
-        stamp = time.strftime("%H:%M:%S")
-        tags = (tag,) if tag else ()
-        self._log_entries.append((stamp, factory, tags))
-        self._insert_log_line(stamp, factory(), tag)
+    def _append_log_factory(self, factory, tag: str | None = None, *, run_id: int | None = None) -> None:
+        self._append_log(factory(), tag, run_id=run_id)
 
     def _render_log_entries(self) -> None:
         self.log_text.configure(state="normal")
         self.log_text.delete("1.0", "end")
-        for stamp, item, tags in self._log_entries:
-            message = item() if callable(item) else str(item)
-            self.log_text.insert(
-                "end", f"[{stamp}] {message}\n", tags
-            )
-        if self._log_entries:
-            self.activity_preview.configure(text=message.partition("\n")[0])
-        self.log_text.see("end")
+        self._activity_last = None
+        for entry in self._activity_history.entries:
+            if self._activity_filter.matches(entry):
+                self._insert_log_entry(entry)
+        self._activity_preview()
+        if self.activity_follow_var.get():
+            self.log_text.see("end")
+        else:
+            self.log_text.yview_moveto(0)
         self.log_text.configure(state="disabled")
 
     def _clear_log(self) -> None:
-        self._log_entries.clear()
-        self.activity_preview.configure(text="")
-        self.log_text.configure(state="normal")
-        self.log_text.delete("1.0", "end")
-        self.log_text.configure(state="disabled")
+        self._activity_history.clear()
+        self._update_activity_export_buttons()
+        if self._update_activity_runs():
+            self._apply_activity_filter()
+        else:
+            self._render_log_entries()
 
     def _set_status_text(self, text: str) -> None:
         self._status_spec = lambda: text
@@ -1283,14 +1373,16 @@ class WidgetMixin:
         set_enabled(self.retry_failed_btn, idle and not errors and failed > 0)
         set_enabled(self.restart_cancelled_btn, idle and not errors and cancelled > 0)
         set_enabled(self.remove_finished_btn, idle and finished > 0)
-        has_log = bool(self._log_entries)
-        set_enabled(self.copy_log_btn, has_log)
-        set_enabled(self.save_log_btn, has_log)
         set_enabled(self.accept_clipboard_btn, idle)
         set_enabled(self.clear_history_btn, idle)
         self._update_batch_outcome()
         self._update_footer_buttons()
         self._schedule_layout()
+
+    def _update_activity_export_buttons(self) -> None:
+        state = "!disabled" if self._activity_history.entries else "disabled"
+        for widget in (self.copy_log_btn, self.redact_log_btn, self.save_log_btn):
+            widget.state([state])
 
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):

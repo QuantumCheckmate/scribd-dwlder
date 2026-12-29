@@ -210,9 +210,16 @@ finished** independently. On macOS and Linux, sound uses the system bell.
 **Quiet** turns off all automatic completion alerts, folder opens and dialogs.
 The old combined sound and flash setting enables both options on upgrade. A
 folder opens automatically only if all saved PDFs went to a single destination
-and the whole batch was never cancelled. The
-**Copy log** and **Save log…** buttons in the Activity header copy the whole
-log to the clipboard or save it as a UTF-8 text file for troubleshooting.
+and the whole batch was never cancelled.
+
+Open **Activity** to filter by batch, errors, or a single selected queue row.
+**Follow latest** keeps the newest entry in view while you are at the bottom.
+Scroll up to read older entries, or toggle the option back on to jump to the end.
+Activity is session-only and keeps up to 1,500 entries or 512 Ki characters.
+Long traces may be shortened. **Copy log** and **Save log…** export all retained
+entries with filters ignored. **Copy redacted** removes common links and paths
+from the clipboard copy. Read it before sharing. Titles, standalone IDs,
+unusual path formats, and sensitive details in error text can remain.
 
 The **Dark theme** checkbox is selected by default. Press **Space** or
 **Enter** on it to switch themes, even during a download.

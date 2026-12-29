@@ -542,4 +542,12 @@ TRANSLATIONS = {
     "ap.unknown_parser": "unknown parser %(parser_name)r (choices: %(choices)s)",
     "ap.unrecognized_args": "unrecognized arguments: %s",
     "ap.usage": "usage: ",
+    "gui.activity_redacted_copy": "Copy redacted",
+    "gui.activity_errors_only": "Errors only",
+    "gui.activity_selected": "Selected document",
+    "gui.activity_follow": "Follow latest",
+    "gui.activity_all_runs": "All runs",
+    "gui.activity_run": "Run {run}",
+    "gui.activity_empty": "No activity to show",
+    "gui.activity_redacted_copied": "Redacted log copied. Review it before sharing.",
 }

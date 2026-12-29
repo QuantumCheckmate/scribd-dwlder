@@ -50,20 +50,16 @@ jobs:
       - name: Check basic code quality
         run: python -m ruff check .
 
-      - name: Require real Tk geometry checks on Linux
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
-        env:
-          SCRIBD_REQUIRE_TK: "1"
-        run: xvfb-run -a -s "-screen 0 1600x1200x24" python -m pytest -q tests/test_gui_widgets.py
-
       - name: Run tests
         if: matrix.os != 'ubuntu-latest' || matrix.python-version != '3.12'
         run: python -m pytest
 
-      - name: Run tests with branch coverage
+      - name: Run tests with branch coverage and real Tk
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        env:
+          SCRIBD_REQUIRE_TK: "1"
         run: |
-          python -m coverage run -m pytest
+          xvfb-run -a -s "-screen 0 1600x1200x24" python -m coverage run -m pytest
           python -m coverage report --fail-under=58
 
       - name: Smoke test installed CLI

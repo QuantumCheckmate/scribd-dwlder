@@ -345,6 +345,7 @@ class ItemResultEvent(BatchEvent):
 @dataclass(frozen=True)
 class LogEvent(BatchEvent):
     message: str
+    task_id: int | None = None
 
 
 @dataclass(frozen=True)

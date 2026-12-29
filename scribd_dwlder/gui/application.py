@@ -30,6 +30,7 @@ from ..i18n import (
 from ..i18n import set_language as set_ui_language
 from ..models import APP_NAME, DownloadError, DownloadOptions
 from ..parsing import extract_scribd_links, review_links
+from .activity import ActivityHistory, redact_activity
 from .controller import QueueController
 from .details import DetailsWindow
 from .presentation import QueueView
@@ -110,7 +111,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.item_cancel_events: dict[int, threading.Event] = {}
 
         self.theme_name = DEFAULT_THEME
-        self._log_entries: list[tuple[str, object, tuple[str, ...]]] = []
+        self._activity_history = ActivityHistory()
         self._status_spec = lambda: t("gui.ready_status")
 
         self._saved_settings, self._settings_revision = (
@@ -474,6 +475,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _on_tree_select(self) -> None:
         self._update_queue_controls()
+        self._apply_activity_filter()
 
     def _refresh_details(self) -> None:
         if self.details:
@@ -771,10 +773,12 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             )
         self._update_queue_controls()
 
-    def _copy_log(self) -> None:
-        text = self.log_text.get("1.0", "end").strip()
+    def _copy_log(self, *, redacted: bool = False) -> None:
+        text = self._activity_history.text().strip()
         if not text:
             return
+        if redacted:
+            text = redact_activity(text)
         try:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
@@ -786,10 +790,11 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 parent=self.root,
             )
             return
-        self._append_log_key("gui.log_copied", tag="muted")
+        key = "gui.activity_redacted_copied" if redacted else "gui.log_copied"
+        self._append_log_key(key, tag="muted")
 
     def _save_log(self) -> None:
-        text = self.log_text.get("1.0", "end").strip()
+        text = self._activity_history.text().strip()
         if not text:
             return
         initial_dir = self._shared_folder_text()

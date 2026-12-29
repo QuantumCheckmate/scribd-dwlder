@@ -587,4 +587,12 @@ TRANSLATIONS = {
     "ap.unknown_parser": "parser necunoscut %(parser_name)r (opțiuni: %(choices)s)",
     "ap.unrecognized_args": "argumente nerecunoscute: %s",
     "ap.usage": "utilizare: ",
+    "gui.activity_redacted_copy": "Copiază anonimizat",
+    "gui.activity_errors_only": "Doar erori",
+    "gui.activity_selected": "Documentul selectat",
+    "gui.activity_follow": "Urmărește activitatea",
+    "gui.activity_all_runs": "Toate loturile",
+    "gui.activity_run": "Lotul {run}",
+    "gui.activity_empty": "Nicio activitate de afișat",
+    "gui.activity_redacted_copied": "Jurnalul anonimizat a fost copiat. Verifică-l înainte de a-l partaja.",
 }

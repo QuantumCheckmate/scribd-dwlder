@@ -593,4 +593,12 @@ TRANSLATIONS = {
     "ap.unknown_parser": "analyseur inconnu %(parser_name)r (choix : %(choices)s)",
     "ap.unrecognized_args": "arguments non reconnus : %s",
     "ap.usage": "utilisation : ",
+    "gui.activity_redacted_copy": "Copier en masquant",
+    "gui.activity_errors_only": "Erreurs seules",
+    "gui.activity_selected": "Document sélectionné",
+    "gui.activity_follow": "Suivre les messages",
+    "gui.activity_all_runs": "Tous les lots",
+    "gui.activity_run": "Lot {run}",
+    "gui.activity_empty": "Aucune activité à afficher",
+    "gui.activity_redacted_copied": "Journal masqué copié. Vérifiez-le avant de le partager.",
 }

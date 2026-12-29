@@ -593,4 +593,12 @@ TRANSLATIONS = {
     "ap.unknown_parser": "unbekannter Parser %(parser_name)r (Auswahl: %(choices)s)",
     "ap.unrecognized_args": "unbekannte Argumente: %s",
     "ap.usage": "Verwendung: ",
+    "gui.activity_redacted_copy": "Bereinigt kopieren",
+    "gui.activity_errors_only": "Nur Fehler",
+    "gui.activity_selected": "Ausgewähltes Dokument",
+    "gui.activity_follow": "Neueste Einträge folgen",
+    "gui.activity_all_runs": "Alle Durchläufe",
+    "gui.activity_run": "Durchlauf {run}",
+    "gui.activity_empty": "Keine Aktivität anzuzeigen",
+    "gui.activity_redacted_copied": "Bereinigtes Protokoll kopiert. Vor dem Teilen prüfen.",
 }

@@ -290,13 +290,13 @@ class GuiReliabilityTests(unittest.TestCase):
                 run_id=2, task_id=41, percent=10.0, message="current"
             )
         )
-        app.queue.put(gui_state.LogEvent(run_id=2, message="still processed"))
+        app.queue.put(gui_state.LogEvent(run_id=2, message="still processed", task_id=41))
 
         app._poll_queue()
 
         app._handle_item_status.assert_not_called()
         app._handle_item_progress.assert_called_once_with(41, 10.0, "current")
-        app._append_log.assert_any_call("still processed")
+        app._append_log.assert_any_call("still processed", run_id=2, task_id=41)
         app._append_log_key.assert_called_once()
         self.root.after.assert_called_once_with(80, app._poll_queue)
 

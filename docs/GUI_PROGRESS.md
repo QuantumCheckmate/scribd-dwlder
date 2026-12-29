@@ -53,8 +53,8 @@ Checked December 29, 2026.
 | C04 | Notify without blocking completion | Done | 28660d2 |
 | C05 | Migrate notification and privacy preferences | Done | 0e46074 |
 | C06 | Validate performance settings and detect browsers | Done | d15bb6a |
-| C07 | Expose troubleshooting options with units | Done | — |
-| C08 | Keep Activity useful across runs and language changes | Pending | — |
+| C07 | Expose troubleshooting options with units | Done | 4362014 |
+| C08 | Keep Activity useful across runs and language changes | Done | — |
 | C09 | Exercise recovery and settings upgrades | Pending | — |
 | D01 | Preview page ranges and expose result actions | Pending | — |
 | D02 | Review merge order and bookmarks | Pending | — |
@@ -240,3 +240,10 @@ Checked December 29, 2026.
 - [C06 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52537750928) passed six jobs. The macOS queue-undo subprocess stalled in Tk's event loop immediately after forcing native window focus. The undo test now uses the real Remove and Undo buttons and still verifies queue focus, selection and record restoration. The dedicated keyboard workflow remains separate.
 - Settings → Troubleshooting exposes request attempts, request timeout in seconds and browser render timeout in seconds per pass. Defaults are 3, 60 and 300. Invalid edits block starting a batch. Malformed legacy values use defaults. Valid edits save independently and the running batch retains its own options snapshot. CLI defaults, cancellation and budgets are unchanged.
 - Verified all four translations up to 144 DPI with Troubleshooting open, invalid values, defaults, persistence and snapshot isolation. The existing fake transport and browser tests check attempts, option propagation and deadlines. Windows source and extracted suites each passed 452 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 76% branch-inclusive coverage, sdist, wheel and installed CLI passed.
+
+### C08 · Activity across runs · December 29, 2026
+
+- [C07 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52548345617) passed five jobs. The macOS undo fixture still stalled in a full Tk event drain after invoking Undo. The geometry checks now drain idle layout only after invoking the controls. Linux passed the Xvfb widget checks and failed the display-free coverage floor at 57%. The Ubuntu 3.12 coverage job now runs the suite under Xvfb, measuring the Tk scenarios it already required. The coverage floor is unchanged and the other Linux jobs still check headless behavior.
+- Activity retains timestamped entries with run, row and severity across batches. Added errors-only, single selected document and previous-run filters. Language changes update live controls and keep the original messages. Scrolling up holds the reading position when new entries arrive. Re-enabling Follow latest jumps to the end.
+- Kept full Copy and Save for retained history and added a redacted copy for common URLs and paths. It still needs review before sharing. History is session-only and limited to 1,500 entries and 524,288 characters. Truncation preserves complete trace lines where possible.
+- Tests cover URL and path masking, trace shortening, both eviction limits, four languages at 144 DPI, selection changes, filters, unfiltered exports and scrolling through eviction. Windows source and extracted suites each passed 466 tests and 149 subtests. Ruff, mypy, 76% branch-inclusive coverage, sdist, wheel and installed CLI passed.

@@ -423,13 +423,13 @@ class QueueController:
         ]
 
         self._set_busy(True)
-        self._clear_log()
         count = len(runnable)
         parallel = options.max_parallel
         self._set_progress(0.0, t("gui.preparing", count=count))
         self._set_status_key("gui.preparing", count=count)
         self._append_log_key(
             "gui.starting_log",
+            run_id=run_id,
             count=count,
             folder=shared_dir,
             parallel=parallel,
@@ -460,7 +460,7 @@ class QueueController:
         self.pause_btn.state(["disabled"])
         self.pause_btn.configure(text=t("gui.pause"))
         self._refresh_run_counts()
-        self._append_log_key("gui.cancelling_log", tag="muted")
+        self._append_log_key("gui.cancelling_log", tag="muted", run_id=self._run_id)
         for task_id in self.item_cancel_events:
             self._refresh_task_row(self.task_by_id[task_id])
         self._update_queue_controls()
@@ -472,12 +472,12 @@ class QueueController:
             self.paused = True
             self.pause_event.set()
             self.pause_btn.configure(text=t("gui.resume"))
-            self._append_log_key("gui.paused_log", tag="muted")
+            self._append_log_key("gui.paused_log", tag="muted", run_id=self._run_id)
         else:
             self.paused = False
             self.pause_event.clear()
             self.pause_btn.configure(text=t("gui.pause"))
-            self._append_log_key("gui.resumed_log", tag="muted")
+            self._append_log_key("gui.resumed_log", tag="muted", run_id=self._run_id)
         self._refresh_run_counts()
 
     def _worker(
@@ -531,6 +531,7 @@ class QueueController:
                 LogEvent(
                     run_id=run_id,
                     message=f"[{index_to_task[index]}] {message}",
+                    task_id=index_to_task[index],
                 )
             )
 
@@ -609,7 +610,7 @@ class QueueController:
                     elif isinstance(event, ItemResultEvent):
                         self._handle_item_result(event.task_id, event.item)
                     elif isinstance(event, LogEvent):
-                        self._append_log(event.message)
+                        self._append_log(event.message, run_id=event.run_id, task_id=event.task_id)
                     elif isinstance(event, BatchProgressEvent):
                         self._handle_batch_progress(event.overall)
                     elif isinstance(event, BatchDoneEvent):
@@ -637,10 +638,12 @@ class QueueController:
                         )
             except Exception as exc:
                 try:
+                    run_id = event.run_id if isinstance(event, BatchEvent) else None
+                    task_id = getattr(event, "task_id", None)
                     self._append_log_key(
-                        "gui.worker_unexpected", tag="error", error=exc
+                        "gui.worker_unexpected", tag="error", run_id=run_id, task_id=task_id, error=exc
                     )
-                    self._append_log(traceback.format_exc(), "muted")
+                    self._append_log(traceback.format_exc(), "error", run_id=run_id, task_id=task_id)
                 except Exception:
                     pass
                 if terminal:
@@ -741,6 +744,8 @@ class QueueController:
             self._append_log_key(
                 "gui.saved_log",
                 tag="success",
+                run_id=self._run_id,
+                task_id=task.id,
                 id=task.id,
                 path=path,
                 pages=task.page_count,
@@ -755,7 +760,7 @@ class QueueController:
             self._refresh_task_row(task)
             if not already_cancelled:
                 self._append_log_key(
-                    "gui.cancelled_log", tag="muted", id=task.id
+                    "gui.cancelled_log", tag="muted", run_id=self._run_id, task_id=task.id, id=task.id,
                 )
         else:
             task.status = "Failed"
@@ -764,7 +769,7 @@ class QueueController:
             self._refresh_task_row(task)
             err_text = task.error.strip()
             self._append_log_key(
-                "gui.failed_log", tag="error", id=task.id, error=err_text
+                "gui.failed_log", tag="error", run_id=self._run_id, task_id=task.id, id=task.id, error=err_text,
             )
 
     def _handle_batch_done(self, summary: BatchDownloadSummary) -> None:
@@ -791,7 +796,7 @@ class QueueController:
         self._show_processed(100)
         self._set_status_key("gui.ready_status")
         tag = "error" if outcome.failed else ("muted" if interrupted or outcome.cancelled else "success")
-        self._append_log_factory(outcome.caption, tag=tag)
+        self._append_log_factory(outcome.caption, tag=tag, run_id=self._run_id)
         self._update_queue_controls()
         if not self._closing and not getattr(self, "_confirming_close", False):
             self._after_batch_complete(outcome, interrupted=interrupted)
@@ -823,9 +828,9 @@ class QueueController:
                 task.error = message
                 self._refresh_task_row(task)
         self._set_busy(False)
-        self._append_log_key("gui.error_log", tag="error", error=message)
+        self._append_log_key("gui.error_log", tag="error", run_id=self._run_id, error=message)
         if details:
-            self._append_log(details.strip(), "muted")
+            self._append_log(details.strip(), "error", run_id=self._run_id)
         self._complete_batch(run_ids, tasks)
 
     def _locate_pdf(self, task: QueueTask, path: Path) -> None:
@@ -916,7 +921,7 @@ class QueueController:
                 task.status = task.message = "Done"
                 self._refresh_task_row(task)
                 self._set_status_key("gui.located_pdf", path=result)
-                self._append_log_key("gui.located_pdf", tag="success", path=result)
+                self._append_log_key("gui.located_pdf", tag="success", task_id=task.id, path=result)
             else:
                 self._set_status_key("gui.pdf_missing", path=result)
             self._update_queue_controls()
@@ -968,7 +973,7 @@ class QueueController:
         self._update_queue_controls()
         self._append_log(message, "error")
         if details:
-            self._append_log(details.strip(), "muted")
+            self._append_log(details.strip(), "error")
         self._set_status_text(message)
         if operation != "browser_check":
             messagebox.showerror(APP_NAME, message, parent=self.root)

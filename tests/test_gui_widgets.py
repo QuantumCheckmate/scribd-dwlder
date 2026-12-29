@@ -149,6 +149,107 @@ def test_troubleshooting_options_snapshot(tmp_path):
     _run_tk_case("_check_troubleshooting", tmp_path)
 
 
+def test_activity_history_and_view(tmp_path):
+    _run_tk_case("_check_activity_history", tmp_path)
+
+
+def _check_activity_history(directory):
+    from scribd_dwlder.gui import activity
+
+    config = Path(directory) / "settings.json"
+    config.write_text(json.dumps({"queue": [{"id": 11, "url": "123"}, {"id": 22, "url": "456"}]}),
+                      encoding="utf-8")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"), mock.patch.object(
+            root, "winfo_fpixels", return_value=144,
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+        root.geometry("840x560+0+0")
+        app.activity_toggle_btn.invoke()
+        root.update()
+        def rendered():
+            return app.log_text.get("1.0", "end-1c")
+        app._append_log_key("gui.cancelled_log", run_id=1, task_id=11, id=11)
+        app._append_log("Contacting https://www.scribd.com/document/9341934/private", run_id=1, task_id=22)
+        app._append_log("Failure: /home/Private Person/file.pdf", "error", run_id=2, task_id=11)
+        app._append_log("second row failure", "error", run_id=2, task_id=22)
+        before = rendered()
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            root.update()
+            assert rendered().startswith(before)
+            assert app.activity_errors_check.cget("text") == i18n.t("gui.activity_errors_only")
+            for widget in (app.redact_log_btn, app.activity_run_combo, app.activity_errors_check,
+                           app.activity_selected_check, app.activity_follow_check):
+                assert widget.winfo_ismapped()
+                assert widget.winfo_width() >= widget.winfo_reqwidth()
+                assert widget.winfo_rootx() + widget.winfo_width() <= root.winfo_rootx() + root.winfo_width()
+        app.activity_run_combo.current(2)
+        app.activity_run_combo.event_generate("<<ComboboxSelected>>")
+        assert "Contacting" in rendered() and "Failure" not in rendered()
+        app.activity_run_combo.current(0)
+        app.activity_run_combo.event_generate("<<ComboboxSelected>>")
+        app.activity_errors_check.invoke()
+        app.tree.selection_set("11")
+        app.activity_selected_check.invoke()
+        assert "Failure" in rendered() and "second row failure" not in rendered()
+        app.tree.selection_set("22")
+        app._on_tree_select()
+        assert "Failure" not in rendered() and "second row failure" in rendered()
+        app.tree.selection_set("11", "22")
+        app._on_tree_select()
+        assert not rendered()
+        with mock.patch.object(root, "clipboard_append") as clipboard, mock.patch.object(root, "clipboard_clear"):
+            app.copy_log_btn.invoke()
+            assert "9341934" in clipboard.call_args.args[0]
+            app.redact_log_btn.invoke()
+            assert "9341934" not in clipboard.call_args.args[0]
+            assert "Private Person" not in clipboard.call_args.args[0]
+        saved = Path(directory) / "activity.txt"
+        with mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(saved)):
+            app.save_log_btn.invoke()
+        assert "9341934" in saved.read_text(encoding="utf-8")
+        app.activity_selected_check.invoke()
+        app.activity_errors_check.invoke()
+        for number in range(48):
+            app._append_log(f"activity line {number}", run_id=3)
+        root.update()
+        assert app.log_text.yview()[1] == 1.0
+        app.log_text.yview_moveto(0.2)
+        root.update()
+        first_visible = app.log_text.get("@0,0 linestart", "@0,0 lineend")
+        with mock.patch.object(activity, "MAX_ENTRIES", len(app._activity_history.entries)):
+            app._append_log("new line while reading", run_id=3)
+            root.update()
+            assert app.log_text.yview()[1] < 1.0
+            assert app.log_text.get("@0,0 linestart", "@0,0 lineend") == first_visible
+        app.activity_follow_check.invoke()
+        app.log_text.see("end")
+        app._append_log("stay where the reader was", run_id=3)
+        root.update()
+        assert app.log_text.yview()[1] < 1.0
+        app.activity_follow_check.invoke()
+        root.update()
+        assert app.log_text.yview()[1] == 1.0
+        app.activity_run_combo.current(3)
+        app.activity_run_combo.event_generate("<<ComboboxSelected>>")
+        with mock.patch.object(activity, "MAX_ENTRIES", 1):
+            app._append_log("only retained entry", run_id=4)
+        assert app.activity_run_combo.current() == 0
+        assert rendered().strip().endswith("only retained entry")
+        app._clear_log()
+        assert not rendered() and app.activity_run_combo.current() == 0
+    finally:
+        root.destroy()
+
+
 def _check_troubleshooting(directory):
     config = Path(directory) / "settings.json"
     config.write_text(json.dumps({"advanced": {"retries": -2, "timeout": "bad", "render_timeout": True},
@@ -288,7 +389,7 @@ def _check_notification_privacy(directory):
         old = json.loads(backup.read_text(encoding="utf-8"))
         assert saved["queue"] == [] and saved["preferences"]["remember_queue"] is False
         assert "queue" not in old and len(app.tasks) == 1 and pdf.read_bytes() == b"kept"
-        assert not app._log_entries
+        assert not app._activity_history.entries
         with mock.patch.object(gui.messagebox, "askyesno") as conflict:
             assert app._save_settings()
             conflict.assert_not_called()
@@ -563,18 +664,18 @@ def _check_undo(directory):
         assert pdf.read_bytes() == b"untouched fixture"
         for lang in i18n.LANGUAGES:
             app.set_language(lang)
-            root.update()
+            root.update_idletasks()
             assert undo.cget("text") == i18n.t("gui.undo_cleanup", count=3)
             assert undo.winfo_width() >= undo.winfo_reqwidth()
             assert undo.winfo_rootx() + undo.winfo_width() <= root.winfo_rootx() + root.winfo_width()
         undo.invoke()
-        root.update()
+        root.update_idletasks()
         assert not undo.winfo_ismapped()
         assert tree.selection() == chosen and tree.focus() == "20"
         assert app.queue_state.to_records() == original
         for button in (app.remove_btn, app.remove_finished_btn, app.clear_btn):
             button.invoke()
-            root.update()
+            root.update_idletasks()
             assert app._last_removal and len(app.tasks) < 5
             if button == app.clear_btn:
                 assert not app._collect_settings()["queue"]
@@ -583,7 +684,7 @@ def _check_undo(directory):
             assert app._last_removal
             app._set_busy(False)
             undo.invoke()
-            root.update()
+            root.update_idletasks()
             assert tree.get_children() == ("11", "15", "20", "33", "40")
             assert tree.selection() == chosen and tree.focus() == "20"
             assert app.queue_state.to_records() == original
@@ -592,7 +693,7 @@ def _check_undo(directory):
         app._append_draft("111")
         app._add_links_clicked()
         undo.invoke()
-        root.update()
+        root.update_idletasks()
         assert [task.id for task in app.tasks] == [11, 15, 20, 33, 40, 41]
         assert app.status_label.cget("text") == i18n.t("gui.undo_duplicates", count=1)
         app._remove_selected()
