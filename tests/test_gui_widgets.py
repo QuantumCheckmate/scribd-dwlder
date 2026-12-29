@@ -511,7 +511,6 @@ def _check_display_matrix(directory, dpi):
         tree = app.tree
         tree.selection_set("10")
         tree.focus("10")
-        tree.focus_force()
         root.update()
         for language in i18n.LANGUAGES:
             app.set_language(language)
@@ -519,6 +518,11 @@ def _check_display_matrix(directory, dpi):
                 app.set_theme(theme)
                 for width, height in ((840, 560), (1000, 688), (1280, 800), (1000, 1000)):
                     root.geometry(f"{width}x{height}+0+0")
+                    root.update()
+                    # Xvfb has no window manager to restore focus on a moved
+                    # window. Establish focus in the mapped client, then check
+                    # that both Settings transitions preserve it.
+                    tree.focus_force()
                     root.update()
                     case = (language, theme, dpi, root.winfo_width(), root.winfo_height())
                     normal = _measure_display(app, case)

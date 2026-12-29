@@ -25,7 +25,8 @@
 | B05 | Improve contrast and stage readability | Done | 92a17c7 |
 | B06 | Reflow translated labels at different scales | Done | 0bebf5f |
 | B07 | Support complete keyboard workflows | Done | 66128ec |
-| B08 | Check the workspace across language and display settings | Done | — |
+| B08 | Check the workspace across language and display settings | Done | ed4a03f |
+| B08a | Establish focus after mapping the Xvfb client | Done | — |
 | C01 | Repair failures in place | Pending | — |
 | C02 | Distinguish missing files from runnable jobs | Pending | — |
 | C03 | Undo queue cleanup | Pending | — |
@@ -170,3 +171,8 @@
 - Counts are complete rows, capped by the ten-row fixture. French showed three at 840 × 560 and 96 DPI. Both themes produced the same counts.
 - Windows source under coverage and extracted suites with real Tk and local browser required each passed 436 tests and 144 subtests. Ruff, mypy, 77% coverage, CLI and wheel passed. An isolated rollback through 063abbc kept all four idle queue states, error, custom names, theme and language. Saving in 1.3.1 discarded pin and Activity preferences.
 - Internal Windows candidate built from 66128ec in a temporary source archive. Verified ZIP digest, metadata, inventory, notices, CLI options, scan and browser PDF content, both GUI themes, isolated settings and clean close in both build and extracted folders. Removed temporary output. Repeat on the pushed checkpoint including the layout correction. No tag or publication.
+
+### B08a · Display fixture focus · December 29, 2026
+
+- [B08 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52430605182) passed six jobs. Xvfb reported no focused widget after moving the first client at each DPI. Set focus after mapping each geometry. Still assert focus, selection and visible row before, during and after opening Settings. The full 96-case Windows matrix, Ruff and mypy passed with the fixture change.
+- Repeated the internal Windows build and all smoke checks on ed4a03f. Both themes and the CLI passed from the build and the extracted ZIP. Revision and SHA-256 verified (5acca4463adf09fdda9abb860652145c6b03f314b86d2d32851d4baddbf29995). Removed the disposable candidate.
