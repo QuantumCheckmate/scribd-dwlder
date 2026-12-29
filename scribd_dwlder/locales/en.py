@@ -1,6 +1,14 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.status_missing": "Missing",
+    "gui.locate_pdf": "Locate PDF…",
+    "gui.download_again": "Download again",
+    "gui.locate_hint": "The saved PDF is missing. Locate it on disk or download it again.",
+    "gui.checking_pdf": "Checking PDF…",
+    "gui.located_pdf": "Located PDF · {path}",
+    "gui.invalid_pdf": "Choose a readable .pdf file with at least one page and no password.",
+    "gui.source_missing": "The source PDF disappeared. Open Details to locate it or download it again.\n{path}",
     "gui.copy_failure": "Copy error",
     "gui.edit_link": "Edit link…",
     "gui.repair_folder": "Change folder…",

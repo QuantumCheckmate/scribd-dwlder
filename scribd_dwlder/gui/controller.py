@@ -627,6 +627,7 @@ class QueueController:
                             event.operation,
                             event.message,
                             event.details,
+                            event.sources,
                         )
             except Exception as exc:
                 try:
@@ -652,7 +653,7 @@ class QueueController:
         self._set_busy(False)
         for task_id in run_ids:
             task = self.task_by_id.get(task_id)
-            if task is not None and task.status not in ("Done", "Failed", "Cancelled"):
+            if task is not None and task.status in ("Pending", "Running"):
                 task.status = "Failed"
                 task.message = "Failed"
                 task.error = message
@@ -691,7 +692,7 @@ class QueueController:
         if self.cancel_event.is_set():
             key = "gui.run_cancelling"
         self._set_status_key(
-            key, saved=statuses["Done"], failed=statuses["Failed"],
+            key, saved=statuses["Done"] + statuses["Missing"], failed=statuses["Failed"],
             cancelled=statuses["Cancelled"], active=statuses["Running"],
             waiting=statuses["Pending"],
         )
@@ -878,7 +879,7 @@ class QueueController:
         self._finalize_running_tasks()
         for task_id in run_ids:
             task = self.task_by_id.get(task_id)
-            if task is not None and task.status not in ("Done", "Failed", "Cancelled"):
+            if task is not None and task.status in ("Pending", "Running"):
                 task.status = "Cancelled"
                 task.message = "Cancelled"
                 self._refresh_task_row(task)
@@ -894,11 +895,7 @@ class QueueController:
         self._finalize_running_tasks()
         for task_id in run_ids:
             task = self.task_by_id.get(task_id)
-            if task is not None and task.status not in (
-                "Done",
-                "Failed",
-                "Cancelled",
-            ):
+            if task is not None and task.status in ("Pending", "Running"):
                 task.status = "Failed"
                 task.message = "Failed"
                 task.error = message
@@ -915,17 +912,29 @@ class QueueController:
         )
         self._finish_pending_close()
 
-    def _start_pdf_operation(self, operation: str, function, context: dict[str, int | str]) -> None:
+    def _locate_pdf(self, task: QueueTask, path: Path) -> None:
+        context: dict[str, int | str] = {"task_id": task.id}
+
+        def inspect() -> Path:
+            from ..pdf import inspect_saved_pdf
+
+            context["pages"], context["bytes"] = inspect_saved_pdf(path)
+            return path
+
+        self._start_pdf_operation("locate", inspect, context)
+
+    def _start_pdf_operation(
+        self, operation: str, function, context: dict[str, int | str], *, sources: tuple[Path, ...] = (),
+    ) -> None:
         if self.busy or self._pdf_operation_busy:
             return
         self._pdf_operation_busy = True
         self._pdf_operation_id += 1
         operation_id = self._pdf_operation_id
-        self._set_status_key(
-            "gui.merging_status"
-            if operation == "merge"
-            else "gui.exporting_pages_status"
-        )
+        self._set_status_key({
+            "merge": "gui.merging_status", "pages": "gui.exporting_pages_status",
+            "locate": "gui.checking_pdf",
+        }[operation])
         self._update_queue_controls()
 
         def run() -> None:
@@ -936,16 +945,19 @@ class QueueController:
                     PdfOperationErrorEvent(
                         operation_id=operation_id,
                         operation=operation,
+                        sources=sources,
                         message=str(exc),
                         details=None,
                     )
                 )
             except Exception as exc:
-                key = "gui.merge_error" if operation == "merge" else "gui.pages_error"
+                key = {"merge": "gui.merge_error", "pages": "gui.pages_error",
+                       "locate": "gui.invalid_pdf"}[operation]
                 self.queue.put(
                     PdfOperationErrorEvent(
                         operation_id=operation_id,
                         operation=operation,
+                        sources=sources,
                         message=t(key, error=exc),
                         details=traceback.format_exc(),
                     )
@@ -973,6 +985,21 @@ class QueueController:
             return
         self._pdf_operation_busy = False
         result = Path(result)
+        if operation == "locate":
+            task = self.task_by_id.get(int(context["task_id"]))
+            if task is not None and task.status == "Missing" and result.is_file():
+                task.result_path = self.last_pdf = result
+                task.page_count = int(context["pages"])
+                task.size_mb = int(context["bytes"]) / (1024 * 1024)
+                task.progress = 100.0
+                task.status = task.message = "Done"
+                self._refresh_task_row(task)
+                self._set_status_key("gui.located_pdf", path=result)
+                self._append_log_key("gui.located_pdf", tag="success", path=result)
+            else:
+                self._set_status_key("gui.pdf_missing", path=result)
+            self._update_queue_controls()
+            return
         self._update_queue_controls()
         if operation == "merge":
             self._append_log_key(
@@ -1007,10 +1034,16 @@ class QueueController:
         operation: str,
         message: str,
         details: str | None,
+        sources: tuple[Path, ...] = (),
     ) -> None:
         if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
             return
         self._pdf_operation_busy = False
+        missing = [path for path in sources if not path.is_file()]
+        if missing:
+            for path in missing:
+                self._mark_missing_pdf(path)
+            message = t("gui.source_missing", path=missing[0])
         self._update_queue_controls()
         self._append_log(message, "error")
         if details:
@@ -1053,7 +1086,7 @@ class QueueController:
 
             return merge_pdfs(paths, chosen)
 
-        self._start_pdf_operation("merge", merge, {"count": len(paths)})
+        self._start_pdf_operation("merge", merge, {"count": len(paths)}, sources=tuple(paths))
 
 
     def _export_pages(self) -> None:
@@ -1097,4 +1130,4 @@ class QueueController:
 
             return extract_pdf_pages(source, chosen, spec)
 
-        self._start_pdf_operation("pages", export, {"spec": spec})
+        self._start_pdf_operation("pages", export, {"spec": spec}, sources=(source,))

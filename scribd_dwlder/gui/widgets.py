@@ -1095,15 +1095,18 @@ class WidgetMixin:
         self.merge_btn.configure(text=f"{t('gui.merge_short')} ({len(paths)})")
         can_merge = not self.busy and not self._pdf_operation_busy and len(paths) >= 2
         self.merge_btn.state(["!disabled" if can_merge else "disabled"])
-        self.open_folder_btn.state(["disabled" if len(selected) > 1 else "!disabled"])
+        folder_available = len(selected) <= 1 and not (selected and selected[0].status == "Missing")
+        self.open_folder_btn.state(["!disabled" if folder_available else "disabled"])
         controls = [self.selection_label]
         if len(selected) == 1:
             controls.append(self.details_btn)
         if selected and not self.busy and any(task.status != "Done" for task in selected):
-            controls.extend((self.download_selected_btn, self.set_folder_btn, self.set_name_btn))
+            if self._download_targets(selected=True):
+                controls.append(self.download_selected_btn)
+            controls.extend((self.set_folder_btn, self.set_name_btn))
         if has_pdf:
             controls.append(self.open_pdf_btn)
-        if len(selected) <= 1:
+        if folder_available:
             controls.append(self.open_folder_btn)
         if len(paths) >= 2:
             controls.append(self.merge_btn)

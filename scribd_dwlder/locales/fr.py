@@ -1,6 +1,14 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.status_missing": "Introuvable",
+    "gui.locate_pdf": "Localiser le PDF…",
+    "gui.download_again": "Télécharger à nouveau",
+    "gui.locate_hint": "Le PDF enregistré est introuvable. Localisez-le ou téléchargez-le à nouveau.",
+    "gui.checking_pdf": "Vérification du PDF…",
+    "gui.located_pdf": "PDF localisé · {path}",
+    "gui.invalid_pdf": "Choisissez un fichier .pdf lisible sans mot de passe avec au moins une page.",
+    "gui.source_missing": "Le PDF source est introuvable. Ouvrez les détails pour le localiser ou le télécharger à nouveau.\n{path}",
     "gui.copy_failure": "Copier l’erreur",
     "gui.edit_link": "Modifier le lien…",
     "gui.repair_folder": "Changer de dossier…",

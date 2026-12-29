@@ -292,6 +292,99 @@ def _check_keyboard(directory):
         root.destroy()
 
 
+def test_missing_pdf_recovery(tmp_path):
+    _run_tk_case("_check_missing_pdf", tmp_path)
+
+
+def _check_missing_pdf(directory):
+    import time
+
+    import pymupdf
+
+    folder = Path(directory)
+    config = folder / "settings.json"
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    original = folder / "old.pdf"
+    moved = folder / "moved.pdf"
+    broken = folder / "broken.pdf"
+    broken.write_bytes(b"not a PDF")
+    with pymupdf.open() as pdf:
+        pdf.new_page()
+        pdf.new_page()
+        pdf.save(original)
+    config.write_text(json.dumps({"queue": [
+        {"id": 4, "url": "123", "status": "Done", "result_path": str(original),
+         "custom_name": "Book", "custom_dir": directory, "page_count": 7, "size_mb": 3.5},
+        {"id": 6, "url": "456"},
+    ]}))
+    original.rename(moved)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+
+    def finish_pdf():
+        deadline = time.monotonic() + 10
+        while app._pdf_operation_busy and time.monotonic() < deadline:
+            root.update()
+            root.after(5)
+        assert not app._pdf_operation_busy
+
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        root.update()
+        task, other = app.tasks
+        assert task.status == "Missing" and task.result_path == original
+        assert app._download_targets() == [other]
+        app.tree.selection_set("4")
+        root.update()
+        assert not app._download_targets(selected=True)
+        app._activate_selected()
+        root.update()
+        details = app.details
+        assert str(original) in details.text.get("1.0", "end")
+        assert app.tree.set("4", "progress") == "—"
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            root.update()
+            assert app.tree.set("4", "status") == i18n.t("gui.status_missing")
+            for key in ("locate_pdf", "download_again"):
+                button = details.buttons[key]
+                assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth()
+        app.tree.selection_set("6")
+        with mock.patch.object(gui.filedialog, "askopenfilename", side_effect=[
+            "", str(broken), str(moved),
+        ]), mock.patch.object(gui.messagebox, "showerror") as error:
+            locate = details.buttons["locate_pdf"]
+            locate.invoke()
+            assert not app._pdf_operation_busy
+            locate.invoke()
+            assert app._pdf_operation_busy
+            finish_pdf()
+            error.assert_called_once()
+            assert task.status == "Missing" and task.result_path == original
+            locate.invoke()
+            finish_pdf()
+            assert task.status == "Done" and app.last_pdf == task.result_path == moved
+            assert task.page_count == 2 and task.size_mb == moved.stat().st_size / (1024 * 1024)
+            assert task.custom_name == "Book" and task.custom_dir == directory
+            assert other.status == "Pending" and app.tree.selection() == ("6",)
+            app._set_busy(True)
+            moved.unlink()
+            details.buttons["open_pdf"].invoke()
+            assert task.status == "Missing" and app.last_pdf is None
+            assert details.buttons["download_again"].instate(["disabled"])
+            app._set_busy(False)
+            with mock.patch.object(app, "_start_tasks") as start:
+                details.buttons["download_again"].invoke()
+                start.assert_called_once_with([task])
+    finally:
+        root.destroy()
+
+
 def test_failure_recovery(tmp_path):
     _run_tk_case("_check_repair", tmp_path)
 
@@ -455,7 +548,8 @@ def _check_details(directory):
         with mock.patch.object(gui.messagebox, "showerror") as error:
             details.buttons["open_pdf"].invoke()
             details.buttons["reveal"].invoke()
-            assert error.call_count == 2
+            error.assert_called_once()
+            assert first.status == "Missing" and details.buttons["reveal"].instate(["disabled"])
         app.last_pdf = first.result_path
         tree.selection_remove(*tree.selection())
         root.update()

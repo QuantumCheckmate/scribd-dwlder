@@ -103,6 +103,11 @@ flowchart TD
   document IDs and retains unmatched lines in the text editor. Only accepted
   normalized links become queue entries. The public link extractor returns
   the ordered list of unique links as before.
+- Missing is a persistent, non-runnable state. A missing file retains its last
+  path and metadata until explicit recovery. Locate validates on the serialized
+  PDF thread and returns page and byte counts with the task ID. PDF failures
+  carry the source paths captured at launch, independent of later selection.
+  A file disappearing after a successful save does not undo that run outcome.
 - Start buttons and dispatch use the same queue-order eligibility check. A
   default run includes pending rows and accepted new links. Only explicit
   selection, retry or restart can schedule failed or cancelled rows. The

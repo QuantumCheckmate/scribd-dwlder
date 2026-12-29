@@ -24,6 +24,26 @@ from .pdfworker import check_pdf_cancel, pdf_worker
 
 
 @pdf_worker
+def inspect_saved_pdf(path: Path) -> tuple[int, int]:
+    """Validate a user-selected replacement on the serialized PDF thread."""
+    try:
+        if path.suffix.lower() != ".pdf" or not path.is_file():
+            raise ValueError
+        before = path.stat()
+        with pymupdf.open(path) as document:
+            if not document.is_pdf or document.needs_pass or document.page_count < 1:
+                raise ValueError
+            pages = document.page_count
+            document.load_page(0)
+        after = path.stat()
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise ValueError
+        return pages, after.st_size
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise DownloadError(t("gui.invalid_pdf")) from exc
+
+
+@pdf_worker
 def _pdf_page_count(path: Path) -> int:
     with pymupdf.open(path) as rendered:
         return rendered.page_count

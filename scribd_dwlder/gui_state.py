@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from .models import BatchDownloadItem, BatchDownloadSummary
 
 
-TASK_STATUSES = ("Pending", "Running", "Done", "Failed", "Cancelled")
+TASK_STATUSES = ("Pending", "Running", "Done", "Failed", "Cancelled", "Missing")
 RUNNABLE_STATUSES = ("Pending", "Failed", "Cancelled")
 
 
@@ -168,15 +168,18 @@ class QueueState:
         result_path: Path | None = None
         page_count = 0
         size_mb = 0.0
-        if status == "Done":
+        if status in ("Done", "Missing"):
             raw_path = record.get("result_path")
-            path = (
-                Path(raw_path).expanduser()
-                if isinstance(raw_path, str) and raw_path.strip()
-                else None
-            )
-            if path is not None and path.is_file():
-                result_path = path
+            path = Path(raw_path) if isinstance(raw_path, str) and raw_path.strip() else None
+            try:
+                if path is not None:
+                    path = path.expanduser()
+                if path is None or not path.is_file():
+                    status = "Missing"
+            except (OSError, ValueError, RuntimeError):
+                status = "Missing"
+            result_path = path
+            if path is not None:
                 try:
                     page_count = max(0, int(record.get("page_count", 0)))
                 except (TypeError, ValueError):
@@ -185,13 +188,11 @@ class QueueState:
                     size_mb = max(0.0, float(record.get("size_mb", 0.0)))
                 except (TypeError, ValueError):
                     size_mb = 0.0
-                if size_mb == 0.0:
+                if status == "Done" and size_mb == 0.0:
                     try:
                         size_mb = path.stat().st_size / (1024 * 1024)
                     except OSError:
                         size_mb = 0.0
-            else:
-                status = "Pending"
         elif status == "Failed":
             raw_error = record.get("error")
             error = (
@@ -235,9 +236,9 @@ class QueueState:
                     if task.result_path is not None
                     else None,
                     "error": task.error if status == "Failed" else None,
-                    "page_count": task.page_count if status == "Done" else 0,
+                    "page_count": task.page_count if status in ("Done", "Missing") else 0,
                     "size_mb": round(task.size_mb, 2)
-                    if status == "Done"
+                    if status in ("Done", "Missing")
                     else 0.0,
                 }
             )
@@ -317,6 +318,7 @@ class PdfOperationDoneEvent(PdfOperationEvent):
 class PdfOperationErrorEvent(PdfOperationEvent):
     message: str
     details: str | None
+    sources: tuple[Path, ...] = ()
 
 
 BatchWorkerEvent = (

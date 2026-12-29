@@ -165,6 +165,13 @@ identifies the interpreter and gives the matching `python -m pip` command.
    shown in Details. Correcting a link keeps its name and position. You can
    edit a failed row while other documents finish. Choose **Retry this item**
    once the queue is idle. Edits alone never start a download.
+7. A **Missing** row retains the last saved path. Double-click it and choose
+   **Locate PDF…** to link a moved file. The app checks that the file opens as
+   a PDF without a password and updates the page count and size. Check the
+   contents yourself before exporting or merging. When idle, **Download again**
+   starts a new copy using the row's folder and name settings. Ordinary and
+   selected downloads skip missing rows. Older versions may treat them as
+   pending, so back up settings before rolling back.
 
 Each row updates as soon as its document finishes. You can open a saved PDF
 with **Open PDF** or by double-clicking its row while other downloads continue.
@@ -177,7 +184,7 @@ cancelled rows and click **Download Selected** to retry those items.
 **Restart cancelled** runs only cancelled rows. Each button shows its count.
 **Remove selected** affects just the selection. **Remove finished** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
-For a mistyped link, remove the failed row and add the corrected link.
+For a mistyped link, open the failed row and choose **Edit link**.
 
 **Pause queue** stops new documents from starting until you click **Resume**.
 Documents already downloading finish normally. **Cancel all** requests a stop

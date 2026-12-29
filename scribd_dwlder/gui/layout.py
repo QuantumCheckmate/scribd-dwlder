@@ -28,7 +28,7 @@ def fit_table(tree, style):
     style.configure("Queue.Treeview", rowheight=max(28, linespace + 12))
     stages = [t(key) for _, key in RUNNING_STAGES]
     stages.extend(t("gui." + key) for key in (
-        "queued", "cancelling", "status_done", "status_failed", "status_cancelled",
+        "queued", "cancelling", "status_done", "status_failed", "status_cancelled", "status_missing",
     ))
     samples = {
         "num": "8888", "document_id": "8888888888", "link": "M" * 8,

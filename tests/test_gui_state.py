@@ -248,7 +248,13 @@ def test_restore_duplicate_history_and_rebuild_document_identity(tmp_path):
     first = state.restore_record(record)
     second = state.restore_record(dict(record, url="https://scribd.com/doc/123", status="Done",
                                        result_path=str(tmp_path / "missing.pdf")))
-    assert first.status == second.status == "Pending"
+    assert first.status == "Pending"
+    second.page_count, second.size_mb = 21, 2.5
+    record = state.to_records()[1]
+    restored = QueueState().restore_record(record)
+    assert restored.status == "Missing" and restored.result_path == second.result_path
+    assert restored.page_count == 21 and restored.size_mb == 2.5
+    assert second.status == "Missing" and second.result_path == tmp_path / "missing.pdf"
     assert first.id != second.id and state.document_ids() == {"123"}
     state.remove([first.id])
     assert state.document_ids() == {"123"}

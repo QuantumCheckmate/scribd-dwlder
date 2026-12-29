@@ -1,6 +1,14 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.status_missing": "Fehlt",
+    "gui.locate_pdf": "PDF suchen…",
+    "gui.download_again": "Erneut herunterladen",
+    "gui.locate_hint": "Die gespeicherte PDF fehlt. Suchen Sie die Datei oder laden Sie sie erneut herunter.",
+    "gui.checking_pdf": "PDF wird geprüft…",
+    "gui.located_pdf": "PDF gefunden · {path}",
+    "gui.invalid_pdf": "Wählen Sie eine lesbare .pdf-Datei mit mindestens einer Seite und ohne Passwort.",
+    "gui.source_missing": "Die Quelldatei fehlt. Öffnen Sie die Details, um sie zu suchen oder erneut herunterzuladen.\n{path}",
     "gui.copy_failure": "Fehler kopieren",
     "gui.edit_link": "Link ändern…",
     "gui.repair_folder": "Ordner ändern…",

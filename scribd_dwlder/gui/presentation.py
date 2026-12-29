@@ -28,7 +28,7 @@ def document_label(task: QueueTask) -> tuple[str, str]:
     except DownloadError:
         # Older saved queues may have unrecognized links. Leave them editable.
         url, number = "", ""
-    if task.status == "Done" and task.result_path:
+    if task.status in ("Done", "Missing") and task.result_path:
         return task.result_path.name, number
     if task.custom_name:
         return f"{task.custom_name}.pdf", number
@@ -41,7 +41,7 @@ def document_label(task: QueueTask) -> tuple[str, str]:
 
 
 def folder_label(task: QueueTask) -> str:
-    if task.status == "Done" and task.result_path:
+    if task.status in ("Done", "Missing") and task.result_path:
         folder = str(task.result_path.parent)
     elif task.custom_dir:
         folder = task.custom_dir
@@ -94,5 +94,6 @@ class QueueView:
         progress = {"Pending": 0, "Done": 100}.get(task.status, task.progress)
         return (
             task.id, shorten(name, self.name_limit), number,
-            shorten(folder_label(task), self.folder_limit), stage, f"{progress:.0f}%",
+            shorten(folder_label(task), self.folder_limit), stage,
+            "—" if task.status == "Missing" else f"{progress:.0f}%",
         )

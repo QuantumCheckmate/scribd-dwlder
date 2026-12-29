@@ -380,7 +380,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             task = selected[0]
             if task.status == "Done" and task.result_path:
                 self._open_task_pdf(task)
-            elif task.status == "Failed":
+            elif task.status in ("Failed", "Missing"):
                 self._show_details()
             elif not self.busy:
                 self._set_selected_folder()
@@ -692,7 +692,18 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             return
         self._append_log_key("gui.log_saved", tag="muted", path=path)
 
+    def _mark_missing_pdf(self, path: Path) -> None:
+        if self.last_pdf == path:
+            self.last_pdf = None
+        for task in self.tasks:
+            if task.status == "Done" and task.result_path == path:
+                task.status = "Missing"
+                task.message = ""
+                self._refresh_task_row(task)
+
     def _show_missing_pdf(self, path: Path) -> None:
+        self._mark_missing_pdf(path)
+        self._update_queue_controls()
         messagebox.showerror(
             APP_NAME,
             t("gui.pdf_missing", path=path),
@@ -787,6 +798,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         try:
             _open_path(target)
         except Exception as exc:
+            if not target.is_file():
+                self._show_missing_pdf(target)
+                return
             messagebox.showerror(
                 APP_NAME,
                 t("gui.open_pdf_error", error=exc),
@@ -803,8 +817,13 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             task = selected[0]
             if task.status == "Done" and task.result_path:
                 folder = task.result_path.parent
-                if task.result_path.is_file():
-                    target_file = task.result_path
+                if not task.result_path.is_file():
+                    self._show_missing_pdf(task.result_path)
+                    return
+                target_file = task.result_path
+            elif task.status == "Missing":
+                self._show_details()
+                return
             else:
                 folder = Path(task.custom_dir or self._shared_folder_text()).expanduser()
         elif self.last_pdf and self.last_pdf.exists():

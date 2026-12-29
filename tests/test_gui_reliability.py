@@ -613,6 +613,8 @@ class GuiReliabilityTests(unittest.TestCase):
         app = self.make_gui()
         missing = Path("definitely-missing.pdf")
         task = gui_state.QueueTask(id=1, url="one", status="Done", result_path=missing)
+        app.tasks = [task]
+        app._refresh_task_row = mock.Mock()
         app._selected_tasks = mock.Mock(return_value=[task])
         app.last_pdf = missing
         app._update_footer_buttons = mock.Mock()
@@ -626,7 +628,38 @@ class GuiReliabilityTests(unittest.TestCase):
         open_path.assert_not_called()
         showerror.assert_called_once()
         self.assertIn(str(missing), showerror.call_args.args[1])
+        self.assertEqual(task.status, "Missing")
+        self.assertIsNone(app.last_pdf)
         app._update_footer_buttons.assert_called_once_with()
+
+    def test_source_removed_during_export_marks_original_row(self) -> None:
+        app = self.make_gui()
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source.pdf"
+            source.write_bytes(b"fixture")
+            task = gui_state.QueueTask(5, "123", status="Done", result_path=source)
+            other = gui_state.QueueTask(9, "456")
+            app.tasks = [task, other]
+            app.last_pdf = source
+            app._refresh_task_row = app._update_queue_controls = mock.Mock()
+            app._set_status_key = app._set_status_text = app._append_log = mock.Mock()
+            app._selected_tasks = mock.Mock(return_value=[task])
+            app.tree = mock.Mock()
+            with mock.patch.object(gui.simpledialog, "askstring", return_value="1"), \
+                    mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(Path(temp) / "out.pdf")), \
+                    mock.patch.object(controller.threading, "Thread", ThreadHarness):
+                app._export_pages()
+            app._selected_tasks.return_value = [other]
+            source.unlink()
+            ThreadHarness.created[-1].target()
+            event = app.queue.get_nowait()
+            with mock.patch.object(gui.messagebox, "showerror") as error:
+                app._handle_pdf_operation_error(
+                    event.operation_id, event.operation, event.message, event.details, event.sources,
+                )
+            self.assertEqual(error.call_args.args[1], gui.t("gui.source_missing", path=source))
+            self.assertEqual((task.status, task.result_path, other.status), ("Missing", source, "Pending"))
+            self.assertFalse((Path(temp) / "out.pdf").exists())
 
     def test_pending_selection_does_not_open_or_enable_previous_pdf(self) -> None:
         app = self.make_gui()

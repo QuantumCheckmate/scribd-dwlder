@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..i18n import t
@@ -46,6 +47,8 @@ class DetailsWindow:
             ("edit_link", self._edit_link),
             ("repair_folder", self._change_folder),
             ("retry_one", self._retry),
+            ("locate_pdf", self._locate),
+            ("download_again", self._download_again),
             ("close_details", self.close),
         ):
             self.buttons[key] = ttk.Button(actions, command=command)
@@ -96,6 +99,28 @@ class DetailsWindow:
             self.text.focus_set()
             self.app._start_tasks([self.task])
 
+    def _can_recover(self):
+        return (self.task.status == "Missing" and self.app.task_by_id.get(self.task.id) is self.task
+                and not self.app._closing and not self.app.busy and not self.app._pdf_operation_busy)
+
+    def _locate(self):
+        if not self._can_recover():
+            return
+        path = self.task.result_path
+        chosen = filedialog.askopenfilename(
+            parent=self.window, title=t("gui.locate_pdf"),
+            initialdir=str(path.parent) if path else self.task.custom_dir or self.app._shared_folder_text(),
+            initialfile=path.name if path else "", filetypes=[(t("gui.filetype_pdf"), "*.pdf")],
+        )
+        if chosen and self._can_recover():
+            self.text.focus_set()
+            self.app._locate_pdf(self.task, Path(chosen))
+
+    def _download_again(self):
+        if self._can_recover():
+            self.text.focus_set()
+            self.app._start_tasks([self.task])
+
     def _reveal(self):
         path = self.task.result_path
         if path and path.is_file():
@@ -123,6 +148,10 @@ class DetailsWindow:
         visible = ["copy_link"]
         if failed:
             visible.extend(("copy_failure", "edit_link", "repair_folder", "retry_one"))
+        elif task.status == "Missing":
+            if path:
+                visible.append("copy_path")
+            visible.extend(("locate_pdf", "download_again"))
         elif path:
             visible.extend(("copy_path", "reveal", "open_pdf"))
         visible.append("close_details")
@@ -132,8 +161,11 @@ class DetailsWindow:
                 button.grid(row=i // 2, column=i % 2, padx=3, pady=3, sticky="ew")
             else:
                 button.grid_remove()
-        for key in ("open_pdf", "reveal", "copy_path"):
-            self.buttons[key].state(["!disabled" if path else "disabled"])
+        self.buttons["copy_path"].state(["!disabled" if path else "disabled"])
+        for key in ("open_pdf", "reveal"):
+            self.buttons[key].state(["!disabled" if path and task.status == "Done" else "disabled"])
+        for key in ("locate_pdf", "download_again"):
+            self.buttons[key].state(["!disabled" if self._can_recover() else "disabled"])
         self.buttons["copy_failure"].state(["!disabled" if task.error else "disabled"])
         for key in ("edit_link", "repair_folder"):
             self.buttons[key].state(["!disabled" if self._can_repair() else "disabled"])
@@ -152,6 +184,8 @@ class DetailsWindow:
         if failed:
             lines.append(t("gui.last_error", reason=task.error or t("gui.unknown_error")))
             lines.append(t("gui.retry_hint"))
+        elif task.status == "Missing":
+            lines.insert(0, t("gui.locate_hint"))
         elif reason and reason not in (stage, task.status):
             lines.append(reason)
         if path:

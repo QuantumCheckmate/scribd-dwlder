@@ -1,6 +1,14 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.status_missing": "Lipsește",
+    "gui.locate_pdf": "Găsește PDF-ul…",
+    "gui.download_again": "Descarcă din nou",
+    "gui.locate_hint": "PDF-ul salvat lipsește. Găsește-l pe disc sau descarcă-l din nou.",
+    "gui.checking_pdf": "Se verifică PDF-ul…",
+    "gui.located_pdf": "PDF găsit · {path}",
+    "gui.invalid_pdf": "Alege un fișier .pdf lizibil, cu cel puțin o pagină și fără parolă.",
+    "gui.source_missing": "PDF-ul sursă lipsește. Deschide Detalii pentru a-l găsi sau descărca din nou.\n{path}",
     "gui.copy_failure": "Copiază eroarea",
     "gui.edit_link": "Editează linkul…",
     "gui.repair_folder": "Schimbă folderul…",
