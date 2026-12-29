@@ -1,6 +1,9 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.col_id": "Dokument-ID",
+    "gui.document_id": "Dokument {id}",
+    "gui.shared_short": "Gemeinsam",
     "gui.processed": "Stapel verarbeitet {percent} %",
     "gui.run_counts": "Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled} · Aktiv: {active} · Wartend: {waiting}",
     "gui.run_paused": "Pausiert · Noch aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
@@ -279,9 +282,8 @@ TRANSLATIONS = {
     "gui.default_name": "Standard",
     "gui.remove": "Entfernen",
     "gui.clear": "Leeren",
-    "gui.col_link": "Dokumentlink",
+    "gui.col_link": "Dokument",
     "gui.col_folder": "Ziel",
-    "gui.col_filename": "Dateiname",
     "gui.col_status": "Status",
     "gui.col_progress": "Fortschritt",
     "gui.download_selected": "Auswahl herunterladen",
@@ -339,13 +341,11 @@ TRANSLATIONS = {
         "Bereit. Füge oben einen oder mehrere Scribd-Links ein und klicke "
         "dann auf Zur Warteschlange."
     ),
-    "gui.default_name_label": "Standard (Dokumenttitel)",
     "gui.queued": "In Warteschlange",
     "gui.status_running": "Wird heruntergeladen…",
     "gui.status_done": "Fertig",
     "gui.status_failed": "Fehlgeschlagen",
     "gui.status_cancelled": "Abgebrochen",
-    "gui.custom_folder": "[eigener] {path}",
     "gui.folder_title_shared": "Gemeinsamen Ordner für PDFs wählen",
     "gui.folder_title_many": "Ordner für die ausgewählten Dokumente wählen",
     "gui.folder_title_one": "Ordner für dieses Dokument wählen",

@@ -14,7 +14,6 @@ from tkinter import filedialog, messagebox, simpledialog
 from .. import settings as settings_store
 from ..filesystem import default_download_dir, sanitize_filename
 from ..gui_state import (
-    RUNNABLE_STATUSES,
     QueueState,
     QueueTask,
     WorkerEvent,
@@ -29,6 +28,7 @@ from ..i18n import set_language as set_ui_language
 from ..models import APP_NAME, DownloadOptions
 from ..parsing import extract_scribd_links
 from .controller import QueueController
+from .presentation import QueueView
 from .themes import DEFAULT_THEME, THEMES, ThemeMixin
 from .widgets import DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, WidgetMixin
 
@@ -87,6 +87,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._pdf_operation_id = 0
 
         self.queue_state = QueueState()
+        self.queue_view = QueueView()
         self.run_task_ids: list[int] = []
         self.item_cancel_events: dict[int, threading.Event] = {}
 
@@ -173,7 +174,6 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._build_ui(commands=self)
         self._apply_theme()
         self._retranslate()
-        self.shared_folder_var.trace_add("write", self._on_shared_folder_changed)
         self._restore_queue(self._saved_settings.get("queue"))
         if self.tasks:
             self.root.after_idle(self._show_queue)
@@ -204,13 +204,6 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _shared_folder_text(self) -> str:
         return self.shared_folder_var.get().strip() or default_download_dir()
-
-    def _on_shared_folder_changed(self, *_args) -> None:
-        if not hasattr(self, "tree"):
-            return
-        for task in self.tasks:
-            if not task.custom_dir:
-                self._refresh_task_row(task)
 
     def _prefill_from_clipboard(self) -> None:
         try:
@@ -405,7 +398,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         menu.delete(0, "end")
         selected = self._selected_tasks()
         editable = self._editable_selected_tasks()
-        runnable = [task for task in editable if task.status in RUNNABLE_STATUSES]
+        runnable = self._download_targets(selected=True)
         idle = not self.busy and not self._pdf_operation_busy
         if self.busy:
             cancellable = self._cancellable_tasks(selected)

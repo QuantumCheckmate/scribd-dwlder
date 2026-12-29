@@ -1,6 +1,9 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.col_id": "ID document",
+    "gui.document_id": "Document {id}",
+    "gui.shared_short": "Partagé",
     "gui.processed": "Lot traité à {percent} %",
     "gui.run_counts": "Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled} · Actifs : {active} · En attente : {waiting}",
     "gui.run_paused": "Pause · En cours : {active} · En attente : {waiting} · Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled}",
@@ -281,9 +284,8 @@ TRANSLATIONS = {
     "gui.default_name": "Défaut",
     "gui.remove": "Retirer",
     "gui.clear": "Effacer",
-    "gui.col_link": "Lien du document",
+    "gui.col_link": "Document",
     "gui.col_folder": "Destination",
-    "gui.col_filename": "Nom du fichier",
     "gui.col_status": "Statut",
     "gui.col_progress": "Progression",
     "gui.download_selected": "Télécharger la sélection",
@@ -340,13 +342,11 @@ TRANSLATIONS = {
         "Prêt. Collez un ou plusieurs liens Scribd ci-dessus, puis cliquez "
         "sur Ajouter à la file."
     ),
-    "gui.default_name_label": "Défaut (titre du document)",
     "gui.queued": "En attente",
     "gui.status_running": "Téléchargement…",
     "gui.status_done": "Terminé",
     "gui.status_failed": "Échec",
     "gui.status_cancelled": "Annulé",
-    "gui.custom_folder": "[personnalisé] {path}",
     "gui.folder_title_shared": "Choisissez le dossier partagé pour les PDF",
     "gui.folder_title_many": "Choisissez un dossier pour les documents sélectionnés",
     "gui.folder_title_one": "Choisissez un dossier pour ce document",

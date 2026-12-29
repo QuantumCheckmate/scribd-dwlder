@@ -71,7 +71,7 @@ class WidgetMixin:
         self.clear_btn.configure(text=t("gui.clear"))
         self.tree.heading("link", text=t("gui.col_link"))
         self.tree.heading("folder", text=t("gui.col_folder"))
-        self.tree.heading("filename", text=t("gui.col_filename"))
+        self.tree.heading("document_id", text=t("gui.col_id"))
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
         self.cancel_btn.configure(text=t("gui.cancel"))
@@ -553,7 +553,7 @@ class WidgetMixin:
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
             queue_frame,
-            columns=("num", "link", "folder", "filename", "status", "progress"),
+            columns=("num", "link", "document_id", "folder", "status", "progress"),
             show="headings",
             selectmode="extended",
             height=3,
@@ -562,13 +562,13 @@ class WidgetMixin:
         self.tree.heading("num", text="#")
         self.tree.heading("link", text=t("gui.col_link"))
         self.tree.heading("folder", text=t("gui.col_folder"))
-        self.tree.heading("filename", text=t("gui.col_filename"))
+        self.tree.heading("document_id", text=t("gui.col_id"))
         self.tree.heading("status", text=t("gui.col_status"))
         self.tree.heading("progress", text=t("gui.col_progress"))
         self.tree.column("num", width=38, minwidth=32, stretch=False, anchor="center")
-        self.tree.column("link", width=250, minwidth=130, stretch=True, anchor="w")
+        self.tree.column("link", width=300, minwidth=140, stretch=True, anchor="w")
         self.tree.column("folder", width=195, minwidth=100, stretch=True, anchor="w")
-        self.tree.column("filename", width=155, minwidth=110, stretch=True, anchor="w")
+        self.tree.column("document_id", width=106, minwidth=85, stretch=False, anchor="w")
         self.tree.column("status", width=130, minwidth=105, stretch=False, anchor="w")
         self.tree.column("progress", width=70, minwidth=58, stretch=False, anchor="center")
         self.tree_scroll = ttk.Scrollbar(
@@ -906,70 +906,20 @@ class WidgetMixin:
         self._arrange_workspace()
         self.root.after_idle(self._show_queue)
 
-    def _task_dest_display(self, task: QueueTask) -> str:
-        if task.status == "Done" and task.result_path is not None:
-            return str(task.result_path.parent)
-        if task.custom_dir:
-            return t("gui.custom_folder", path=task.custom_dir)
-        return self._shared_folder_text()
-
-    def _task_filename_display(self, task: QueueTask) -> str:
-        if task.status == "Done" and task.result_path is not None:
-            return task.result_path.name
-        if task.custom_name:
-            return f"{task.custom_name}.pdf"
-        return t("gui.default_name_label")
-
-    def _task_tag(self, task: QueueTask) -> str:
-        if task.status == "Done":
-            return "done"
-        if task.status == "Failed":
-            return "failed"
-        if task.status == "Cancelled":
-            return "cancelled"
-        if task.status == "Running":
-            return "running"
-        return "pending"
+    def _insert_task_row(self, task: QueueTask) -> None:
+        self.tree.insert(
+            "", "end", iid=str(task.id), values=self.queue_view.values(task),
+            tags=(task.status.lower(),),
+        )
 
     def _refresh_task_row(self, task: QueueTask) -> None:
-        if not hasattr(self, "tree"):
+        if not hasattr(self, "tree") or not self.tree.exists(str(task.id)):
             return
-        iid = str(task.id)
-        if not self.tree.exists(iid):
-            return
-        if task.status == "Pending":
-            status_text = t("gui.queued")
-            progress_text = "0%"
-        elif task.status == "Running":
-            status_text = task.message or t("gui.status_running")
-            progress_text = f"{task.progress:.0f}%"
-        elif task.status == "Done":
-            status_text = t("gui.status_done")
-            progress_text = "100%"
-        elif task.status == "Failed":
-            status_text = t("gui.status_failed")
-            progress_text = f"{task.progress:.0f}%"
-        elif task.status == "Cancelled":
-            status_text = t("gui.status_cancelled")
-            progress_text = f"{task.progress:.0f}%"
-        else:
-            status_text = task.status
-            progress_text = f"{task.progress:.0f}%"
         request = self.item_cancel_events.get(task.id)
-        if (request is not None and task.status in ("Pending", "Running")
-                and (request.is_set() or self.cancel_event.is_set())):
-            status_text = t("gui.cancelling")
+        cancelling = request is not None and (request.is_set() or self.cancel_event.is_set())
         self.tree.item(
-            iid,
-            values=(
-                task.id,
-                task.url,
-                self._task_dest_display(task),
-                self._task_filename_display(task),
-                status_text,
-                progress_text,
-            ),
-            tags=(self._task_tag(task),),
+            str(task.id), values=self.queue_view.values(task, cancelling),
+            tags=(task.status.lower(),),
         )
 
     def _draft_changed(self, _event) -> None:

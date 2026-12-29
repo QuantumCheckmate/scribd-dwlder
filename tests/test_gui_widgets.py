@@ -47,7 +47,22 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
         assert "worker message" in app.log_text.get("1.0", "end")
         app._set_busy(False)
         assert app._advanced_options().workers == 4
-        assert app.tree.item("1", "values")[-2] == i18n.t("gui.queued")
+        assert tuple(app.tree["columns"]) == (
+            "num", "link", "document_id", "folder", "status", "progress"
+        )
+        shared = i18n.t("gui.shared_short")
+        assert app.tree.item("1", "values") == (
+            "1", i18n.t("gui.document_id", id="123"), "123", shared, i18n.t("gui.queued"), "0%"
+        )
+        with mock.patch.object(gui.filedialog, "askdirectory", return_value=str(tmp_path / "Lab")), \
+                mock.patch.object(gui.simpledialog, "askstring", return_value="Notes"):
+            app._set_selected_folder()
+            app._set_selected_name()
+        assert app.tree.item("1", "values")[1:4] == ("Notes.pdf", "123", "Lab")
+        app._use_shared_folder()
+        app._default_selected_name()
+        assert app.tree.set("1", "folder") == shared
+        assert app.tree.set("1", "link") == i18n.t("gui.document_id", id="123")
         source = tmp_path / "items.txt"
         source.write_text("123\n789\n789\nbad link", encoding="utf-8-sig")
         with mock.patch.object(gui.filedialog, "askopenfilename", return_value=str(source)):
@@ -67,6 +82,11 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
             app._load_links()
             warning.assert_called_once()
         assert app.links_text.get("1.0", "end-1c") == "  unfinished\n  check this  "
+        records = app.queue_state.to_records()
+        app._clear_tasks()
+        assert app._restore_queue(records) == 3
+        assert app.tree.get_children() == ("1", "2", "3")
+        assert app.tree.set("3", "document_id") == "789"
         app._on_close()
         saved = json.loads(config.read_text(encoding="utf-8"))
         assert saved["language"] == "fr" and saved["theme"] == "light"

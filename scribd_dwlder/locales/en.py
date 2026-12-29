@@ -1,6 +1,9 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.col_id": "Document ID",
+    "gui.document_id": "Document {id}",
+    "gui.shared_short": "Shared",
     "gui.processed": "Batch processed {percent}%",
     "gui.run_counts": "{saved} saved · {failed} failed · {cancelled} cancelled · {active} active · {waiting} waiting",
     "gui.run_paused": "Paused · {active} finishing · {waiting} waiting · {saved} saved · {failed} failed · {cancelled} cancelled",
@@ -250,9 +253,8 @@ TRANSLATIONS = {
     "gui.default_name": "Default name",
     "gui.remove": "Remove",
     "gui.clear": "Clear",
-    "gui.col_link": "Document link",
+    "gui.col_link": "Document",
     "gui.col_folder": "Destination",
-    "gui.col_filename": "File name",
     "gui.col_status": "Status",
     "gui.col_progress": "Progress",
     "gui.download_selected": "Download Selected",
@@ -307,13 +309,11 @@ TRANSLATIONS = {
     "gui.ready_log": (
         "Ready. Paste one or more Scribd links above, then click Add to queue."
     ),
-    "gui.default_name_label": "Default (document title)",
     "gui.queued": "Queued",
     "gui.status_running": "Downloading…",
     "gui.status_done": "Done",
     "gui.status_failed": "Failed",
     "gui.status_cancelled": "Cancelled",
-    "gui.custom_folder": "[custom] {path}",
     "gui.folder_title_shared": "Choose the shared folder for PDFs",
     "gui.folder_title_many": "Choose a folder for the selected document(s)",
     "gui.folder_title_one": "Choose a folder for this document",

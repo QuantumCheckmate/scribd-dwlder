@@ -16,8 +16,8 @@
 | A06 | Make download scope explicit before starting | Done | 59f975c |
 | A07 | Show processed work and live outcome counts | Done | 0b3bba1 |
 | A08 | Verify the reliability checkpoint | Done | 45e9782 |
-| A08a | Isolate the Tk lifecycle fixture | Done | — |
-| B01 | Separate queue presentation from task identity | Pending | — |
+| A08a | Isolate the Tk lifecycle fixture | Done | ec25e6e |
+| B01 | Separate queue presentation from task identity | Done | — |
 | B02 | Collapse input after successful intake | Pending | — |
 | B03 | Allocate space to the queue and resize Activity | Pending | — |
 | B04 | Make row details and selection actions visible | Pending | — |
@@ -101,3 +101,9 @@
 - Compared fresh source archives for cfb52dc and 0b3bba1. Median import through withdrawn Tk idle was 526 ms and 539 ms respectively, five alternating measurements after a warmup. One candidate sample reached 1580 ms. The sample is too noisy for a speed claim. Heavy libraries stayed unloaded. Public contract tests, models, CLI and core sources match A01. The baseline app opened and resaved a temporary copy of four queue states, theme, language and overrides unchanged.
 - Keep the checkpoint on the working branch. The new GUI start scope warrants a minor release. No tag, frozen release build or publication at this checkpoint. Check the integrated Actions result before starting the next checkpoint.
 - [A08 Windows 3.12](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52360340244/job/161950374379) failed during initialization of the second Tk root while reading ttk.tcl. The fixture now runs in its own Python process like the geometry cases. Windows and required Linux runs still fail on a Tk initialization error. All six local widget cases passed with the B01 edits present. The hosted failure did not reproduce locally and needs CI confirmation.
+
+### B01 · Queue labels · December 29, 2026
+
+- [A08a CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52414381500) passed all seven jobs, including both Windows versions, macOS and required Linux Tk. Confirmed the remote branch matched ec25e6e.
+- Queue presentation now keeps task identity and canonical order independent of translated names, decoded slugs and shortened folders. Saved filenames take priority even for legacy links. Shared destinations no longer need a table refresh on every keystroke. D08 still needs measurements.
+- Windows source and extracted runs each passed 423 tests and 144 subtests. Real widgets exercised column order, French labels, overrides, resets and restoration. Ruff, mypy, wheel, installed CLI and 78% coverage passed.

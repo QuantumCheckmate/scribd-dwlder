@@ -52,6 +52,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._pdf_operation_busy = False
         app._pdf_operation_id = 0
         app._run_id = 0
+        app.queue_view = gui.QueueView()
         app.run_task_ids = []
         app.progress = {}
         app.percent_label = mock.Mock()

@@ -16,6 +16,7 @@ The application has no server, account database, telemetry service, or backgroun
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
 | gui/application.py | Window lifetime, preferences, dialogs, polling timer and final close. |
 | gui/widgets.py and gui/themes.py | Responsive layout, commands, palettes, platform fonts and translated labels. |
+| gui/presentation.py | Pure queue labels, shortening and download eligibility in model order. Shared rows use a translated label so typing a destination never repaints the queue. |
 | gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. Workers load the download and PDF libraries on demand. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |

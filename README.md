@@ -121,11 +121,11 @@ identifies the interpreter and gives the matching `python -m pip` command.
    selected, **Set folder…** applies the same chosen folder to all of them and
    **Use shared** resets all of them at once.
    To choose the output file name, select one or more queued documents and
-   click **Set name…** (`.pdf` is added automatically). The **File name**
-   column shows the chosen name, or **Default (document title)** when the
-   automatic name is used. Click **Default name** (or clear the box in
-   **Set name…**) to return to the default at any time, even after setting a
-   custom name. For finished items the column shows the actual saved file name.
+   click **Set name…** (the app adds `.pdf`). Choose **Default name** or clear
+   the name to use the document title. **Document** shows the chosen name,
+   a readable part of the link or the document ID until the actual saved name
+   is available. **Document ID** identifies the source separately from the
+   queue number. **Destination** shows **Shared** or the last folder name.
 3. **Download queued** starts pending items. Paste a link and choose
    **Add & download** to include new documents in one step. The preview shows
    new, queued, duplicate and unmatched counts. A draft with no new documents

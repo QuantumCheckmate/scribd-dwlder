@@ -1,6 +1,9 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.col_id": "ID document",
+    "gui.document_id": "Document {id}",
+    "gui.shared_short": "Comun",
     "gui.processed": "Lot procesat {percent}%",
     "gui.run_counts": "Salvate: {saved} · Erori: {failed} · Anulate: {cancelled} · Active: {active} · În așteptare: {waiting}",
     "gui.run_paused": "Pauză · În curs de finalizare: {active} · În așteptare: {waiting} · Salvate: {saved} · Erori: {failed} · Anulate: {cancelled}",
@@ -279,9 +282,8 @@ TRANSLATIONS = {
     "gui.default_name": "Implicit",
     "gui.remove": "Elimină",
     "gui.clear": "Golește",
-    "gui.col_link": "Link document",
+    "gui.col_link": "Document",
     "gui.col_folder": "Destinație",
-    "gui.col_filename": "Nume fișier",
     "gui.col_status": "Stare",
     "gui.col_progress": "Progres",
     "gui.download_selected": "Descarcă selecția",
@@ -337,13 +339,11 @@ TRANSLATIONS = {
         "Pregătit. Lipește unul sau mai multe linkuri Scribd sus, apoi "
         "apasă Adaugă în coadă."
     ),
-    "gui.default_name_label": "Implicit (titlul documentului)",
     "gui.queued": "În așteptare",
     "gui.status_running": "Se descarcă…",
     "gui.status_done": "Finalizat",
     "gui.status_failed": "Eșuat",
     "gui.status_cancelled": "Anulat",
-    "gui.custom_folder": "[personalizat] {path}",
     "gui.folder_title_shared": "Alege dosarul comun pentru PDF-uri",
     "gui.folder_title_many": "Alege un dosar pentru documentele selectate",
     "gui.folder_title_one": "Alege un dosar pentru acest document",

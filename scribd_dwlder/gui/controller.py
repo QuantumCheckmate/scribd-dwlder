@@ -12,7 +12,6 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
 from ..gui_state import (
-    RUNNABLE_STATUSES,
     BatchCancelledEvent,
     BatchDoneEvent,
     BatchErrorEvent,
@@ -39,6 +38,7 @@ from ..models import (
     DownloadOptions,
 )
 from ..parsing import LinkReview, review_links
+from .presentation import download_targets
 
 
 class QueueController:
@@ -84,22 +84,7 @@ class QueueController:
             task = self.queue_state.restore_record(record)
             if task is None:
                 continue
-            iid = str(task.id)
-            self.tree.insert(
-                "",
-                "end",
-                iid=iid,
-                values=(
-                    task.id,
-                    task.url,
-                    self._task_dest_display(task),
-                    self._task_filename_display(task),
-                    t("gui.queued"),
-                    "0%",
-                ),
-                tags=("pending",),
-            )
-            self._refresh_task_row(task)
+            self._insert_task_row(task)
             restored += 1
 
         if restored:
@@ -133,24 +118,8 @@ class QueueController:
         return self._accept_draft(review, clear)
 
     def _accept_draft(self, review: LinkReview, clear: bool) -> int:
-        shared = self._shared_folder_text()
         for url in review.links:
-            task = self.queue_state.add(url)
-            iid = str(task.id)
-            self.tree.insert(
-                "",
-                "end",
-                iid=iid,
-                values=(
-                    task.id,
-                    task.url,
-                    shared,
-                    t("gui.default_name_label"),
-                    t("gui.queued"),
-                    "0%",
-                ),
-                tags=("pending",),
-            )
+            self._insert_task_row(self.queue_state.add(url))
         added = len(review.links)
         if clear:
             self.links_text.edit_separator()
@@ -311,11 +280,7 @@ class QueueController:
         return paths
 
     def _download_targets(self, *, selected: bool = False) -> list[QueueTask]:
-        if not selected:
-            return [task for task in self.tasks if task.status == "Pending"]
-        ids = {task.id for task in self._selected_tasks()}
-        return [task for task in self.tasks
-                if task.id in ids and task.status in RUNNABLE_STATUSES]
+        return download_targets(self.tasks, self._selected_tasks() if selected else None)
 
     def start_download(self, *, queued_only: bool = False) -> None:
         if self.busy or self._pdf_operation_busy:
