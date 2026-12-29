@@ -78,6 +78,7 @@ class DetailsWindow:
         palette = app._palette()
         self.text.configure(
             bg=palette["entry_bg"], fg=palette["entry_fg"],
+            inactiveselectbackground=palette["tree_select_bg"],
             selectbackground=palette["tree_select_bg"], selectforeground=palette["tree_select_fg"],
         )
         for key, button in self.buttons.items():

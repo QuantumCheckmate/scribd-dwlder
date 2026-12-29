@@ -57,6 +57,32 @@ def shorten(value: str, limit: int) -> str:
     return value[:limit - tail - 1] + "…" + value[-tail:]
 
 
+# Lower bounds used by the document and PDF workers. These are presentation
+# hints only. Completion, failure and cancellation always come from events.
+RUNNING_STAGES = (
+    (99, "gui.stage_save"),
+    (94, "gui.stage_build"),
+    (58, "gui.stage_render"),
+    (27, "gui.stage_images"),
+    (23, "gui.stage_fonts"),
+    (4, "gui.stage_pages"),
+    (0, "gui.status_running"),
+)
+
+
+def stage_label(task: QueueTask, cancelling: bool = False) -> str:
+    if cancelling and task.status in ("Pending", "Running"):
+        return t("gui.cancelling")
+    if task.status == "Running":
+        for minimum, key in RUNNING_STAGES:
+            if task.progress >= minimum:
+                return t(key)
+        return t("gui.status_running")
+    if task.status == "Pending":
+        return t("gui.queued")
+    return t("gui.status_" + task.status.lower())
+
+
 @dataclass
 class QueueView:
     name_limit: int = 40
@@ -64,14 +90,7 @@ class QueueView:
 
     def values(self, task: QueueTask, cancelling: bool = False) -> tuple:
         name, number = document_label(task)
-        if cancelling and task.status in ("Pending", "Running"):
-            stage = t("gui.cancelling")
-        elif task.status == "Running":
-            stage = task.message or t("gui.status_running")
-        elif task.status == "Pending":
-            stage = t("gui.queued")
-        else:
-            stage = t("gui.status_" + task.status.lower())
+        stage = stage_label(task, cancelling)
         progress = {"Pending": 0, "Done": 100}.get(task.status, task.progress)
         return (
             task.id, shorten(name, self.name_limit), number,

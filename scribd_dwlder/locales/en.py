@@ -1,6 +1,12 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.stage_pages": "Page data",
+    "gui.stage_fonts": "Fonts",
+    "gui.stage_images": "Images",
+    "gui.stage_render": "Rendering",
+    "gui.stage_build": "Building PDF",
+    "gui.stage_save": "Saving",
     "gui.details": "Details",
     "gui.copy_link": "Copy link",
     "gui.copy_path": "Copy path",

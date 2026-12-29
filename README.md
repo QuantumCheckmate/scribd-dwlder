@@ -156,8 +156,9 @@ identifies the interpreter and gives the matching `python -m pip` command.
 Each row updates as soon as its document finishes. You can open a saved PDF
 with **Open PDF** or by double-clicking its row while other downloads continue.
 If one document fails (for example a removed or mistyped link), the other
-documents continue. Failed items are marked in red, the reason is shown in the
-Activity panel, and a summary lists them when the batch ends. Select failed or
+documents continue. **Status** shows short stages and outcomes alongside each
+percentage. Open **Details** to see the full worker message. Errors also appear
+in **Activity** and the end-of-batch summary. Select failed or
 cancelled rows and click **Download Selected** to retry those items.
 **Retry failed** runs all failures in the queue and leaves cancellations alone.
 **Restart cancelled** runs only cancelled rows. Each button shows its count.

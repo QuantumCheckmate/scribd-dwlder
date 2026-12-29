@@ -1,6 +1,12 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.stage_pages": "Seitendaten",
+    "gui.stage_fonts": "Schriften",
+    "gui.stage_images": "Bilder",
+    "gui.stage_render": "Rendern",
+    "gui.stage_build": "PDF erstellen",
+    "gui.stage_save": "Speichern",
     "gui.details": "Details",
     "gui.copy_link": "Link kopieren",
     "gui.copy_path": "Pfad kopieren",
@@ -19,7 +25,7 @@ TRANSLATIONS = {
     "gui.processed": "Stapel verarbeitet {percent} %",
     "gui.run_counts": "Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled} · Aktiv: {active} · Wartend: {waiting}",
     "gui.run_paused": "Pausiert · Noch aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
-    "gui.run_cancelling": "Wird abgebrochen… Aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
+    "gui.run_cancelling": "Abbruch läuft… Aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
     "gui.download_pending": "Warteschlange starten",
     "gui.add_download": "Hinzufügen und starten",
     "gui.queued_only": "Nur Warteschlange starten",
@@ -345,8 +351,8 @@ TRANSLATIONS = {
         "Bereit. Füge oben einen oder mehrere Scribd-Links ein und klicke "
         "dann auf Zur Warteschlange."
     ),
-    "gui.queued": "In Warteschlange",
-    "gui.status_running": "Wird heruntergeladen…",
+    "gui.queued": "Wartet",
+    "gui.status_running": "Lädt…",
     "gui.status_done": "Fertig",
     "gui.status_failed": "Fehlgeschlagen",
     "gui.status_cancelled": "Abgebrochen",
@@ -442,7 +448,7 @@ TRANSLATIONS = {
         "{count} Download(s) nach {folder} werden gestartet "
         "(bis zu {parallel} gleichzeitig)…"
     ),
-    "gui.cancelling": "Wird abgebrochen…",
+    "gui.cancelling": "Abbruch läuft…",
     "gui.cancelling_log": "Alle Downloads werden abgebrochen…",
     "gui.pause": "Warteschlange pausieren",
     "gui.resume": "Fortsetzen",

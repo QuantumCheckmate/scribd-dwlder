@@ -1,6 +1,12 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.stage_pages": "Date pagini",
+    "gui.stage_fonts": "Fonturi",
+    "gui.stage_images": "Imagini",
+    "gui.stage_render": "Randare",
+    "gui.stage_build": "Creare PDF",
+    "gui.stage_save": "Salvare",
     "gui.details": "Detalii",
     "gui.copy_link": "Copiază linkul",
     "gui.copy_path": "Copiază calea",

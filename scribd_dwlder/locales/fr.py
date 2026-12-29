@@ -1,6 +1,12 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.stage_pages": "Pages",
+    "gui.stage_fonts": "Polices",
+    "gui.stage_images": "Images",
+    "gui.stage_render": "Rendu",
+    "gui.stage_build": "Création PDF",
+    "gui.stage_save": "Sauvegarde",
     "gui.details": "Détails",
     "gui.copy_link": "Copier le lien",
     "gui.copy_path": "Copier le chemin",
@@ -347,7 +353,7 @@ TRANSLATIONS = {
         "sur Ajouter à la file."
     ),
     "gui.queued": "En attente",
-    "gui.status_running": "Téléchargement…",
+    "gui.status_running": "En cours…",
     "gui.status_done": "Terminé",
     "gui.status_failed": "Échec",
     "gui.status_cancelled": "Annulé",

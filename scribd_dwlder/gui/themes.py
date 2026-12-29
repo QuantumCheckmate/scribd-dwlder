@@ -18,22 +18,23 @@ THEMES = {
         "heading": "#edf2f7",
         "text_muted": "#8fa3bd",
         "accent": "#5b8def",
+        "accent_fg": "#0b1220",
         "accent_hover": "#76a3f7",
         "accent_disabled": "#263c63",
-        "accent_disabled_fg": "#8fa9cf",
+        "accent_disabled_fg": "#a0b9db",
         "success": "#43d7a0",
         "danger": "#fb8491",
         "entry_bg": "#0d1829",
         "entry_disabled_bg": "#111b2b",
         "entry_fg": "#edf4ff",
-        "entry_disabled_fg": "#647690",
+        "entry_disabled_fg": "#8c9fb9",
         "entry_border": "#2b3b53",
         "button_bg": "#1b2a40",
         "button_hover": "#263955",
         "button_fg": "#e3ebf7",
         "button_border": "#30435f",
         "button_disabled_bg": "#152238",
-        "button_disabled_fg": "#63748d",
+        "button_disabled_fg": "#8c9fb9",
         "progress_trough": "#26354a",
         "log_bg": "#0d1829",
         "log_border": "#2b3b53",
@@ -59,24 +60,25 @@ THEMES = {
         "title": "#142038",
         "text": "#27364a",
         "heading": "#17233a",
-        "text_muted": "#64748b",
+        "text_muted": "#5d6b82",
         "accent": "#356fe5",
+        "accent_fg": "#ffffff",
         "accent_hover": "#285ec9",
         "accent_disabled": "#b9cef5",
-        "accent_disabled_fg": "#f0f5ff",
+        "accent_disabled_fg": "#394f70",
         "success": "#087f5b",
-        "danger": "#c0364b",
+        "danger": "#b02d44",
         "entry_bg": "#fbfcfe",
         "entry_disabled_bg": "#eef2f7",
         "entry_fg": "#17233a",
-        "entry_disabled_fg": "#94a3b8",
+        "entry_disabled_fg": "#566780",
         "entry_border": "#d3ddea",
         "button_bg": "#f8fafc",
         "button_hover": "#eaf0f8",
         "button_fg": "#27364a",
         "button_border": "#d3ddea",
         "button_disabled_bg": "#f1f4f8",
-        "button_disabled_fg": "#9aa8ba",
+        "button_disabled_fg": "#566780",
         "progress_trough": "#e2e8f1",
         "log_bg": "#fbfcfe",
         "log_border": "#d9e2ee",
@@ -165,21 +167,24 @@ class ThemeMixin:
 
     def _style_download_button(self) -> None:
         palette = self._palette()
+        self.download_btn.configure(
+            highlightbackground=palette["surface"], highlightcolor=palette["heading"],
+        )
         if str(self.download_btn.cget("state")) == "disabled":
             self.download_btn.configure(
                 bg=palette["accent_disabled"],
-                fg="#ffffff",
+                fg=palette["accent_fg"],
                 activebackground=palette["accent_disabled"],
-                activeforeground="#ffffff",
+                activeforeground=palette["accent_fg"],
                 disabledforeground=palette["accent_disabled_fg"],
                 cursor="arrow",
             )
         else:
             self.download_btn.configure(
                 bg=palette["accent"],
-                fg="#ffffff",
+                fg=palette["accent_fg"],
                 activebackground=palette["accent_hover"],
-                activeforeground="#ffffff",
+                activeforeground=palette["accent_fg"],
                 disabledforeground=palette["accent_disabled_fg"],
                 cursor="hand2",
             )
@@ -193,7 +198,8 @@ class ThemeMixin:
             fg=fg,
             insertbackground=fg,
             selectbackground=palette["accent"],
-            selectforeground="#ffffff",
+            inactiveselectbackground=palette["accent"],
+            selectforeground=palette["accent_fg"],
             highlightbackground=palette["entry_border"],
             highlightcolor=palette["accent"],
         )
@@ -276,7 +282,7 @@ class ThemeMixin:
             lightcolor=palette["entry_border"],
             darkcolor=palette["entry_border"],
             selectbackground=palette["accent"],
-            selectforeground="#ffffff",
+            selectforeground=palette["accent_fg"],
             relief="flat",
             borderwidth=1,
         )
@@ -288,6 +294,8 @@ class ThemeMixin:
             ],
             foreground=[("disabled", palette["entry_disabled_fg"])],
             insertcolor=[("disabled", palette["entry_disabled_fg"])],
+            selectforeground=[("!focus", palette["tree_select_fg"])],
+            selectbackground=[("!focus", palette["tree_select_bg"])],
             bordercolor=[("focus", palette["accent"])],
             lightcolor=[("focus", palette["accent"])],
             darkcolor=[("focus", palette["accent"])],
@@ -332,7 +340,7 @@ class ThemeMixin:
             ("background", palette["tree_bg"]),
             ("foreground", palette["tree_fg"]),
             ("selectbackground", palette["accent"]),
-            ("selectforeground", "#ffffff"),
+            ("selectforeground", palette["accent_fg"]),
         ):
             self.root.option_add(f"*TCombobox*Listbox.{option}", value)
         self.root.option_add(
@@ -452,7 +460,8 @@ class ThemeMixin:
                         fg=palette["text"],
                         insertbackground=palette["text"],
                         selectbackground=palette["accent"],
-                        selectforeground="#ffffff",
+                        inactiveselectbackground=palette["accent"],
+                        selectforeground=palette["accent_fg"],
                     )
                 elif kind == "queue_frame":
                     widget.configure(
@@ -460,38 +469,16 @@ class ThemeMixin:
                         highlightbackground=palette["tree_border"],
                         highlightcolor=palette["tree_border"],
                     )
-                elif kind == "links_text":
-                    bg = (
-                        palette["entry_disabled_bg"]
-                        if self.busy
-                        else palette["entry_bg"]
-                    )
-                    fg = (
-                        palette["entry_disabled_fg"]
-                        if self.busy
-                        else palette["entry_fg"]
-                    )
-                    widget.configure(
-                        bg=bg,
-                        fg=fg,
-                        insertbackground=fg,
-                        selectbackground=palette["accent"],
-                        selectforeground="#ffffff",
-                        highlightbackground=palette["entry_border"],
-                        highlightcolor=palette["accent"],
-                    )
             except tk.TclError:
                 continue
 
         self.log_text.tag_configure("muted", foreground=palette["text_muted"])
         self.log_text.tag_configure("success", foreground=palette["success"])
         self.log_text.tag_configure("error", foreground=palette["danger"])
+        self.log_text.tag_raise("sel")
 
-        self.tree.tag_configure("done", foreground=palette["success"])
-        self.tree.tag_configure("failed", foreground=palette["danger"])
-        self.tree.tag_configure("cancelled", foreground=palette["text_muted"])
-        self.tree.tag_configure("running", foreground=palette["accent"])
-        self.tree.tag_configure("pending", foreground=palette["tree_fg"])
+        # Tk 8.6 tags color an entire row. Keep titles and destinations neutral
+        # and use the translated Status column for every outcome.
 
         self._style_links_text()
         self._style_download_button()
@@ -500,7 +487,7 @@ class ThemeMixin:
                 bg=palette["entry_bg"],
                 fg=palette["entry_fg"],
                 activebackground=palette["accent"],
-                activeforeground="#ffffff",
+                activeforeground=palette["accent_fg"],
                 disabledforeground=palette["entry_disabled_fg"],
                 selectcolor=palette["entry_fg"],
                 relief="flat",

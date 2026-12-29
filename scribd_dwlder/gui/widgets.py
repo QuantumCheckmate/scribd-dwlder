@@ -302,7 +302,7 @@ class WidgetMixin:
             fg=palette["entry_fg"],
             insertbackground=palette["entry_fg"],
             selectbackground=palette["accent"],
-            selectforeground="#ffffff",
+            selectforeground=palette["accent_fg"],
             relief="flat",
             bd=0,
             highlightthickness=1,
@@ -312,7 +312,6 @@ class WidgetMixin:
             pady=8,
             undo=True,
         )
-        self._themed.append((self.links_text, "links_text", ""))
         self.links_text.grid(row=0, column=0, sticky="nsew")
         self.links_scroll = ttk.Scrollbar(links_row, command=self.links_text.yview)
         self.links_scroll.grid(row=0, column=1, sticky="ns")
@@ -542,12 +541,13 @@ class WidgetMixin:
             text=t("gui.download_pending"),
             command=commands.start_download,
             bg=palette["accent"],
-            fg="#ffffff",
+            fg=palette["accent_fg"],
             activebackground=palette["accent_hover"],
-            activeforeground="#ffffff",
+            activeforeground=palette["accent_fg"],
             disabledforeground=palette["accent_disabled_fg"],
             relief="flat",
             bd=0,
+            highlightthickness=2,
             padx=24,
             pady=9,
             font=(FONT_FAMILY, 10, "bold"),
@@ -656,7 +656,7 @@ class WidgetMixin:
             fg=palette["text"],
             insertbackground=palette["text"],
             selectbackground=palette["accent"],
-            selectforeground="#ffffff",
+            selectforeground=palette["accent_fg"],
             relief="flat",
             bd=0,
             highlightthickness=0,

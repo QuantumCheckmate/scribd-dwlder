@@ -271,6 +271,13 @@ def _check_details(directory):
         app.shared_folder_var.set(str(folder))
         assert str(folder) in app.details.text.get("1.0", "end")
         assert app.details.buttons["copy_path"].instate(["disabled"])
+        app._handle_item_progress(pending.id, 61, "fixture render progress")
+        assert tree.set("3", "status") == i18n.t("gui.stage_render")
+        assert "fixture render progress" in app.details.text.get("1.0", "end")
+        assert not tree.tag_configure("running", "foreground")
+        app.set_language("ro")
+        assert tree.set("3", "status") == i18n.t("gui.stage_render")
+        assert i18n.t("gui.stage_render") in app.details.text.get("1.0", "end")
         app._clear_tasks()
         root.update()
         assert app.details is None and app.last_pdf is None
@@ -302,12 +309,27 @@ def _check_workspace(directory, language, theme, dpi):
         assert root.winfo_height() <= 688 and root.winfo_width() <= 1000
         app.set_language(language)
         app.set_theme(theme)
+        palette = app._palette()
+        for widget in (app.links_text, app.log_text):
+            assert widget.cget("selectforeground") == palette["accent_fg"]
+        for menu in (app.tree_menu, app.folder_menu, app.name_menu):
+            assert str(menu.cget("activeforeground")) == palette["accent_fg"]
+        assert app.download_btn.cget("disabledforeground") == palette["accent_disabled_fg"]
+        assert app.style.lookup("TEntry", "selectforeground", ("focus",)) == palette["accent_fg"]
+        assert app.style.lookup("TEntry", "selectforeground") == palette["tree_select_fg"]
+        assert app.style.lookup("TEntry", "selectbackground") == palette["tree_select_bg"]
+        assert app.style.lookup("TMenubutton", "bordercolor", ("focus",)) == palette["accent"]
         root.update()
         assert app.links_scroll.winfo_ismapped()
         app.links_text.insert("1.0", "123")
         app._add_links_from_box()
         root.update()
         assert app.shared_entry.winfo_ismapped() and not app.links_text.winfo_ismapped()
+        assert app.download_btn.cget("fg") == palette["accent_fg"]
+        app._hover_download(True)
+        assert app.download_btn.cget("bg") == palette["accent_hover"]
+        assert app.download_btn.cget("activeforeground") == palette["accent_fg"]
+        app._hover_download(False)
         app.input_toggle_btn.invoke()
         root.update()
         assert app.links_text.winfo_ismapped()
