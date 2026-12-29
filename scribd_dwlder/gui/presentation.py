@@ -50,6 +50,28 @@ def folder_label(task: QueueTask) -> str:
     return folder.replace("\\", "/").rstrip("/").split("/")[-1] or folder
 
 
+QUEUE_FILTERS = ("all", "failed", "cancelled", "active", "saved")
+
+
+def matches_queue_filter(task: QueueTask, query: str, mode: str, shared_folder: str) -> bool:
+    if mode != "all" and task.status != {
+        "failed": "Failed", "cancelled": "Cancelled", "active": "Running", "saved": "Done",
+    }[mode]:
+        return False
+    if not query:
+        return True
+    name, number = document_label(task)
+    path = task.result_path
+    # Keep the document title searchable after the display switches to its filename.
+    try:
+        url_title = unquote(urlsplit(task.url).path).replace("-", " ").replace("_", " ")
+    except ValueError:
+        url_title = ""
+    folder = str(path.parent) if path else task.custom_dir or shared_folder
+    terms = " ".join((name, number, url_title, path.name if path else "", folder)).casefold()
+    return all(word in terms for word in query.casefold().split())
+
+
 def shorten(value: str, limit: int) -> str:
     if len(value) <= limit:
         return value

@@ -182,6 +182,13 @@ in **Activity** and the end-of-batch summary. Select failed or
 cancelled rows and click **Download Selected** to retry those items.
 **Retry failed** runs all failures in the queue and leaves cancellations alone.
 **Restart cancelled** runs only cancelled rows. Each button shows its count.
+Press **Ctrl+F** to search the queue by title, document ID, filename or folder.
+Use **Status** to show Failed, Cancelled, Active or Saved rows and check the
+shown and total counts beside it. **Clear filters** returns to the full queue.
+If a row stops matching, it leaves the selection and any open Details for it
+closes. Selecting, downloading or merging visible rows follows queue order.
+While filters are on, the queue-wide buttons are labeled explicitly and still
+include hidden rows. To open a saved PDF from the table, select a visible row.
 **Remove selected** affects just the selection. **Remove finished** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
 Choose **Undo** beside Clear queue or press Ctrl+Z with the queue focused to

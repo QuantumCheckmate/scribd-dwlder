@@ -76,6 +76,27 @@ def test_every_catalog_entry_formats_through_translation_consumer(language):
             assert rendered == text.format(**values)
 
 
+@pytest.mark.parametrize("language", sorted(CATALOGS))
+def test_queue_filter_labels_and_captions_render_in_each_language(language):
+    i18n.set_language(language)
+    modes = ("all", "failed", "cancelled", "active", "saved")
+    keys = {f"gui.queue_filter_{mode}" for mode in modes}
+    assert keys <= CATALOGS[language].keys()
+    assert len({i18n.t(key) for key in keys}) == len(modes)
+
+    assert "0/27" in i18n.t("gui.queue_filter_count", visible=0, total=27)
+
+    actions = (
+        "retry_failed", "restart_cancelled", "remove_finished", "clear",
+        "add_download", "download_pending", "queued_only",
+    )
+    for action in actions:
+        caption_key = f"gui.queue_wide_{action}"
+        assert caption_key in CATALOGS[language]
+        assert not format_placeholders(CATALOGS[language][caption_key])
+        assert i18n.t(caption_key) != i18n.t(f"gui.{action}")
+
+
 @pytest.mark.parametrize(
     ("alias", "expected"),
     [

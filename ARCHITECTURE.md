@@ -109,6 +109,10 @@ flowchart TD
   positions, selection and focus. IDs remain monotonic. Undo rechecks saved
   paths and leaves later additions intact. Neither action writes to PDFs.
   Undo history is excluded from settings and replaced by the next cleanup.
+- Search and status filters detach mismatched Treeview items and preserve
+  canonical model order. Hidden rows lose selection and focus, and selected
+  commands check visible IDs. Worker updates can change membership on the Tk
+  thread. Queue-wide commands use model counts and remain available by scope.
 - Missing is a persistent, non-runnable state. A missing file retains its last
   path and metadata until explicit recovery. Locate validates on the serialized
   PDF thread and returns page and byte counts with the task ID. PDF failures

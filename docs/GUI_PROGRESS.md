@@ -2,7 +2,7 @@
 
 [Plan](GUI_PLAN.md) · [Original review](GUI_REVIEW.md) · [Release guide](RELEASING.md)
 
-**Working branch** · gui-improvements started at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). Phase C continues on this branch.
+**Working branch** · gui-improvements started at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). Phase D continues on this branch.
 
 **How to maintain this file** · Mark work done only after its listed checks. Add the commit ID in the next update. Use the evidence log for local runs, upstream verification, workflow results, limitations and changes to scope. A pending checkpoint is not a release.
 
@@ -64,8 +64,8 @@ Checked December 29, 2026.
 | C08 | Keep Activity useful across runs and language changes | Done | 3e471fc |
 | C09 | Exercise recovery and settings upgrades | Verified in published 1.4.1 | 8e8f347 |
 | D01 | Preview page ranges and expose result actions | Synced and verified | e677cc0 |
-| D02 | Review merge order and bookmarks | Windows source and distribution verified | D02 commit |
-| D03 | Filter and search without hidden actions | Pending | — |
+| D02 | Review merge order and bookmarks | Synced and verified | af4c332 |
+| D03 | Filter and search without hidden actions | Windows source verified | D03 commit |
 | D04 | Prioritize documents and preview bulk names | Pending | — |
 | D05 | Prepare the next batch while work runs | Pending | — |
 | D06 | Persist queue changes safely and transfer lists | Pending | — |
@@ -273,7 +273,14 @@ Checked December 29, 2026.
 
 ### D02 · Merge review · December 29, 2026
 
+- All seven [D02 Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52605722357) passed for af4c332fbb4c46a0c66b834c3322ba7e8968564b.
 - Review starts in canonical queue order and shows source files, previewed bookmark names, skipped rows with reasons and the destination. Move up and Move down change the output order only. Save stays disabled until at least two readable PDFs and a destination are available.
 - The worker inspects PDFs on the serialized thread and detects duplicate paths and hard links. The confirmed write protects all selected source paths, including skipped ones, and fails if an included PDF becomes unreadable. Public CLI and Python merge signatures and defaults are unchanged.
 - Real Tk checks in all four languages verified cancellation before save, destination protection and merge independent of display order. The reversed PDF preserved text, geometry, nested bookmarks and internal links. Additional checks covered hard links, empty replacements, unchanged prior output and removal of temporary work on failure.
 - Windows source and extracted suites each passed 472 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 74% branch-inclusive coverage, sdist, wheel and the installed CLI passed. One initial Windows workspace test reported an unmapped queued-only button. The full retry passed without changing that test.
+
+### D03 · Queue search and filters
+
+- Ctrl+F focuses the search. Search combines case-insensitive terms across document titles, IDs, filenames and folders. The four status filters narrow the same view. The shown and total counts update as worker events arrive.
+- Hidden rows lose selection and focus. Selected commands check visible IDs, and merge follows canonical order even when the view is rearranged. Queue-wide actions show their scope while filtering. An explicit failure review from the batch summary clears the filter if necessary to reveal that row.
+- Windows source checks passed 479 tests and 149 subtests with real Tk and Chromium. Ruff and mypy passed. The initial sandbox run blocked hard links and Windows Script Host. The full rerun outside the sandbox passed, including those cases. Distribution and hosted evidence follow after testing a clean revision.

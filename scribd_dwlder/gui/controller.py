@@ -167,8 +167,11 @@ class QueueController:
 
     def _selected_tasks(self) -> list[QueueTask]:
         selected: list[QueueTask] = []
+        visible = getattr(self, "_queue_visible_ids", None)
         try:
             for iid in self.tree.selection():
+                if visible is not None and iid not in visible:
+                    continue
                 try:
                     task = self.task_by_id.get(int(iid))
                 except ValueError:
@@ -214,6 +217,7 @@ class QueueController:
         if any(task.result_path == self.last_pdf for task in tasks):
             self.last_pdf = None
         self.tree.delete(*(str(task.id) for task in tasks if self.tree.exists(str(task.id))))
+        self._queue_visible_ids.difference_update(str(task.id) for task in tasks)
         self._update_queue_controls()
         self._append_log_key(log_key, tag="muted", count=len(tasks))
         self._set_status_key("gui.cleanup_hint", count=len(tasks))
@@ -228,16 +232,18 @@ class QueueController:
         restored = self.queue_state.restore_removal(removal)
         for position, original in removal.rows:
             self._insert_task_row(restored[original.id], position)
+        if self._queue_filter_active():
+            self._sync_queue_view()
 
         def row_id(old_id: int) -> str:
             return str(restored[old_id].id if old_id in restored else old_id)
 
-        selected = [row_id(key) for key in removal.selection]
+        selected = [iid for key in removal.selection if (iid := row_id(key)) in self._queue_visible_ids]
         self.tree.selection_set(*selected)
         target = row_id(removal.focus) if removal.focus else None
         if not target:
             target = selected[0] if selected else str(next(iter(restored.values())).id)
-        self.tree.focus(target)
+        self.tree.focus(target if target in self._queue_visible_ids else "")
         self.tree.focus_set()
         self._focus_row()
         self._update_queue_controls()

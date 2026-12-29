@@ -211,7 +211,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         for name, *_limits in BATCH_FIELDS.values():
             getattr(self, name).trace_add("write", self._performance_changed)
         self.browser_var.trace_add("write", self._browser_edited)
-        self.shared_folder_var.trace_add("write", lambda *_: self._refresh_details())
+        self.shared_folder_var.trace_add("write", self._shared_folder_changed)
         self._apply_theme()
         self._retranslate()
         if self.remember_queue_var.get():
@@ -249,6 +249,11 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _shared_folder_text(self) -> str:
         return self.shared_folder_var.get().strip() or default_download_dir()
+
+    def _shared_folder_changed(self, *_args) -> None:
+        if self.queue_search_var.get().strip():
+            self._refresh_queue_filter()
+        self._refresh_details()
 
     def _prefill_from_clipboard(self) -> None:
         if not self.clipboard_var.get():
@@ -501,7 +506,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         return "break"
 
     def _select_focused_row(self):
-        if not self.tree.selection() and self.tree.focus():
+        if not self.tree.selection() and self.tree.focus() in self._queue_visible_ids:
             self.tree.selection_set(self.tree.focus())
 
     def _activate_selected(self, _event=None):
@@ -919,6 +924,8 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         iid = str(task_id)
         if task is None or task.status != "Failed" or not self.tree.exists(iid):
             return
+        if iid not in self._queue_visible_ids:
+            self._clear_queue_filter()
         self.tree.selection_set(iid)
         self.tree.focus(iid)
         self.tree.see(iid)
@@ -928,7 +935,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         selected = self._selected_tasks()
         if len(selected) == 1:
             self._open_task_pdf(selected[0])
-        elif not selected and self.last_pdf:
+        elif not selected and self.last_pdf and not self._queue_filter_active():
             self._open_saved_path(self.last_pdf)
 
     def _open_task_pdf(self, task: QueueTask) -> None:
@@ -988,7 +995,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 return
             else:
                 folder = Path(task.custom_dir or self._shared_folder_text()).expanduser()
-        elif self.last_pdf and self.last_pdf.exists():
+        elif not self._queue_filter_active() and self.last_pdf and self.last_pdf.exists():
             target_file = self.last_pdf
             folder = target_file.parent
         else:

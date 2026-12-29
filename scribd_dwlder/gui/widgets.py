@@ -13,6 +13,7 @@ from ..models import APP_NAME
 from ..settings import SUMMARY_MODES
 from .activity import ActivityEntry, ActivityFilter
 from .layout import bind_text_traversal, fit_table, flow_controls, stack_if_needed, wrap_controls
+from .presentation import QUEUE_FILTERS, matches_queue_filter
 from .themes import FONT_FAMILY, MONO_FONT
 
 MIN_WINDOW_WIDTH = 840
@@ -74,7 +75,11 @@ class WidgetMixin:
         self.name_menu.entryconfigure(0, label=t("gui.set_name"))
         self.name_menu.entryconfigure(1, label=t("gui.default_name"))
         self.remove_btn.configure(text=t("gui.remove"))
-        self.clear_btn.configure(text=t("gui.clear"))
+        self.queue_search_label.configure(text=t("gui.queue_search"))
+        self.queue_filter_label.configure(text=t("gui.queue_filter_status"))
+        self.clear_queue_filter_btn.configure(text=t("gui.queue_filter_clear"))
+        self.queue_filter.configure(values=tuple(t(f"gui.queue_filter_{mode}") for mode in QUEUE_FILTERS))
+        self.queue_filter.current(QUEUE_FILTERS.index(self._queue_filter_mode))
         self.tree.heading("link", text=t("gui.col_link"))
         self.tree.heading("folder", text=t("gui.col_folder"))
         self.tree.heading("document_id", text=t("gui.col_id"))
@@ -393,7 +398,7 @@ class WidgetMixin:
         queue_card, queue_body = self._make_card(outer, padding=(10, 6))
         queue_card.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
         queue_body.grid_columnconfigure(0, weight=1)
-        queue_body.grid_rowconfigure(3, weight=1)
+        queue_body.grid_rowconfigure(4, weight=1)
         queue_header = self._card_frame(queue_body)
         queue_header.grid(row=0, column=0, sticky="ew")
         queue_header.grid_columnconfigure(0, weight=1)
@@ -422,19 +427,17 @@ class WidgetMixin:
         self.undo_cleanup_btn = ttk.Button(queue_cleanup, command=commands._undo_removal)
 
         maintenance_tools = self.maintenance_tools = self._card_frame(queue_body)
-        maintenance_tools.grid(row=1, column=0, sticky="w", pady=5)
+        maintenance_tools.grid(row=1, column=0, sticky="ew", pady=5)
         self.retry_failed_btn = ttk.Button(
             maintenance_tools,
             text=t("gui.retry_failed"),
             command=commands._retry_failed,
         )
-        self.retry_failed_btn.pack(side="left")
         self.restart_cancelled_btn = ttk.Button(
             maintenance_tools,
             text=t("gui.restart_cancelled"),
             command=commands._restart_cancelled,
         )
-        self.restart_cancelled_btn.pack(side="left", padx=(6, 0))
 
         self.advanced_frame = self._card_frame(queue_body)
         self.advanced_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
@@ -530,6 +533,30 @@ class WidgetMixin:
         self.privacy_help_label.pack(fill="x", pady=(3, 0))
         self.advanced_frame.grid_remove()
 
+        queue_filter_bar = self._card_frame(queue_body)
+        queue_filter_bar.grid(row=3, column=0, sticky="ew", pady=(0, 4))
+        search_group = self._card_frame(queue_filter_bar)
+        self.queue_search_label = self._make_label(search_group, "", "card_muted")
+        self.queue_search_label.pack(side="left", padx=(0, 5))
+        self.queue_search_var = tk.StringVar()
+        self.queue_search_entry = ttk.Entry(search_group, textvariable=self.queue_search_var, width=19)
+        self.queue_search_entry.pack(side="left")
+        filter_group = self._card_frame(queue_filter_bar)
+        self.queue_filter_label = self._make_label(filter_group, "", "card_muted")
+        self.queue_filter_label.pack(side="left", padx=(0, 5))
+        self.queue_filter = ttk.Combobox(filter_group, state="readonly", width=14)
+        self.queue_filter.pack(side="left")
+        self.queue_filter.bind("<<ComboboxSelected>>", self._select_queue_filter)
+        self._queue_filter_mode = "all"
+        self._queue_visible_ids: set[str] = set()
+        self.clear_queue_filter_btn = ttk.Button(queue_filter_bar, command=self._clear_queue_filter)
+        self.queue_visible_label = self._make_label(queue_filter_bar, "", "card_muted")
+        queue_filter_controls = (search_group, filter_group, self.clear_queue_filter_btn, self.queue_visible_label)
+        self.queue_search_entry.bind("<Escape>", self._clear_queue_filter)
+        self.root.bind("<Control-f>", self._focus_queue_search, add="+")
+        if sys.platform == "darwin":
+            self.root.bind("<Command-f>", self._focus_queue_search, add="+")
+
         queue_frame = tk.Frame(
             queue_body,
             bg=palette["tree_bg"],
@@ -537,7 +564,7 @@ class WidgetMixin:
             highlightthickness=1,
         )
         self._themed.append((queue_frame, "queue_frame", ""))
-        queue_frame.grid(row=3, column=0, sticky="nsew")
+        queue_frame.grid(row=4, column=0, sticky="nsew")
         queue_frame.grid_rowconfigure(0, weight=1)
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -561,6 +588,7 @@ class WidgetMixin:
         self.tree.grid(row=0, column=0, sticky="nsew", padx=(1, 0), pady=1)
         self.tree_scroll.grid(row=0, column=1, sticky="ns", pady=1)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
+        self.queue_search_var.trace_add("write", self._refresh_queue_filter)
         self.tree.bind("<Configure>", self._queue_resized)
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self._remove_selected())
@@ -801,6 +829,8 @@ class WidgetMixin:
             body_width = width - 46  # Outer padding and the two card edges.
             stack_if_needed(self.title_label, controls, width - 24)
             stack_if_needed(self.queue_label, queue_cleanup, body_width)
+            flow_controls(maintenance_tools, (self.retry_failed_btn, self.restart_cancelled_btn), body_width)
+            flow_controls(queue_filter_bar, queue_filter_controls, body_width, gap=8)
             flow_controls(adv_top, performance_groups, body_width, gap=12)
             self.performance_note.configure(wraplength=max(200, body_width - 10))
             self.detected_browser_label.configure(wraplength=max(200, body_width - 10))
@@ -850,7 +880,7 @@ class WidgetMixin:
         outer.bind("<Configure>", arrange)
         # Recalculate the scroll region after Tk has reflowed a header or
         # settings group. The outer canvas window can retain its old height.
-        for group in (header, source, queue_header, self.advanced_frame):
+        for group in (header, source, queue_header, queue_filter_bar, self.advanced_frame):
             group.bind("<Configure>", self._schedule_layout)
         self.root.bind("<FocusIn>", self._reveal_focus, add="+")
         self._append_log_key("gui.ready_log", tag="muted")
@@ -1251,20 +1281,107 @@ class WidgetMixin:
         self.root.after_idle(self._show_queue)
 
     def _insert_task_row(self, task: QueueTask, index: int | str = "end") -> None:
+        iid = str(task.id)
         self.tree.insert(
-            "", index, iid=str(task.id), values=self.queue_view.values(task),
+            "", index, iid=iid, values=self.queue_view.values(task),
             tags=(task.status.lower(),),
         )
+        if not hasattr(self, "_queue_visible_ids"):
+            return
+        if self._matches_queue_view(task):
+            self._queue_visible_ids.add(iid)
+        else:
+            self.tree.detach(iid)
+
+    def _queue_filter_active(self) -> bool:
+        return hasattr(self, "queue_search_var") and (
+            self._queue_filter_mode != "all" or bool(self.queue_search_var.get().strip())
+        )
+
+    def _matches_queue_view(self, task: QueueTask) -> bool:
+        if not self._queue_filter_active():
+            return True
+        return matches_queue_filter(
+            task, self.queue_search_var.get().strip(), self._queue_filter_mode, self._shared_folder_text(),
+        )
+
+    def _focus_queue_search(self, _event=None):
+        self.queue_search_entry.focus_set()
+        self.queue_search_entry.selection_range(0, "end")
+        return "break"
+
+    def _select_queue_filter(self, _event=None):
+        index = self.queue_filter.current()
+        if index >= 0:
+            self._set_queue_filter(QUEUE_FILTERS[index])
+
+    def _set_queue_filter(self, mode: str) -> None:
+        self._queue_filter_mode = mode
+        self.queue_filter.current(QUEUE_FILTERS.index(mode))
+        self._refresh_queue_filter()
+
+    def _clear_queue_filter(self, _event=None):
+        self._queue_filter_mode = "all"
+        self.queue_filter.current(0)
+        self.queue_search_var.set("")
+        return "break"
+
+    def _forget_hidden_queue_rows(self, hidden: set[str]) -> None:
+        if not hidden:
+            return
+        selected = tuple(iid for iid in self.tree.selection() if iid in hidden)
+        if selected:
+            self.tree.selection_remove(*selected)
+        if self.tree.focus() in hidden:
+            self.tree.focus("")
+        if self.details and str(self.details.task.id) in hidden:
+            self.details.close(return_focus=False)
+
+    def _sync_queue_view(self) -> None:
+        visible = tuple(str(task.id) for task in self.tasks
+                        if self._matches_queue_view(task) and self.tree.exists(str(task.id)))
+        visible_ids = set(visible)
+        self._forget_hidden_queue_rows(self._queue_visible_ids - visible_ids)
+        self.tree.set_children("", *visible)
+        self._queue_visible_ids = visible_ids
+
+    def _refresh_queue_filter(self, *_args) -> None:
+        self._sync_queue_view()
+        self._on_tree_select()
+
+    def _queue_caption(self, key: str) -> str:
+        if self._queue_filter_active():
+            return t("gui.queue_wide_" + key.removeprefix("gui."))
+        return t(key)
 
     def _refresh_task_row(self, task: QueueTask) -> None:
-        if not hasattr(self, "tree") or not self.tree.exists(str(task.id)):
+        iid = str(task.id)
+        if not hasattr(self, "tree") or not self.tree.exists(iid):
             return
         request = self.item_cancel_events.get(task.id)
         cancelling = request is not None and (request.is_set() or self.cancel_event.is_set())
         self.tree.item(
-            str(task.id), values=self.queue_view.values(task, cancelling),
+            iid, values=self.queue_view.values(task, cancelling),
             tags=(task.status.lower(),),
         )
+        if self._queue_filter_active():
+            visible = iid in self._queue_visible_ids
+            matches = self._matches_queue_view(task)
+            if visible and not matches:
+                self._forget_hidden_queue_rows({iid})
+                self.tree.detach(iid)
+                self._queue_visible_ids.remove(iid)
+            elif matches and not visible:
+                index = 0
+                for row in self.tasks:
+                    if row.id == task.id:
+                        break
+                    index += str(row.id) in self._queue_visible_ids
+                self.tree.move(iid, "", index)
+                self._queue_visible_ids.add(iid)
+            if visible != matches:
+                self._update_queue_visible_count()
+                self._on_tree_select()
         if self.details and self.details.task is task:
             self.details.refresh()
 
@@ -1281,13 +1398,13 @@ class WidgetMixin:
         new = len(review.links)
         draft = bool(new or review.duplicates or review.rejected)
         count = pending + new if new or not draft else 0
-        caption = t("gui.add_download" if draft else "gui.download_pending")
+        caption = self._queue_caption("gui.add_download" if draft else "gui.download_pending")
         self.download_btn.configure(
             text=f"{caption} ({count})", state="normal" if idle and valid and count else "disabled"
         )
         self._style_download_button()
         if draft and pending and idle and valid:
-            self.queued_only_btn.configure(text=f"{t('gui.queued_only')} ({pending})")
+            self.queued_only_btn.configure(text=f"{self._queue_caption('gui.queued_only')} ({pending})")
             self.queued_only_btn.grid()
         else:
             self.queued_only_btn.grid_remove()
@@ -1304,6 +1421,12 @@ class WidgetMixin:
         available = self._browser_status_key == "gui.browser_detected" and not (self.busy or self._pdf_operation_busy)
         self.test_browser_btn.state(["!disabled" if available else "disabled"])
 
+    def _update_queue_visible_count(self) -> None:
+        self.queue_visible_label.configure(text=t(
+            "gui.queue_filter_count", visible=len(self._queue_visible_ids), total=len(self.tasks),
+        ))
+        self.clear_queue_filter_btn.state(["!disabled" if self._queue_filter_active() else "disabled"])
+
     def _update_queue_controls(self) -> None:
         if not hasattr(self, "tree"):
             return
@@ -1314,6 +1437,7 @@ class WidgetMixin:
         else:
             text = t("gui.queue_title", total=total)
         self.queue_label.configure(text=text)
+        self._update_queue_visible_count()
 
         selected = self._selected_tasks()
         editable = [t for t in selected if t.status != "Done"]
@@ -1344,8 +1468,10 @@ class WidgetMixin:
         self._update_browser_display()
         failed = sum(task.status == "Failed" for task in self.tasks)
         cancelled = sum(task.status == "Cancelled" for task in self.tasks)
-        self.retry_failed_btn.configure(text=f"{t('gui.retry_failed')} ({failed})")
-        self.restart_cancelled_btn.configure(text=f"{t('gui.restart_cancelled')} ({cancelled})")
+        self.retry_failed_btn.configure(text=f"{self._queue_caption('gui.retry_failed')} ({failed})")
+        self.restart_cancelled_btn.configure(text=f"{self._queue_caption('gui.restart_cancelled')} ({cancelled})")
+        self.remove_finished_btn.configure(text=self._queue_caption("gui.remove_finished"))
+        self.clear_btn.configure(text=self._queue_caption("gui.clear"))
         if failed or cancelled:
             self.maintenance_tools.grid()
         else:
@@ -1392,6 +1518,8 @@ class WidgetMixin:
         selected = self._selected_tasks()
         if selected:
             has_pdf = len(selected) == 1 and selected[0].status == "Done" and selected[0].result_path
+        elif self._queue_filter_active():
+            has_pdf = False
         else:
             saved = [task.result_path for task in reversed(self.tasks)
                      if task.status == "Done" and task.result_path]
@@ -1409,6 +1537,9 @@ class WidgetMixin:
         can_merge = not self.busy and not self._pdf_operation_busy and merge_count >= 2
         self.merge_btn.state(["!disabled" if can_merge else "disabled"])
         folder_available = len(selected) <= 1 and not (selected and selected[0].status == "Missing")
+        self.open_folder_btn.configure(text=t(
+            "gui.open_shared_folder" if self._queue_filter_active() and not selected else "gui.open_folder"
+        ))
         self.open_folder_btn.state(["!disabled" if folder_available else "disabled"])
         controls = [self.selection_label]
         if len(selected) == 1:
