@@ -935,11 +935,12 @@ class QueueController:
                 path=result,
             )
             self._set_status_key("gui.merged_title")
-            messagebox.showinfo(
-                t("gui.merged_title"),
-                t("gui.merged_body", path=result),
-                parent=self.root,
-            )
+            if not self._closing:
+                messagebox.showinfo(
+                    t("gui.merged_title"),
+                    t("gui.merged_body", path=result),
+                    parent=self.root,
+                )
         else:
             self._append_log_key(
                 "gui.pages_exported_log",
@@ -948,11 +949,12 @@ class QueueController:
                 path=result,
             )
             self._set_status_key("gui.pages_exported_title")
-            messagebox.showinfo(
-                t("gui.pages_exported_title"),
-                t("gui.pages_exported_body", path=result),
-                parent=self.root,
-            )
+            if not self._closing:
+                messagebox.showinfo(
+                    t("gui.pages_exported_title"),
+                    t("gui.pages_exported_body", path=result),
+                    parent=self.root,
+                )
 
     def _handle_pdf_operation_error(
         self,
@@ -975,7 +977,7 @@ class QueueController:
         if details:
             self._append_log(details.strip(), "error")
         self._set_status_text(message)
-        if operation != "browser_check":
+        if not self._closing and operation != "browser_check":
             messagebox.showerror(APP_NAME, message, parent=self.root)
 
 

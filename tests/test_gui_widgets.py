@@ -1407,6 +1407,176 @@ def _check_run_counts(app):
     assert app.status_label.cget("text").startswith(i18n.t("gui.cancelling"))
 
 
+def test_upgrade_recovery_across_sessions(tmp_path):
+    import pymupdf
+
+    moved = tmp_path / "relocated.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((60, 60), "Recovery fixture")
+        pdf.save(moved)
+    config = tmp_path / "settings.json"
+    backup = config.with_suffix(".json.bak")
+    legacy = {"language": "de", "theme": "light", "shared_folder": str(tmp_path),
+              "notify_finished": True, "open_when_finished": True,
+              "advanced": {"workers": 4, "retries": "broken"}, "next_task_id": 57,
+              "queue": [{"id": 10, "url": "123", "status": "Done",
+                         "result_path": str(tmp_path / "old.pdf"), "page_count": 1},
+                        {"id": 20, "url": "456", "status": "Failed", "error": "offline",
+                         "custom_dir": str(tmp_path), "custom_name": "Recovered"}]}
+    config.write_text(json.dumps(legacy), encoding="utf-8")
+    _run_tk_case("_check_recovery_session", tmp_path, "upgrade")
+    assert json.loads(backup.read_text(encoding="utf-8")) == legacy
+    recovered = json.loads(config.read_text(encoding="utf-8"))
+    assert [(row["id"], row["status"]) for row in recovered["queue"]] == [(10, "Done"), (20, "Done")]
+    assert recovered["queue"][1]["custom_name"] == "Recovered"
+    assert recovered["next_task_id"] == 57 and recovered["advanced"]["timeout"] == 17
+    restored = tmp_path / "backup-profile.json"
+    restored.write_bytes(config.read_bytes())
+    original_pdf = moved.read_bytes()
+    _run_tk_case("_check_recovery_session", tmp_path, "privacy")
+    assert json.loads(config.read_text(encoding="utf-8"))["queue"] == []
+    assert "queue" not in json.loads(backup.read_text(encoding="utf-8"))
+    _run_tk_case("_check_recovery_session", tmp_path, "reopen")
+    assert moved.read_bytes() == original_pdf
+    # Reopen the separate recovery copy without affecting the privacy profile.
+    _run_tk_case("_check_recovery_session", tmp_path, "backup")
+
+
+def _check_recovery_session(directory, stage):
+    import time
+
+    from scribd_dwlder.models import DownloadResult
+
+    folder = Path(directory)
+    config = folder / ("backup-profile.json" if stage == "backup" else "settings.json")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    root.withdraw()
+    moved = folder / "relocated.pdf"
+    app = None
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        if stage == "upgrade":
+            missing, failed = app.tasks
+            assert (missing.status, failed.status, failed.error) == ("Missing", "Failed", "offline")
+            assert app.sound_var.get() and app.flash_var.get() and app.open_when_finished_var.get()
+            assert app._advanced_options().retries == 3 and app._advanced_options().workers == 4
+            app.timeout_var.set("17")
+            app._locate_pdf(missing, moved)
+            deadline = time.monotonic() + 10
+            while app._pdf_operation_busy and time.monotonic() < deadline:
+                app._dispatch_events()
+                time.sleep(0.005)
+            assert missing.status == "Done" and missing.result_path == moved
+            app.queue_state.correct_failed_link(failed, "789")
+            result = DownloadResult(moved, "Recovery fixture", 1, 0.1, 0, 1)
+            with mock.patch("scribd_dwlder.core.download_document", return_value=result) as fetch:
+                app._quiet_completion()
+                app._retry_failed()
+                worker = app.worker
+                assert worker is not None
+                worker.join(10)
+                assert not worker.is_alive()
+                app._dispatch_events()
+                assert fetch.call_count == 1 and fetch.call_args.args[0].endswith("/789")
+            assert failed.status == "Done" and app._activity_history.run_ids() == (1,)
+        elif stage in ("privacy", "backup"):
+            assert [task.status for task in app.tasks] == ["Done", "Done"]
+            assert app._advanced_options().timeout == 17 and app._activity_history.run_ids() == ()
+            if stage == "privacy":
+                with mock.patch.object(gui.messagebox, "askyesno", return_value=True):
+                    app._clear_saved_history()
+                assert len(app.tasks) == 2 and not app._activity_history.entries
+        else:
+            assert not app.tasks and not app.remember_queue_var.get()
+            assert app._advanced_options().timeout == 17
+        app._on_close()
+        assert app._destroyed
+    finally:
+        if app is None or not app._destroyed:
+            root.destroy()
+
+
+def test_close_waits_for_pdf_and_keeps_window_open_on_save_failure(tmp_path):
+    _run_tk_case("_check_close_during_pdf", tmp_path)
+
+
+def _check_close_during_pdf(directory):
+    import time
+
+    import pymupdf
+
+    from scribd_dwlder.pdf import extract_pdf_pages
+
+    folder = Path(directory)
+    config = folder / "settings.json"
+    previous = '{"language": "en", "theme": "light"}'
+    config.write_text(previous, encoding="utf-8")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    source, output = folder / "source.pdf", folder / "export.pdf"
+    with pymupdf.open() as pdf:
+        for marker in ("First", "Second"):
+            pdf.new_page().insert_text((30, 30), marker)
+        pdf.save(source)
+    source_before = source.read_bytes()
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    root.withdraw()
+    released = threading.Event()
+    app = None
+
+    def export():
+        assert released.wait(10)
+        return extract_pdf_pages(source, output, "2")
+
+    try:
+        with mock.patch.object(gui.ScribdDownloaderGUI, "_prefill_from_clipboard"):
+            app = gui.ScribdDownloaderGUI(root)
+        app._start_pdf_operation("pages", export, {"spec": "2"}, sources=(source,))
+        app._on_close()
+        assert app._closing and not app._destroyed and not output.exists()
+        replace = gui.settings_store.os.replace
+
+        def unavailable(temporary, destination):
+            if Path(destination) == config:
+                raise PermissionError("settings destination is unavailable")
+            return replace(temporary, destination)
+
+        with (mock.patch.object(gui.messagebox, "showinfo") as info,
+              mock.patch.object(gui.messagebox, "showerror") as error,
+              mock.patch.object(gui.settings_store.os, "replace", side_effect=unavailable)):
+            released.set()
+            deadline = time.monotonic() + 10
+            while app._pdf_operation_busy and time.monotonic() < deadline:
+                app._dispatch_events()
+                time.sleep(0.005)
+            info.assert_not_called()
+            error.assert_called_once()
+        assert not app._closing and not app._destroyed and not app._pdf_operation_busy
+        assert config.read_text(encoding="utf-8") == previous
+        assert not list(folder.glob("settings.json.*.tmp"))
+        with pymupdf.open(output) as pdf:
+            assert len(pdf) == 1 and pdf[0].get_text().strip() == "Second"
+        assert source.read_bytes() == source_before
+        app._on_close()
+        assert app._destroyed and app._poll_after_id is None
+        assert json.loads(config.read_text(encoding="utf-8"))["theme"] == "light"
+    finally:
+        released.set()
+        if app is None or not app._destroyed:
+            root.destroy()
+
+
 def test_download_lifecycle(tmp_path):
     _run_tk_case("_check_download_lifecycle", tmp_path)
 

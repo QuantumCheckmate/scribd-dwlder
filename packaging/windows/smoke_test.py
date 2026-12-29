@@ -101,6 +101,46 @@ def _check_frozen_pdf(cli, base, environment):
     print("Frozen scan and browser PDF verified.")
 
 
+def _check_settings_upgrade(gui: Path, base: Path) -> None:
+    import pymupdf
+
+    environment = _isolated_environment(base)
+    config = Path(environment["SCRIBD_CONFIG_PATH"])
+    config.parent.mkdir(parents=True)
+    saved_pdf = base / "saved.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((24, 24), "Saved fixture")
+        pdf.save(saved_pdf)
+    initial_pdf = saved_pdf.read_bytes()
+    previous = {"language": "de", "theme": "dark", "notify_finished": True,
+                "advanced": {"workers": 4, "retries": "bad"}, "next_task_id": 99,
+                "queue": [
+                    {"id": 10, "url": "123", "status": "Done", "result_path": str(saved_pdf)},
+                    {"id": 20, "url": "456", "status": "Done", "result_path": str(base / "old.pdf")},
+                    {"id": 30, "url": "789", "status": "Failed", "error": "Offline fixture"},
+                ]}
+    config.write_text(json.dumps(previous), encoding="utf-8")
+    _check_gui(gui, base, environment)
+    migrated = json.loads(config.read_bytes())
+    if ([(row["id"], row["status"]) for row in migrated["queue"]] != [(10, "Done"), (20, "Missing"), (30, "Failed")]
+            or migrated["next_task_id"] != 99 or migrated["advanced"]["retries"] != 3
+            or migrated["advanced"]["workers"] != 4 or migrated["language"] != "de"
+            or not migrated["preferences"]["sound"] or not migrated["preferences"]["flash"]):
+        raise RuntimeError("Frozen GUI did not migrate the legacy profile as expected.")
+    backup = config.with_suffix(".json.bak")
+    if json.loads(backup.read_bytes()) != previous:
+        raise RuntimeError("Frozen GUI did not preserve the pre-upgrade backup.")
+    migrated["preferences"]["remember_queue"] = False
+    migrated["preferences"]["clipboard"] = False
+    config.write_text(json.dumps(migrated), encoding="utf-8")
+    _check_gui(gui, base, environment)
+    disabled = json.loads(config.read_bytes())
+    if (disabled["queue"] or disabled["preferences"]["remember_queue"]
+            or "queue" in json.loads(backup.read_bytes()) or saved_pdf.read_bytes() != initial_pdf):
+        raise RuntimeError("Frozen GUI did not retain the privacy choice or preserve the generated PDF.")
+    print("Frozen settings migration, backup and disabled retention verified.")
+
+
 def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
     cli = bundle_dir / "ScribdDownloaderCLI.exe"
     gui = bundle_dir / "ScribdPDFDownloader.exe"
@@ -161,6 +201,7 @@ def smoke_test(bundle_dir: Path = BUNDLE_DIR) -> None:
             saved = json.loads(settings.read_text(encoding="utf-8"))
             if saved.get("theme") != theme or "queue" not in saved:
                 raise RuntimeError(f"Packaged GUI did not save the {theme} theme and queue.")
+        _check_settings_upgrade(gui, base / "legacy")
 
 
 def _check_gui(gui: Path, base: Path, environment: dict[str, str]) -> None:

@@ -216,6 +216,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._retranslate()
         if self.remember_queue_var.get():
             self._restore_queue(self._saved_settings.get("queue"))
+            next_id = self._saved_settings.get("next_task_id")
+            if type(next_id) is int:
+                self._next_task_id = max(self._next_task_id, next_id)
         self._prefill_from_clipboard()
         if self.tasks and not self.pin_input_var.get() and not self.links_text.get("1.0", "end-1c"):
             self._set_input_visible(False)

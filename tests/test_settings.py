@@ -1,6 +1,10 @@
 """Tests for persistent settings."""
 
 import json
+import os
+import subprocess
+import sys
+import time
 from io import BytesIO
 from pathlib import Path
 
@@ -135,6 +139,60 @@ def test_stale_revision_is_rejected_without_overwriting_newer_settings(config_pa
         {"instance": "second"}, expected_revision=current_revision
     ) is True
     assert settings.load_settings() == {"instance": "second"}
+
+
+def test_simultaneous_processes_cannot_both_commit_one_settings_revision(config_path):
+    assert settings.save_settings({"instance": "original"})
+    script = """
+import os
+import time
+from pathlib import Path
+from scribd_dwlder import settings
+
+name = os.environ['SCRIBD_TEST_WRITER']
+folder = settings.settings_path().parent
+_, revision = settings.load_settings_with_revision()
+(folder / (name + '.ready')).touch()
+deadline = time.monotonic() + 15
+while not (folder / 'start').exists():
+    if time.monotonic() > deadline:
+        raise RuntimeError('Timed out waiting for the other settings writer')
+    time.sleep(0.01)
+try:
+    assert settings.save_settings({'instance': name}, expected_revision=revision)
+except settings.SettingsConflictError:
+    print('conflict')
+else:
+    print('saved')
+"""
+    children = {}
+    try:
+        for name in ("first", "second"):
+            children[name] = subprocess.Popen(
+                [sys.executable, "-c", script], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                env={**os.environ, "SCRIBD_TEST_WRITER": name},
+            )
+        deadline = time.monotonic() + 15
+        while not all((config_path.parent / f"{name}.ready").exists() for name in children):
+            assert not any(child.poll() is not None for child in children.values())
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        (config_path.parent / "start").touch()
+        outcomes = {}
+        for name, child in children.items():
+            stdout, stderr = child.communicate(timeout=20)
+            assert child.returncode == 0, stderr
+            outcomes[name] = stdout.strip()
+        assert sorted(outcomes.values()) == ["conflict", "saved"]
+        assert outcomes[settings.load_settings()["instance"]] == "saved"
+        backup = config_path.with_suffix(".json.bak")
+        assert json.loads(backup.read_bytes()) == {"instance": "original"}
+        assert not list(config_path.parent.glob("*.tmp"))
+    finally:
+        for child in children.values():
+            if child.poll() is None:
+                child.kill()
+            child.communicate(timeout=10)
 
 
 def test_oversized_write_is_rejected_without_replacing_existing_file(config_path):

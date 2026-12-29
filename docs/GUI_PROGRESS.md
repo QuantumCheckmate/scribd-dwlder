@@ -54,8 +54,8 @@ Checked December 29, 2026.
 | C05 | Migrate notification and privacy preferences | Done | 0e46074 |
 | C06 | Validate performance settings and detect browsers | Done | d15bb6a |
 | C07 | Expose troubleshooting options with units | Done | 4362014 |
-| C08 | Keep Activity useful across runs and language changes | Done | — |
-| C09 | Exercise recovery and settings upgrades | Pending | — |
+| C08 | Keep Activity useful across runs and language changes | Done | 3e471fc |
+| C09 | Exercise recovery and settings upgrades | Source verified, Windows candidate pending | — |
 | D01 | Preview page ranges and expose result actions | Pending | — |
 | D02 | Review merge order and bookmarks | Pending | — |
 | D03 | Filter and search without hidden actions | Pending | — |
@@ -247,3 +247,11 @@ Checked December 29, 2026.
 - Activity retains timestamped entries with run, row and severity across batches. Added errors-only, single selected document and previous-run filters. Language changes update live controls and keep the original messages. Scrolling up holds the reading position when new entries arrive. Re-enabling Follow latest jumps to the end.
 - Kept full Copy and Save for retained history and added a redacted copy for common URLs and paths. It still needs review before sharing. History is session-only and limited to 1,500 entries and 524,288 characters. Truncation preserves complete trace lines where possible.
 - Tests cover URL and path masking, trace shortening, both eviction limits, four languages at 144 DPI, selection changes, filters, unfiltered exports and scrolling through eviction. Windows source and extracted suites each passed 466 tests and 149 subtests. Ruff, mypy, 76% branch-inclusive coverage, sdist, wheel and installed CLI passed.
+
+### C09 · Recovery checkpoint · December 29, 2026
+
+- [C08 Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52558844767) passed all seven jobs on the matched remote revision. Ubuntu 3.12 ran real Tk under branch coverage. The macOS undo fixture passed with the idle-only layout checks.
+- Reopened isolated profiles across four Tk processes. Verified a moved PDF, an explicit retry after correcting a failed link, migrated alerts and troubleshooting values, a retained recovery copy and disabled queue history. The regression caught a saved next row ID that was ignored on restart. Restoring it prevents reuse after removed rows. Two independent writers starting from the same revision produced one save and one conflict and kept the prior backup.
+- Closing during a generated PDF export waits for its worker and suppresses the PDF completion dialog. A simulated settings replacement failure kept the window open, left the previous settings and source PDF intact, and allowed a second close. Exported page text and atomic cleanup were verified. Existing nested close prompts and batch cancellation passed.
+- Ran the checksum-verified public 1.3.1 GUI on a separate copy of a C-stage profile. It kept language, theme, the saved PDF, regular queue states and a custom filename. It restored Missing as Pending without the prior output path. Saving discarded the newer completion, privacy, troubleshooting, pin and Activity settings. The backup retained the input profile. Restore the pre-rollback settings copy when returning to 1.4.1.
+- Windows source and extracted suites each passed 469 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 76% branch-inclusive coverage, sdist, wheel and the installed CLI passed. The Windows smoke test now covers legacy migration and disabled retention. Repeat the frozen tests on the exact 1.4.1 release candidate.
