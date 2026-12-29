@@ -284,9 +284,10 @@ Checked December 29, 2026.
 - Ctrl+F focuses the search. Search combines case-insensitive terms across document titles, IDs, filenames and folders. The four status filters narrow the same view. The shown and total counts update as worker events arrive.
 - Hidden rows lose selection and focus. Selected commands check visible IDs, and merge follows canonical order even when the view is rearranged. Queue-wide actions show their scope while filtering. An explicit failure review from the batch summary clears the filter if necessary to reveal that row.
 - Windows source and extracted suites each passed 479 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, wheel and installed CLI checks passed. The initial sandbox run blocked hard links and Windows Script Host. The full rerun outside the sandbox passed, including those cases. GitHub branch tip verified at b752282b1534922fa6bde100ac260dac03e1558d.
+- [D03 hosted Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52618916820) passed six jobs. Windows Python 3.10 clipped the selected queue row at 840 × 560 in the Romanian dark theme. D03a schedules row reveal after the layout changes and targets the focused row when the table receives focus.
 
 ### D04 · Queue priority and bulk output names
 
 - Move up, Move down and Move to top reorder pending slots in canonical queue order while preserving selected IDs and focus. Filtered-out rows remain in the model, and rows assigned to the worker cannot be moved.
 - The modal filename preview supports all three tokens and shows estimates, fallback titles, and duplicate paths. The existing one-row rename and default-name commands remain available. Applying a preview does not reserve a path or touch existing files.
-- Focused Windows checks passed 67 tests, including the real Tk priority and modal name workflows and the four locale catalogs. Full source, distribution and hosted evidence follow.
+- Focused Windows checks passed 67 tests, including the real Tk priority and modal name workflows and the four locale catalogs. Windows source and extracted suites each passed 510 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 72% branch-inclusive coverage, wheel and installed CLI passed. D04 is 44aaea66b5ddce5b3aa1dfe3a2d5d81c0f332ee6.

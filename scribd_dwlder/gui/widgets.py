@@ -866,7 +866,7 @@ class WidgetMixin:
             for i, button in enumerate(buttons[1:]):
                 if int(button.grid_info()["row"]) != int(wrap):
                     button.grid_configure(row=int(wrap), column=i if wrap else i + 2)
-            if self.tasks and _event and _event.widget is view:
+            if self.tasks:
                 self._queue_resized(_event)
 
         def scroll_workspace(event):
@@ -1015,6 +1015,11 @@ class WidgetMixin:
 
     def _reveal_focus(self, event) -> None:
         widget = event.widget
+        if widget is self.tree:
+            # The table can be taller than the viewport. Reveal the focused
+            # row after its geometry settles instead of scrolling the whole table.
+            self.root.after_idle(self._show_queue)
+            return
         view = self.workspace_view
         if not str(widget).startswith(str(view) + "."):
             return
