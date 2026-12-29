@@ -162,8 +162,9 @@ class ThemeMixin:
 
     def _style_links_text(self) -> None:
         palette = self._palette()
-        bg = palette["entry_disabled_bg"] if self.busy else palette["entry_bg"]
-        fg = palette["entry_disabled_fg"] if self.busy else palette["entry_fg"]
+        disabled = str(self.links_text.cget("state")) == "disabled"
+        bg = palette["entry_disabled_bg"] if disabled else palette["entry_bg"]
+        fg = palette["entry_disabled_fg"] if disabled else palette["entry_fg"]
         self.links_text.configure(
             bg=bg,
             fg=fg,

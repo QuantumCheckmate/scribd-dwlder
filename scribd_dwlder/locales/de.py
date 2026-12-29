@@ -393,6 +393,10 @@ TRANSLATIONS = {
         "dann auf Zur Warteschlange."
     ),
     "gui.queued": "Wartet",
+    "gui.stage_next_batch": "Nächster Stapel",
+    "gui.stage_count": "Nächster Stapel · {count}",
+    "gui.stage_auto_start": "Nächsten Stapel automatisch starten",
+    "gui.stage_import_summary": "Nächster Stapel · Hinzugefügt: {added} · Duplikate: {duplicates} · Zeilen prüfen: {rejected}",
     "gui.status_running": "Lädt…",
     "gui.status_done": "Fertig",
     "gui.status_failed": "Fehlgeschlagen",

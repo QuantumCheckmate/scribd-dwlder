@@ -1,7 +1,8 @@
 # Current handoff
 
 - Task: complete the [GUI plan](docs/GUI_PLAN.md) in commit order and record tests, GitHub sync, and checkpoints in [GUI progress](docs/GUI_PROGRESS.md). Follow [CONTRIBUTING.md](CONTRIBUTING.md) and [the release guide](docs/RELEASING.md).
-- Branch: gui-improvements. D03 at b752282b1534922fa6bde100ac260dac03e1558d is on GitHub. Windows source and extracted suites each passed 479 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, wheel and installed CLI passed. Check the hosted D03 run. D04 priority and naming are integrated and passed 67 focused tests.
+- Branch: gui-improvements. Remote tip 5f139ad205fc18d2dc2eed5d753f2202b0efaa70 includes D03, D04 (44aaea6) and the D03a layout fix. D04 source and extracted suites each passed 510 tests and 149 subtests. D03's hosted Windows 3.10 selected-row visibility failure prompted D03a, which passed the local display matrix. Check hosted results for the new tip.
 - Public releases: 1.4.0 and 1.4.1 are published. 1.4.1 is based on 1273f294149d7fc23e92c31f94ebce19f56078f6. Prepare a verified 1.5.0 checkpoint after D09. Follow the release guide's approval requirement before public tagging.
 - Delegation: D04 priority and name dialog, D05 staging model, D06 transfer format and review dialog, D07 PDF sequence and setup dialog, and D08 benchmark. Keep later changes out of the D03 commit. Scoped agent notes and localization patches belong under build. Do not start multiple Tk suites concurrently.
-- Next: run D04 contributor checks against its own snapshot, then push. Continue D05–D09, then E01–E02. Preserve release archives, PDF files and settings during closeout.
+- Current: D05 next-batch staging is integrated locally across application, controller, widgets, themes, locales, and the staging model. The focused rerun passed 100 tests and 16 subtests with real Tk. The first run exposed one pre-existing lightweight completion fixture without real widgets and the completion guard now handles it.
+- Next: verify and push D05, then integrate the D06 autosave and transfer patches. Continue D07–D09 and E01–E02. Preserve release archives, PDF files and settings during closeout.

@@ -15,6 +15,7 @@ from tkinter import filedialog, messagebox, simpledialog
 from .. import settings as settings_store
 from ..browser import find_browser
 from ..filesystem import default_download_dir, sanitize_filename
+from ..gui_staging import QueueStaging
 from ..gui_state import (
     BatchOutcome,
     QueueRemoval,
@@ -102,10 +103,12 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._confirming_close = False
         self._finishing_close = False
         self._destroyed = False
+        self._batch_completing = False
         self._pdf_operation_busy = False
         self._pdf_operation_id = 0
 
         self.queue_state = QueueState()
+        self.queue_staging = QueueStaging(self.queue_state)
         self._last_removal: QueueRemoval | None = None
         self._batch_outcome: BatchOutcome | None = None
         self.queue_view = QueueView()
@@ -431,7 +434,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._start_pdf_operation("browser_check", render, {})
 
     def _load_links(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or self._closing:
             return
         path = filedialog.askopenfilename(
             parent=self.root,
@@ -442,7 +445,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 (t("gui.filetype_all"), "*.*"),
             ],
         )
-        if not path:
+        if not path or self._destroyed or self._pdf_operation_busy or self._closing:
             return
         try:
             with open(path, encoding="utf-8-sig", errors="replace") as fh:
@@ -483,6 +486,23 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
     def _on_links_ctrl_enter(self, _event=None):
         self._add_links_clicked()
         return "break"
+
+    def _set_stage_auto_start(self) -> None:
+        if self.busy and not (self._closing or self.cancel_event.is_set()):
+            self.queue_staging.set_auto_start(self._run_id, self.stage_auto_start_var.get())
+        self._update_staging_controls()
+
+    def _try_staged_start(self) -> None:
+        staging = self.queue_staging
+        run_id = staging.pending_auto_start_run_id
+        if run_id is None:
+            return
+        rows = staging.take_auto_start(
+            run_id, output_pending=self._pdf_operation_busy or self._batch_completing,
+            blocked=self._closing or self._confirming_close or self._destroyed or self.busy,
+        )
+        if rows:
+            self._start_tasks(list(rows))
 
     def _on_tree_select(self) -> None:
         self._update_queue_controls()
@@ -575,6 +595,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         editable = self._editable_selected_tasks()
         runnable = self._download_targets(selected=True)
         idle = not self.busy and not self._pdf_operation_busy
+        can_edit = not self._pdf_operation_busy and not self._closing
         if self.busy:
             cancellable = self._cancellable_tasks(selected)
             cancel_label = (
@@ -607,34 +628,34 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         menu.add_command(
             label=t("gui.set_folder"),
             command=self._set_selected_folder,
-            state="normal" if idle and editable else "disabled",
+            state="normal" if can_edit and editable else "disabled",
         )
         menu.add_command(
             label=t("gui.use_shared"),
             command=self._use_shared_folder,
             state=(
                 "normal"
-                if idle and any(task.custom_dir for task in editable)
+                if can_edit and any(task.custom_dir for task in editable)
                 else "disabled"
             ),
         )
         menu.add_command(
             label=t("gui.set_name"), accelerator="F2",
             command=self._set_selected_name,
-            state="normal" if idle and editable else "disabled",
+            state="normal" if can_edit and editable else "disabled",
         )
         menu.add_command(
             label=t("gui.default_name"),
             command=self._default_selected_name,
             state=(
                 "normal"
-                if idle and any(task.custom_name for task in editable)
+                if can_edit and any(task.custom_name for task in editable)
                 else "disabled"
             ),
         )
         menu.add_command(
             label=t("gui.bulk_name_title"), command=self._preview_bulk_names,
-            state="normal" if idle and editable else "disabled",
+            state="normal" if can_edit and editable else "disabled",
         )
         menu.add_separator()
         menu.add_command(
@@ -667,7 +688,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             )
 
     def _queue_move_order(self, ids: list[int], move: QueueMove) -> list[QueueTask]:
-        if self._closing or self.busy or self._pdf_operation_busy or not ids:
+        if self._closing or self._pdf_operation_busy or not ids:
             return self.tasks
         return reorder_queue(self.tasks, ids, move, locked_ids=self.run_task_ids)
 
@@ -680,7 +701,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._show_queue()
 
     def _preview_bulk_names(self) -> None:
-        if self._closing or self.busy or self._pdf_operation_busy:
+        if self._closing or self._pdf_operation_busy:
             return
         selected = {row.id for row in self._editable_selected_tasks()}
         if not selected:
@@ -689,7 +710,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         original = {row.id: (row, replace(row)) for row in rows}
         folder = self._shared_folder_text()
         result = BulkNameDialog(self.root, rows, Path(folder)).result
-        if self._destroyed or self._closing or self.busy or self._pdf_operation_busy or not result:
+        if self._destroyed or self._closing or self._pdf_operation_busy or not result:
             return
         # A native dialog runs a nested Tk loop. Apply only to the reviewed
         # records while their inputs, selection and destination remain current.
@@ -711,7 +732,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.tree.focus_set()
 
     def _set_selected_folder(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or self._closing:
             return
         selected = self._editable_selected_tasks()
         if not selected:
@@ -726,10 +747,13 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 else t("gui.folder_title_one")
             ),
         )
-        self.tree.focus_set()
-        if not folder:
+        if not folder or self._destroyed or self._closing:
             return
-        self._apply_folder(selected, folder)
+        self.tree.focus_set()
+        current = {row.id for row in self._editable_selected_tasks()}
+        selected = [row for row in selected if row.id in current]
+        if selected:
+            self._apply_folder(selected, folder)
 
     def _apply_folder(self, selected: list[QueueTask], folder: str) -> None:
         folder = str(Path(folder))
@@ -754,7 +778,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._update_queue_controls()
 
     def _use_shared_folder(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or self._closing:
             return
         selected = [
             task for task in self._editable_selected_tasks() if task.custom_dir
@@ -772,7 +796,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._update_queue_controls()
 
     def _set_selected_name(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or self._closing:
             return
         selected = self._editable_selected_tasks()
         if not selected:
@@ -789,8 +813,12 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             initialvalue=initial,
             parent=self.root,
         )
+        if entered is None or self._destroyed or self._closing:
+            return
         self.tree.focus_set()
-        if entered is None:
+        current = {row.id for row in self._editable_selected_tasks()}
+        selected = [row for row in selected if row.id in current]
+        if not selected:
             return
         name = entered.strip()
         if not name:
@@ -820,7 +848,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._update_queue_controls()
 
     def _default_selected_name(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or self._closing:
             return
         selected = self._editable_selected_tasks()
         if selected:

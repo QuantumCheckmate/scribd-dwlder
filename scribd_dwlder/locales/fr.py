@@ -394,6 +394,10 @@ TRANSLATIONS = {
         "sur Ajouter à la file."
     ),
     "gui.queued": "En attente",
+    "gui.stage_next_batch": "Lot suivant",
+    "gui.stage_count": "Lot suivant · {count}",
+    "gui.stage_auto_start": "Démarrer automatiquement le lot suivant",
+    "gui.stage_import_summary": "Lot suivant · Ajouts : {added} · Doublons : {duplicates} · Lignes à vérifier : {rejected}",
     "gui.status_running": "En cours…",
     "gui.status_done": "Terminé",
     "gui.status_failed": "Échec",

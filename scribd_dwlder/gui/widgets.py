@@ -399,7 +399,7 @@ class WidgetMixin:
         queue_card, queue_body = self._make_card(outer, padding=(10, 6))
         queue_card.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
         queue_body.grid_columnconfigure(0, weight=1)
-        queue_body.grid_rowconfigure(4, weight=1)
+        queue_body.grid_rowconfigure(5, weight=1)
         queue_header = self._card_frame(queue_body)
         queue_header.grid(row=0, column=0, sticky="ew")
         queue_header.grid_columnconfigure(0, weight=1)
@@ -439,6 +439,14 @@ class WidgetMixin:
             text=t("gui.restart_cancelled"),
             command=commands._restart_cancelled,
         )
+        stage_frame = self.stage_frame = self._card_frame(queue_body)
+        stage_frame.grid(row=4, column=0, sticky="ew", pady=(0, 4))
+        self.stage_count_label = self._make_label(stage_frame, "", "card_muted")
+        self.stage_auto_start_var = tk.BooleanVar(value=False)
+        self.stage_auto_start_check = ttk.Checkbutton(
+            stage_frame, variable=self.stage_auto_start_var, command=commands._set_stage_auto_start,
+        )
+        stage_frame.grid_remove()
 
         self.advanced_frame = self._card_frame(queue_body)
         self.advanced_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
@@ -565,7 +573,7 @@ class WidgetMixin:
             highlightthickness=1,
         )
         self._themed.append((queue_frame, "queue_frame", ""))
-        queue_frame.grid(row=4, column=0, sticky="nsew")
+        queue_frame.grid(row=5, column=0, sticky="nsew")
         queue_frame.grid_rowconfigure(0, weight=1)
         queue_frame.grid_columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -832,6 +840,7 @@ class WidgetMixin:
             stack_if_needed(self.title_label, controls, width - 24)
             stack_if_needed(self.queue_label, queue_cleanup, body_width)
             flow_controls(maintenance_tools, (self.retry_failed_btn, self.restart_cancelled_btn), body_width)
+            flow_controls(stage_frame, (self.stage_count_label, self.stage_auto_start_check), body_width)
             flow_controls(queue_filter_bar, queue_filter_controls, body_width, gap=8)
             flow_controls(adv_top, performance_groups, body_width, gap=12)
             self.performance_note.configure(wraplength=max(200, body_width - 10))
@@ -1290,7 +1299,7 @@ class WidgetMixin:
     def _insert_task_row(self, task: QueueTask, index: int | str = "end") -> None:
         iid = str(task.id)
         self.tree.insert(
-            "", index, iid=iid, values=self.queue_view.values(task),
+            "", index, iid=iid, values=self._queue_row_values(task),
             tags=(task.status.lower(),),
         )
         if not hasattr(self, "_queue_visible_ids"):
@@ -1368,7 +1377,7 @@ class WidgetMixin:
         request = self.item_cancel_events.get(task.id)
         cancelling = request is not None and (request.is_set() or self.cancel_event.is_set())
         self.tree.item(
-            iid, values=self.queue_view.values(task, cancelling),
+            iid, values=self._queue_row_values(task, cancelling),
             tags=(task.status.lower(),),
         )
         if self._queue_filter_active():
@@ -1391,6 +1400,13 @@ class WidgetMixin:
                 self._on_tree_select()
         if self.details and self.details.task is task:
             self.details.refresh()
+
+    def _queue_row_values(self, task: QueueTask, cancelling=False) -> tuple:
+        values = self.queue_view.values(task, cancelling)
+        staging = getattr(self, "queue_staging", None)
+        if staging and staging.is_staged(task.id):
+            return (*values[:4], t("gui.stage_next_batch"), values[5])
+        return values
 
     def _draft_changed(self, _event) -> None:
         if self.links_text.edit_modified():
@@ -1419,8 +1435,9 @@ class WidgetMixin:
             "gui.draft_preview", new=new, pending=pending,
             duplicates=review.duplicates, rejected=len(review.rejected),
         ) if draft else t("gui.links_hint"))
-        self.add_btn.state(["!disabled" if idle and draft else "disabled"])
-        self.clear_draft_btn.state(["!disabled" if idle and draft else "disabled"])
+        can_edit_draft = not self._pdf_operation_busy and not self._closing
+        self.add_btn.state(["!disabled" if can_edit_draft and draft else "disabled"])
+        self.clear_draft_btn.state(["!disabled" if can_edit_draft and draft else "disabled"])
         self.paste_btn.configure(default="active" if idle and not draft and not pending else "normal")
 
     def _update_browser_display(self) -> None:
@@ -1447,7 +1464,7 @@ class WidgetMixin:
         self._update_queue_visible_count()
 
         selected = self._selected_tasks()
-        editable = [t for t in selected if t.status != "Done"]
+        editable = self._editable_selected_tasks()
         runnable = self._download_targets(selected=True)
         self.download_selected_btn.configure(text=f"{t('gui.download_selected')} ({len(runnable)})")
         has_selection = bool(selected)
@@ -1489,14 +1506,16 @@ class WidgetMixin:
         self.selection_label.configure(text=t("gui.selected_count", count=len(selected)))
         set_enabled(self.details_btn, len(selected) == 1)
         self._update_start_controls()
-        set_enabled(self.paste_btn, idle)
-        set_enabled(self.load_links_btn, idle)
+        self._update_staging_controls()
+        set_enabled(self.paste_btn, not self._pdf_operation_busy and not self._closing)
+        set_enabled(self.load_links_btn, not self._pdf_operation_busy and not self._closing)
         set_enabled(self.browse_btn, idle)
         set_enabled(self.download_selected_btn, idle and not errors and has_runnable)
-        set_enabled(self.set_folder_btn, idle and has_editable)
-        self.folder_menu.entryconfigure(1, state="normal" if idle and has_custom else "disabled")
-        set_enabled(self.set_name_btn, idle and has_editable)
-        self.name_menu.entryconfigure(1, state="normal" if idle and has_custom_name else "disabled")
+        can_edit = not self._pdf_operation_busy and not self._closing
+        set_enabled(self.set_folder_btn, can_edit and has_editable)
+        self.folder_menu.entryconfigure(1, state="normal" if can_edit and has_custom else "disabled")
+        set_enabled(self.set_name_btn, can_edit and has_editable)
+        self.name_menu.entryconfigure(1, state="normal" if can_edit and has_custom_name else "disabled")
         set_enabled(self.remove_btn, idle and has_selection)
         set_enabled(self.clear_btn, idle and total > 0)
         if self._last_removal:
@@ -1518,6 +1537,17 @@ class WidgetMixin:
         state = "!disabled" if self._activity_history.entries else "disabled"
         for widget in (self.copy_log_btn, self.redact_log_btn, self.save_log_btn):
             widget.state([state])
+
+    def _update_staging_controls(self) -> None:
+        self.stage_count_label.configure(text=t("gui.stage_count", count=len(self.queue_staging.staged_ids)))
+        self.stage_auto_start_check.configure(text=t("gui.stage_auto_start"))
+        self.stage_auto_start_var.set(self.queue_staging.auto_start_enabled)
+        available = self.busy and not (self.cancel_event.is_set() or self._closing)
+        self.stage_auto_start_check.state(["!disabled" if available else "disabled"])
+        if self.busy:
+            self.stage_frame.grid()
+        else:
+            self.stage_frame.grid_remove()
 
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):
@@ -1551,8 +1581,8 @@ class WidgetMixin:
         controls = [self.selection_label]
         if len(selected) == 1:
             controls.append(self.details_btn)
-        if selected and not self.busy and any(task.status != "Done" for task in selected):
-            if self._download_targets(selected=True):
+        if self._editable_selected_tasks():
+            if not self.busy and self._download_targets(selected=True):
                 controls.append(self.download_selected_btn)
             controls.extend((self.set_folder_btn, self.set_name_btn))
         if has_pdf:
@@ -1575,7 +1605,6 @@ class WidgetMixin:
             self.cancel_btn.state(["!disabled"])
             self.pause_btn.state(["!disabled"])
             self.pause_btn.configure(text=t("gui.pause"))
-            self.links_text.configure(state="disabled")
         else:
             self.shared_entry.state(["!disabled"])
             self.cancel_btn.state(["disabled"])

@@ -195,6 +195,12 @@ the same. The name menu offers **Preview output names** for a selection, with
 patterns such as `{index} - {title}` or `Document {id}`. The preview shows
 estimated names and duplicate destinations. Downloads still reserve their paths
 when saving and can add a number to avoid an existing file.
+During a download, you can paste or load more links and add them to the queue.
+New rows are marked **Next batch** and can be renamed, redirected, or reordered.
+The current run keeps its original rows, settings, and progress total. Enable
+**Start next batch automatically** for a one-time start after a clean, unpaused
+finish and any completion actions. With a failure, cancellation, pause at
+completion or shutdown, the rows stay pending for a manual start.
 **Remove selected** affects just the selection. **Remove finished** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
 Choose **Undo** beside Clear queue or press Ctrl+Z with the queue focused to

@@ -66,8 +66,8 @@ Checked December 29, 2026.
 | D01 | Preview page ranges and expose result actions | Synced and verified | e677cc0 |
 | D02 | Review merge order and bookmarks | Synced and verified | af4c332 |
 | D03 | Filter and search without hidden actions | Synced, Windows source and distribution verified | b752282 |
-| D04 | Prioritize documents and preview bulk names | Focused tests passed | D04 commit |
-| D05 | Prepare the next batch while work runs | Pending | — |
+| D04 | Prioritize documents and preview bulk names | Synced, Windows source and distribution verified | 44aaea6 |
+| D05 | Prepare the next batch while work runs | Focused tests passed | D05 commit |
 | D06 | Persist queue changes safely and transfer lists | Pending | — |
 | D07 | Offer optional PDF actions after download | Pending | — |
 | D08 | Measure large queues and slow storage | Pending | — |
@@ -291,3 +291,9 @@ Checked December 29, 2026.
 - Move up, Move down and Move to top reorder pending slots in canonical queue order while preserving selected IDs and focus. Filtered-out rows remain in the model, and rows assigned to the worker cannot be moved.
 - The modal filename preview supports all three tokens and shows estimates, fallback titles, and duplicate paths. The existing one-row rename and default-name commands remain available. Applying a preview does not reserve a path or touch existing files.
 - Focused Windows checks passed 67 tests, including the real Tk priority and modal name workflows and the four locale catalogs. Windows source and extracted suites each passed 510 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 72% branch-inclusive coverage, wheel and installed CLI passed. D04 is 44aaea66b5ddce5b3aa1dfe3a2d5d81c0f332ee6.
+
+### D05 · Next-batch staging
+
+- During an active download, paste or load a draft and add the accepted rows to the next batch. The view marks them and shows a count. Duplicate checks include both groups. Selected pending rows outside the active run can change names and folders, or move in the queue. Worker inputs and active totals are unchanged.
+- Automatic start is an explicit, one-time choice. It applies only to rows staged by that run after a clean and unpaused finish. Cancellation, failed items and shutdown keep those rows pending. Completion dialogs and PDF operations take precedence. The choice and staging marks are session-only.
+- Focused Windows checks passed 100 tests and 16 subtests with real Tk, generated PDFs and fake workers. Covered duplicate intake, locked pending rows, terminal outcomes, nested completion, PDF work and staged rows surviving restart. Full verification follows on the committed snapshot.

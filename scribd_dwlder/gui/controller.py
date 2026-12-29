@@ -123,8 +123,10 @@ class QueueController:
         return self._accept_draft(review, clear)
 
     def _accept_draft(self, review: LinkReview, clear: bool) -> int:
+        staging = getattr(self, "queue_staging", None)
         for url in review.links:
-            self._insert_task_row(self.queue_state.add(url))
+            task = staging.add_reviewed_url(url) if staging else self.queue_state.add(url)
+            self._insert_task_row(task)
         added = len(review.links)
         if clear:
             self.links_text.edit_separator()
@@ -134,8 +136,10 @@ class QueueController:
                 self.links_text.focus_set()
             self.links_text.edit_separator()
         counts = {"added": added, "duplicates": review.duplicates, "rejected": len(review.rejected)}
-        self._append_log_key("gui.import_summary", **counts)
-        self._set_status_key("gui.import_summary", **counts)
+        key = "gui.stage_import_summary" if self.busy else "gui.import_summary"
+        self._append_log_key(key, **counts)
+        if not self.busy:
+            self._set_status_key(key, **counts)
         self._update_queue_controls()
         if clear and hasattr(self, "input_panel"):
             if review.rejected:
@@ -145,7 +149,7 @@ class QueueController:
         return added
 
     def _clear_draft(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or getattr(self, "_closing", False):
             return
         self.links_text.edit_separator()
         self.links_text.delete("1.0", "end")
@@ -153,7 +157,7 @@ class QueueController:
         self.links_text.focus_set()
 
     def _add_links_clicked(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self._pdf_operation_busy or getattr(self, "_closing", False):
             return
         if not self.links_text.get("1.0", "end").strip():
             messagebox.showinfo(
@@ -184,7 +188,11 @@ class QueueController:
 
     def _editable_selected_tasks(self) -> list[QueueTask]:
         """Selected tasks whose output settings can still affect a download."""
-        return [t for t in self._selected_tasks() if t.status != "Done"]
+        selected = self._selected_tasks()
+        if self.busy:
+            locked = set(self.run_task_ids)
+            return [row for row in selected if row.status == "Pending" and row.id not in locked]
+        return [row for row in selected if row.status != "Done"]
 
     def _cancellable_tasks(self, selected: list[QueueTask]) -> list[QueueTask]:
         if not self.busy or self.cancel_event.is_set():
@@ -318,7 +326,7 @@ class QueueController:
         return download_targets(self.tasks, self._selected_tasks() if selected else None)
 
     def start_download(self, *, queued_only: bool = False) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self.busy or self._pdf_operation_busy or getattr(self, "_batch_completing", False):
             return
         if hasattr(self, "_valid_performance") and self._performance_errors():
             self._set_status_key("gui.performance_invalid")
@@ -343,7 +351,7 @@ class QueueController:
             self.links_text.focus_set()
 
     def start_selected_download(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if self.busy or self._pdf_operation_busy or getattr(self, "_batch_completing", False):
             return
         runnable = self._download_targets(selected=True)
         if not runnable:
@@ -356,7 +364,8 @@ class QueueController:
         self._start_tasks(runnable)
 
     def _start_tasks(self, runnable: list[QueueTask]) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if (self.busy or self._pdf_operation_busy or getattr(self, "_closing", False)
+                or getattr(self, "_batch_completing", False)):
             return
         try:
             options = self._advanced_options()
@@ -436,6 +445,9 @@ class QueueController:
             (t.id, t.url, t.custom_dir, t.custom_name) for t in runnable
         ]
 
+        staging = getattr(self, "queue_staging", None)
+        if staging:
+            staging.begin_run(run_id, self.run_task_ids)
         self._set_busy(True)
         count = len(runnable)
         parallel = options.max_parallel
@@ -468,6 +480,9 @@ class QueueController:
         if not self.busy:
             return
         self.cancel_event.set()
+        staging = getattr(self, "queue_staging", None)
+        if staging:
+            staging.discard_auto_start(self._run_id)
         self.paused = False
         self.pause_event.clear()
         self.cancel_btn.state(["disabled"])
@@ -669,9 +684,15 @@ class QueueController:
             finally:
                 if terminal or pdf_terminal:
                     self._finish_pending_close()
+                    if getattr(self, "queue_staging", None):
+                        self._try_staged_start()
     def _recover_failed_terminal_event(self, error: Exception, run_ids: list[int]) -> None:
         """Consume a broken terminal event without leaving the UI busy."""
         message = t("gui.worker_unexpected", error=error)
+        staging = getattr(self, "queue_staging", None)
+        if staging:
+            staging.discard_auto_start(self._run_id)
+            staging.finish_run(self._run_id, completed=False)
         self._finalize_running_tasks()
         self._set_busy(False)
         for task_id in run_ids:
@@ -790,7 +811,6 @@ class QueueController:
         run_ids = list(self.run_task_ids)
         unresolved = set(self.item_cancel_events)
         self._finalize_running_tasks()
-        self._set_busy(False)
 
         run_tasks: list[QueueTask] = []
         for task_id, item in zip(run_ids, summary.items, strict=False):
@@ -807,14 +827,33 @@ class QueueController:
         self, run_ids: list[int], run_tasks: list[QueueTask], *, interrupted: bool = False,
     ) -> None:
         outcome = self._batch_outcome = BatchOutcome.from_tasks(len(run_ids), run_tasks)
+        staging = getattr(self, "queue_staging", None)
+        if staging:
+            staged = staging.staged_ids
+            staging.finish_run(
+                self._run_id,
+                completed=(not interrupted and not self.cancel_event.is_set()
+                           and len(outcome.saved) == outcome.total),
+                paused=self.paused, closing=self._closing or getattr(self, "_confirming_close", False),
+            )
+            for task in self._batch_rows(list(staged)):
+                self._refresh_task_row(task)
+        if self.busy:
+            self._set_busy(False)
         self._show_processed(100)
         self._set_status_key("gui.ready_status")
         tag = "error" if outcome.failed else ("muted" if interrupted or outcome.cancelled else "success")
         self._append_log_factory(outcome.caption, tag=tag, run_id=self._run_id)
         self._update_queue_controls()
-        if not self._closing and not getattr(self, "_confirming_close", False):
-            self._after_batch_complete(outcome, interrupted=interrupted)
+        self._batch_completing = True
+        try:
+            if not self._closing and not getattr(self, "_confirming_close", False):
+                self._after_batch_complete(outcome, interrupted=interrupted)
+        finally:
+            self._batch_completing = False
         self._finish_pending_close()
+        if staging:
+            self._try_staged_start()
 
     def _batch_rows(self, ids: list[int]) -> list[QueueTask]:
         return [self.task_by_id[task_id] for task_id in ids if task_id in self.task_by_id]
@@ -828,7 +867,6 @@ class QueueController:
                 task.status = "Cancelled"
                 task.message = "Cancelled"
                 self._refresh_task_row(task)
-        self._set_busy(False)
         self._complete_batch(run_ids, tasks, interrupted=True)
 
     def _handle_batch_error(self, message: str, details: str | None) -> None:
@@ -841,7 +879,6 @@ class QueueController:
                 task.message = "Failed"
                 task.error = message
                 self._refresh_task_row(task)
-        self._set_busy(False)
         self._append_log_key("gui.error_log", tag="error", run_id=self._run_id, error=message)
         if details:
             self._append_log(details.strip(), "error", run_id=self._run_id)
@@ -994,6 +1031,9 @@ class QueueController:
     ) -> None:
         if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
             return
+        staging = getattr(self, "queue_staging", None)
+        if staging:
+            staging.discard_auto_start(self._run_id)
         self._pdf_operation_busy = False
         missing = [path for path in sources if not path.is_file()]
         if missing:

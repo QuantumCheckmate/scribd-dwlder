@@ -362,6 +362,10 @@ TRANSLATIONS = {
         "Ready. Paste one or more Scribd links above, then click Add to queue."
     ),
     "gui.queued": "Queued",
+    "gui.stage_next_batch": "Next batch",
+    "gui.stage_count": "Next batch · {count}",
+    "gui.stage_auto_start": "Start next batch automatically",
+    "gui.stage_import_summary": "Next batch · {added} added · {duplicates} duplicates · {rejected} lines to review",
     "gui.status_running": "Downloading…",
     "gui.status_done": "Done",
     "gui.status_failed": "Failed",

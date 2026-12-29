@@ -118,6 +118,11 @@ flowchart TD
   expands tokens from a selection snapshot and shows lexical path estimates.
   It checks the same records and destination before applying name overrides.
   The worker still owns collision checks and output reservations.
+- A run locks its assigned row IDs and snapshots the inputs for the worker.
+  New rows remain in the canonical queue with session-only staging marks.
+  One-time start consent applies only to that run's staged rows. Cancellation,
+  a failed or paused finish, and shutdown take precedence. Completion dialogs
+  and serialized PDF operations finish before a staged start is taken.
 - Missing is a persistent, non-runnable state. A missing file retains its last
   path and metadata until explicit recovery. Locate validates on the serialized
   PDF thread and returns page and byte counts with the task ID. PDF failures

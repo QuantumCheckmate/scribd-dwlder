@@ -391,6 +391,10 @@ TRANSLATIONS = {
         "apasă Adaugă în coadă."
     ),
     "gui.queued": "În așteptare",
+    "gui.stage_next_batch": "Lotul următor",
+    "gui.stage_count": "Lotul următor · {count}",
+    "gui.stage_auto_start": "Pornește automat lotul următor",
+    "gui.stage_import_summary": "Lotul următor · Adăugate: {added} · Duplicate: {duplicates} · Rânduri de verificat: {rejected}",
     "gui.status_running": "Se descarcă…",
     "gui.status_done": "Finalizat",
     "gui.status_failed": "Eșuat",
