@@ -6,8 +6,8 @@ Baseline **1.3.1** at **063abbc**. Keep the existing one-window Tk application a
 
 | Stage | Work | Proposed checkpoint | Exit condition |
 |---|---|---|---|
-| A01–A08 | Live results and predictable commands | 1.3.2 | A user can trust a single run, see results early and retry without restarting cancellations. |
-| B01–B08 | Queue layout and keyboard access | 1.4.0 | The table owns the spare space. Small windows, long translations and keyboard-only operation work. |
+| A01–A08 | Live results and predictable commands | 1.3.2 folded into 1.4.0 after A06 | A user can trust a single run, see results early and retry without restarting cancellations. |
+| B01–B08 | Queue layout and keyboard access | [1.4.0 review candidate with A](GUI_PROGRESS.md#release-review) | The table owns the spare space. Small windows, long translations and keyboard-only operation work. |
 | C01–C09 | Recovery, diagnostics and settings | 1.4.1 | Recover a failed or moved file and finish an unattended download with useful feedback. |
 | D01–D09 | PDF and batch workflows | 1.5.0 | Review order and filenames, prepare more work and keep a recoverable queue. |
 | E01–E02 | Verification and retirement | Closeout | Prove upgrade, compatibility and packaging. Preserve the evidence and remove redundant local output. |
