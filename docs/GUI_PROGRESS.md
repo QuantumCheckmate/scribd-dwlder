@@ -20,7 +20,8 @@
 | B01 | Separate queue presentation from task identity | Done | e4a3133 |
 | B02 | Collapse input after successful intake | Done | 10cec79 |
 | B03 | Allocate space to the queue and resize Activity | Done | 64c00e5 |
-| B04 | Make row details and selection actions visible | Done | — |
+| B04 | Make row details and selection actions visible | Done | a4ea1ff |
+| B04a | Read the selection bar height on Python 3.10 | Done | — |
 | B05 | Improve contrast and stage readability | Pending | — |
 | B06 | Reflow translated labels at different scales | Pending | — |
 | B07 | Support complete keyboard workflows | Pending | — |
@@ -127,3 +128,8 @@
 - One modeless Details window follows a stable task. It preserves selected text during status updates. The selection bar wraps available commands, counts eligible tasks and keeps removal separate from queue cleanup. Folder and name menus include resets.
 - At 840 × 560, two generated PDFs plus three pending rows offered Merge… (2) and Download Selected (3). Tests covered copying, revealing, missing files, last-file fallback, selection changes and removal. External opens and clipboard writes were intercepted.
 - An extracted French 120 DPI run caught an unmapped control during reflow. The bar now moves retained widgets in place. All ten Windows Tk tests and the full source and extracted suites passed after the fix (427 tests and 144 subtests per full run). Ruff, mypy, 77% coverage, wheel and installed CLI passed.
+
+### B04a · Windows compatibility · December 29, 2026
+
+- [B04 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52420191006) passed six jobs. Windows Python 3.10 failed during initialization because a Tcl distance object from the new footer could not be converted directly to an integer. Use the numeric requested height instead.
+- Checked the exact failing line in the hosted traceback. All ten local Tk scenarios passed on Windows Python 3.12 with the fix and the in-progress B05 styles. The dedicated Python 3.10 job is the compatibility check.

@@ -766,7 +766,7 @@ class WidgetMixin:
                 widget.place(x=x, y=y + (height - widget.winfo_reqheight()) // 2)
                 x += widget.winfo_reqwidth() + 5
             y += height + 2
-        if int(bar.cget("height")) != y:
+        if bar.winfo_reqheight() != y:
             bar.configure(height=y)
 
     def _reveal_focus(self, event) -> None:
