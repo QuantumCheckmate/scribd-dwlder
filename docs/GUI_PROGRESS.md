@@ -24,8 +24,8 @@
 | B04a | Read the selection bar height on Python 3.10 | Done | a574180 |
 | B05 | Improve contrast and stage readability | Done | 92a17c7 |
 | B06 | Reflow translated labels at different scales | Done | 0bebf5f |
-| B07 | Support complete keyboard workflows | Done | — |
-| B08 | Check the workspace across language and display settings | Pending | — |
+| B07 | Support complete keyboard workflows | Done | 66128ec |
+| B08 | Check the workspace across language and display settings | Done | — |
 | C01 | Repair failures in place | Pending | — |
 | C02 | Distinguish missing files from runnable jobs | Pending | — |
 | C03 | Undo queue cleanup | Pending | — |
@@ -154,3 +154,19 @@
 - Enter shares the row double-click action. Shift+F10 and Menu open row actions. A Windows Tk probe reported keycode 93 as App, while Menu produced an unknown key. Bind App on Windows. The first test also exposed Space failing to select a focused neighbour. Space now toggles selection and repeated Delete leaves an unselected neighbour alone.
 - A real Tk fixture exercised multiline editing, Tab both ways, Ctrl+Enter, F2, folder cancellation, both theme keys and state, PDF open, export, individual cancellation, cleanup and focus return. Verified page two text in the one-page export. Native menu display, dialogs and external opening were intercepted. No screen reader was active. Speech output and native popup navigation still need manual verification.
 - Windows source under coverage and extracted runs passed 433 tests and 144 subtests each. Ruff, mypy, 77% coverage, installed CLI and wheel passed.
+
+### B08 · Workspace checkpoint · December 29, 2026
+
+- [B07 CI](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52427460400) passed all seven jobs after a macOS-only rerun on the same SHA. The first Details subprocess hit 60 seconds. The cause was not established. Real Tk subprocesses now emit a stack trace after 50 seconds without increasing the timeout.
+- Windows Python 3.12.10 and Tk 8.6, ten restored pending rows, last row focused and selected, editor and Activity collapsed. All 96 combinations passed with Settings both open and closed. The test checks restored size, full selected row, focus, text measurements, control bounds, horizontal scrolling and capacity after closing Settings. At 144 DPI the first resize could keep 45 px of stale height from a wrapped header. Coalescing an idle layout after group geometry changes resolved it.
+
+| Client | Review after reveal | 96 DPI English dark | 96 DPI with Settings | 120 DPI all locales | 144 DPI all locales |
+|---|---:|---:|---:|---:|---:|
+| 840 × 560 | 2 | 4 | 3 | 3 | 3 |
+| 1000 × 688 | 2 | 9 | 5 | 5–6 | 3 |
+| 1280 × 800 | 3 | 10 | 9 | 9 | 6 |
+| 1000 × 1000 | 3 | 10 | 10 | 10 | 10 |
+
+- Counts are complete rows, capped by the ten-row fixture. French showed three at 840 × 560 and 96 DPI. Both themes produced the same counts.
+- Windows source under coverage and extracted suites with real Tk and local browser required each passed 436 tests and 144 subtests. Ruff, mypy, 77% coverage, CLI and wheel passed. An isolated rollback through 063abbc kept all four idle queue states, error, custom names, theme and language. Saving in 1.3.1 discarded pin and Activity preferences.
+- Internal Windows candidate built from 66128ec in a temporary source archive. Verified ZIP digest, metadata, inventory, notices, CLI options, scan and browser PDF content, both GUI themes, isolated settings and clean close in both build and extracted folders. Removed temporary output. Repeat on the pushed checkpoint including the layout correction. No tag or publication.

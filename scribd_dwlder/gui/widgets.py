@@ -699,8 +699,23 @@ class WidgetMixin:
         self._arrange_workspace = arrange
         view.bind("<Configure>", arrange)
         outer.bind("<Configure>", arrange)
+        # Recalculate the scroll region after Tk has reflowed a header or
+        # settings group. The outer canvas window can retain its old height.
+        for group in (header, source, queue_header, self.advanced_frame):
+            group.bind("<Configure>", self._schedule_layout)
         self.root.bind("<FocusIn>", self._reveal_focus, add="+")
         self._append_log_key("gui.ready_log", tag="muted")
+
+    def _schedule_layout(self, _event=None):
+        if getattr(self, "_layout_pending", False):
+            return
+        self._layout_pending = True
+
+        def refresh():
+            self._layout_pending = False
+            self._arrange_workspace()
+
+        self.root.after_idle(refresh)
 
     def _editor_menu(self, parent, edit, reset):
         button = ttk.Menubutton(parent, takefocus=True)
@@ -1058,7 +1073,7 @@ class WidgetMixin:
         set_enabled(self.copy_log_btn, has_log)
         set_enabled(self.save_log_btn, has_log)
         self._update_footer_buttons()
-        self.root.after_idle(self._arrange_workspace)
+        self._schedule_layout()
 
     def _update_footer_buttons(self) -> None:
         if not hasattr(self, "open_pdf_btn"):

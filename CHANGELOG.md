@@ -5,6 +5,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Inspect a document's full link, status, error and saved path in Details.
+  Use Shift+F10 or Menu for row actions, F2 to name an output and Enter to
+  open a saved file. Tab moves out of the link editor.
+
 ### Changed
 
 - Download queued starts pending documents. Add & download includes new links
@@ -12,6 +18,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   to explicitly restart previous attempts. CLI and Python defaults are unchanged.
 - Batch processed measures the share of work accounted for. The current run
   shows saved, failed, cancelled, active and waiting counts, including while paused.
+- The queue grows with the window. Pin the link editor open, resize Activity
+  or collapse either panel. Row actions follow the selection. Translated
+  controls wrap at larger display scales and the primary button has higher
+  contrast in the dark theme.
 
 ### Fixed
 

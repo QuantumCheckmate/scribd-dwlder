@@ -119,7 +119,8 @@ def _run_tk_case(case, *args):
     # One root per process. Reinitializing Tk after destroying a previous
     # root can fail while sourcing ttk.tcl on Windows.
     result = subprocess.run(
-        [sys.executable, "-c", "import runpy, sys; "
+        [sys.executable, "-c", "import faulthandler, runpy, sys; "
+         "faulthandler.dump_traceback_later(50); "
          "runpy.run_path(sys.argv[1])[sys.argv[2]](*sys.argv[3:])",
          str(Path(__file__).resolve()), case, *map(str, args)],
         timeout=60,
@@ -479,6 +480,92 @@ def _check_translated_fit(directory, dpi):
                 assert 0 <= left <= root.winfo_width() - label.winfo_width(), (language, label["text"])
     finally:
         root.destroy()
+
+
+@pytest.mark.parametrize("dpi", [96, 120, 144])
+def test_display_matrix(tmp_path, dpi):
+    _run_tk_case("_check_display_matrix", tmp_path, dpi)
+
+
+def _check_display_matrix(directory, dpi):
+    config = Path(directory) / "settings.json"
+    config.write_text(json.dumps({
+        "window": {"width": 840, "height": 560},
+        "queue": [{"url": str(n)} for n in range(101, 111)],
+    }))
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        with mock.patch.object(root, "winfo_fpixels", return_value=dpi), mock.patch.object(
+            gui.ScribdDownloaderGUI, "_prefill_from_clipboard"
+        ):
+            app = gui.ScribdDownloaderGUI(root)
+        root.update()
+        assert (root.winfo_width(), root.winfo_height()) == (840, 560)
+        assert not app.input_visible and not app.activity_visible
+        tree = app.tree
+        tree.selection_set("10")
+        tree.focus("10")
+        tree.focus_force()
+        root.update()
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            for theme in ("dark", "light"):
+                app.set_theme(theme)
+                for width, height in ((840, 560), (1000, 688), (1280, 800), (1000, 1000)):
+                    root.geometry(f"{width}x{height}+0+0")
+                    root.update()
+                    case = (language, theme, dpi, root.winfo_width(), root.winfo_height())
+                    normal = _measure_display(app, case)
+                    app._toggle_advanced()
+                    root.update()
+                    advanced = _measure_display(app, case)
+                    app._toggle_advanced()
+                    root.update()
+                    restored = _measure_display(app, case)
+                    assert restored == normal, (case, normal, restored)
+                    print(*case, normal, advanced, flush=True)
+    finally:
+        root.destroy()
+
+
+def _measure_display(app, case):
+    from tkinter import font
+
+    language, theme, dpi, width, height = case
+    root, tree, view = app.root, app.tree, app.workspace_view
+    assert view.xview() == (0, 1), case
+    assert tree.selection() == ("10",) and tree.focus() == "10", case
+    assert root.focus_get() == tree, (case, root.focus_get())
+    offset = tree.winfo_rooty() - view.winfo_rooty()
+    visible = []
+    for iid in tree.get_children():
+        box = tree.bbox(iid)
+        if box:
+            _, y, _, h = box
+            if 0 <= offset + y <= view.winfo_height() - h and y + h <= tree.winfo_height():
+                visible.append(iid)
+    assert "10" in visible, (case, visible, offset, view.winfo_height(), tree.bbox("10"))
+    if int(dpi) == 96 and width >= 1000 and height >= 688 and not app.advanced_visible:
+        assert len(visible) >= 6, (case, visible)
+    for widget in (app.download_btn, app.pause_btn, app.cancel_btn, app.activity_toggle_btn,
+                   app.copy_log_btn, app.save_log_btn, *app._selection_controls):
+        left, top = widget.winfo_rootx() - root.winfo_rootx(), widget.winfo_rooty() - root.winfo_rooty()
+        label = widget.cget("text")
+        info = (case, label, widget.winfo_geometry(), left, top)
+        assert widget.winfo_ismapped(), info
+        assert 0 <= left <= width - widget.winfo_width(), info
+        assert 0 <= top <= height - widget.winfo_height(), info
+        assert widget.winfo_width() >= widget.winfo_reqwidth(), info
+        spec = (widget.cget("font") if "font" in widget.keys() else
+                app.style.lookup(widget.cget("style") or widget.winfo_class(), "font"))
+        assert font.Font(root=root, font=spec).measure(label) <= widget.winfo_width(), info
+    return len(visible)
 
 
 def _check_workspace(directory, language, theme, dpi):
