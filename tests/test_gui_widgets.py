@@ -83,12 +83,16 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
     ("en", "dark", 96), ("fr", "light", 120), ("de", "dark", 144), ("ro", "light", 96),
 ])
 def test_visible_workspace(tmp_path, monkeypatch, language, theme, dpi):
-    # A fresh Tcl interpreter per scale prevents stale Windows theme handles
-    # and keeps native widget teardown out of unrelated worker threads.
+    _run_tk_case("_check_workspace", tmp_path, language, theme, dpi)
+
+
+def _run_tk_case(case, *args):
+    # One root per process. Reinitializing Tk after destroying a previous
+    # root can fail while sourcing ttk.tcl on Windows.
     result = subprocess.run(
         [sys.executable, "-c", "import runpy, sys; "
-         "runpy.run_path(sys.argv[1])['_check_workspace'](*sys.argv[2:])",
-         str(Path(__file__).resolve()), str(tmp_path), language, theme, str(dpi)],
+         "runpy.run_path(sys.argv[1])[sys.argv[2]](*sys.argv[3:])",
+         str(Path(__file__).resolve()), case, *map(str, args)],
         timeout=60,
     )
     if result.returncode == 77:
@@ -266,20 +270,25 @@ def _check_run_counts(app):
     assert app.status_label.cget("text").startswith(i18n.t("gui.cancelling"))
 
 
-def test_download_lifecycle(tmp_path, monkeypatch):
+def test_download_lifecycle(tmp_path):
+    _run_tk_case("_check_download_lifecycle", tmp_path)
+
+
+def _check_download_lifecycle(directory):
     """Real Tk, scheduler and event queue with no network or desktop actions."""
     from scribd_dwlder.gui_state import BatchProgressEvent, ItemProgressEvent
     from scribd_dwlder.models import CancelledError, DownloadError, DownloadResult
 
+    tmp_path = Path(directory)
     config = tmp_path / "settings.json"
-    monkeypatch.setenv("SCRIBD_CONFIG_PATH", str(config))
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
     previous = i18n.get_language()
     try:
         root = gui.tk.Tk()
     except gui.tk.TclError:
         if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
             raise
-        pytest.skip("No Tk display")
+        sys.exit(77)
     root.withdraw()
     started = threading.Event()
     release = threading.Event()
