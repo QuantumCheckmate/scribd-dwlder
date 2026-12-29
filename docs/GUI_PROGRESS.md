@@ -6,6 +6,8 @@
 
 **How to maintain this file** · Mark work done only after its listed checks. Add the commit ID in the next update. Use the evidence log for local runs, upstream verification, workflow results, limitations and changes to scope. A pending checkpoint is not a release.
 
+**1.4.0 release review** · The release/1.4.0 branch starts at 29972f5 ([seven passing Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52432817692)). It includes A and B together. A06 changed the GUI download default, so the proposed 1.3.2 patch was folded into this minor version. C and D remain separate. Check the exact candidate workflows before merging and recheck main before tagging.
+
 | Step | Deliverable | State | Commit |
 |---|---|---|---|
 | A01 | Establish the review baseline and working agreement | Done | cfb52dc |
@@ -26,7 +28,7 @@
 | B06 | Reflow translated labels at different scales | Done | 0bebf5f |
 | B07 | Support complete keyboard workflows | Done | 66128ec |
 | B08 | Check the workspace across language and display settings | Done | ed4a03f |
-| B08a | Establish focus after mapping the Xvfb client | Done | — |
+| B08a | Establish focus after mapping the Xvfb client | Done | 29972f5 |
 | C01 | Repair failures in place | Pending | — |
 | C02 | Distinguish missing files from runnable jobs | Pending | — |
 | C03 | Undo queue cleanup | Pending | — |

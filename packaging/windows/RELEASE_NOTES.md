@@ -1,16 +1,18 @@
-## v1.3.1 Faster Windows startup
+## v1.4.0 Live results and a larger download queue
 
-- Double-clicking the VBScript launcher no longer flashes a console window during Python checks.
-- The launcher can open the GUI directly with the first Python installation on PATH. It still checks alternate installations when needed. In five trials per build on one Windows PC, median launch time fell from 2.47 seconds before the startup optimizations to 1.73 seconds afterward.
-- The GUI loads download and PDF libraries when you first use those features. This also reduces startup work for the bundled Windows executable.
+- **Download queued** starts pending documents only. Use **Retry failed** or **Restart cancelled** to run previous attempts again. **Add & download** includes new links and shows the count before starting. The CLI and Python API keep their existing defaults.
+- Open each saved PDF as soon as it finishes. See how many documents are saved, failed, cancelled, active or waiting. A full progress bar means every document has an outcome.
+- Review duplicates and keep unrecognized lines for correction. Pin the link editor or collapse it and resize Activity to see more rows.
+- Select a row and choose **Details** to copy its full link or saved path. Use Shift+F10 for row actions, F2 to edit a filename and Enter to open a saved PDF.
+- Larger text and translated controls fit better in small windows. The dark theme has clearer button labels.
 
 ### Upgrade and rollback
 
-1. Close the app and keep a copy of your settings file and previous installation.
-2. Extract the complete Windows ZIP into a new folder or update your source checkout. Your settings, queue and existing PDFs need no conversion.
-3. To roll back, close 1.3.1 and reopen v1.3.0. Restore the settings copy if needed.
+1. Close the app and back up your settings file. Keep the previous installation.
+2. Extract the full ZIP into a new folder or update the source checkout. Existing queues and PDFs need no conversion. Review failed and cancelled rows separately before restarting them.
+3. To roll back, close 1.4.0 and reopen 1.3.1. Saving in 1.3.1 drops the editor pin and Activity preferences. Restore the backup if needed. The older Download action can restart failed and cancelled rows.
 
-See [the changelog](https://github.com/QuantumCheckmate/scribd-dwlder/blob/v1.3.1/CHANGELOG.md) for details.
+See the changelog in the source archive for details.
 
 ## Windows installation
 

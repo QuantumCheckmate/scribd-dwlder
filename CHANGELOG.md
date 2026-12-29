@@ -5,6 +5,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.4.0] - Release candidate
+
 ### Added
 
 - Inspect a document's full link, status, error and saved path in Details.
@@ -29,6 +31,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   running. Cancellation requests remain visible until the worker responds.
 - Keep unmatched lines from pasted and imported text, count duplicates and
   prevent unusable drafts from starting unrelated queued downloads.
+
+### Upgrade and rollback
+
+1. Close the app and back up your settings file. Keep the previous installation.
+2. Extract the full ZIP into a new folder or update the source checkout. Existing queues and PDFs need no conversion. Review failed and cancelled rows separately before restarting them.
+3. To roll back, close 1.4.0 and reopen 1.3.1. Saving in 1.3.1 drops the editor pin and Activity preferences. Restore the backup if needed. The older Download action can restart failed and cancelled rows.
 
 ## [1.3.1] - 2026-12-28
 
