@@ -73,7 +73,7 @@ Checked December 30, 2026.
 | D08 | Measure large queues and slow storage | Synced, source and distribution verified | bb477fd |
 | D09 | Verify combined batch workflows | Verified in the 1.5.0 candidate | 93bdeb8, af47651 |
 | E01 | Consolidate acceptance and release evidence | [Accepted with recorded limits](GUI_ACCEPTANCE.md) | 857f4cf release source |
-| E02 | Archive completed work and retire redundant output | Verified on gui-improvements. Main sync pending | 91d9b9b |
+| E02 | Archive completed work and retire redundant output | Complete. Archive audit passed and both branches were synced and verified | 91d9b9b, a0e19c3 |
 | E02a | Stabilize three offline Tk widget fixtures | Source, extracted and Ubuntu Xvfb checks passed | 420d45e |
 | E02b | Stop holding the closed transfer dialog in the fixture callback | Local and hosted tests passed | 8d7a982 |
 
