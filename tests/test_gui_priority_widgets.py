@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+from _tkinter import DONT_WAIT
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
@@ -73,6 +74,19 @@ def _menu_command(menu, label):
     )
 
 
+def _wait_for_saved_order(app, root):
+    autosave = app._settings_autosave
+    deadline = time.monotonic() + 7
+    while autosave.failure is None and (autosave.in_flight is not None or autosave.dirty_generation is not None):
+        if time.monotonic() >= deadline:
+            pytest.fail("Queue priority autosave did not settle")
+        for _ in range(64):
+            if not root.tk.dooneevent(DONT_WAIT):
+                break
+        time.sleep(0.005)
+    assert autosave.failure is None, autosave.failure
+
+
 def _check_priority(directory):
     with _offline_app(directory) as (app, root, _, settings):
         # Use a title term that cannot collide with pytest's numbered path.
@@ -116,7 +130,7 @@ def _check_priority(directory):
         root.update()
         assert tree.get_children() == ("20", "10", "40", "70", "60", "90", "50")
         assert set(tree.selection()) == {"20", "10", "90"}
-        assert app._save_settings()
+        _wait_for_saved_order(app, root)
         saved = json.loads(settings.read_text(encoding="utf-8"))
         assert [row["id"] for row in saved["queue"]] == [20, 10, 40, 70, 60, 90, 50]
 
