@@ -31,6 +31,8 @@ _HEADER = (
 ).encode("ascii")
 _FOOTER = b"\n]}\n"
 _ROW_KEYS = {"url", "custom_dir", "custom_name"}
+_JSON_MARKER = re.compile(r'["\\{}\[\]]')
+_MAX_JSON_DEPTH = 16
 _UNSAFE_TEXT = re.compile(
     r"[\x00-\x1f\x7f-\x9f\ud800-\udfff\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]"
 )
@@ -160,6 +162,26 @@ def _invalid_number(_value: str) -> NoReturn:
     raise QueueTransferError("invalid_json")
 
 
+def _check_json_depth(document: str) -> None:
+    # The transfer schema needs only three levels. Bound nesting before the
+    # decoder so rejection is independent of the interpreter's recursion limit.
+    depth = position = 0
+    quoted = False
+    while match := _JSON_MARKER.search(document, position):
+        marker = match[0]
+        position = match.end()
+        if marker == '"':
+            quoted = not quoted
+        elif quoted:
+            position += marker == "\\"
+        elif marker in "[{":
+            depth += 1
+            if depth > _MAX_JSON_DEPTH:
+                raise QueueTransferError("invalid_json")
+        else:
+            depth -= 1
+
+
 def decode_queue_transfer(data: bytes) -> tuple[QueueTransferEntry, ...]:
     """Decode a bounded UTF-8 document, failing the entire file on invalid data.
 
@@ -169,8 +191,10 @@ def decode_queue_transfer(data: bytes) -> tuple[QueueTransferEntry, ...]:
     if len(data) > MAX_QUEUE_TRANSFER_BYTES:
         raise QueueTransferError("too_large")
     try:
+        source = data.decode("utf-8-sig")
+        _check_json_depth(source)
         document = json.loads(
-            data.decode("utf-8-sig"), object_pairs_hook=_unique_keys,
+            source, object_pairs_hook=_unique_keys,
             parse_int=_version_number, parse_float=_invalid_number, parse_constant=_invalid_number,
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):

@@ -138,6 +138,7 @@ def test_directory_suggestions_are_inert_and_tasks_start_pending(monkeypatch) ->
     (b"{", "invalid_json"),
     (b"{} {}", "invalid_json"),
     (b"[" * 10_000 + b"]" * 10_000, "invalid_json"),
+    (b'{"rows":' + b"[" * 16 + b"]" * 16 + b"}", "invalid_json"),
     (b'{"version":1,"version":2}', "invalid_json"),
     (_transfer({"url": "123"}).replace(b'"url": "123"', b'"url":"123","url":"456"'), "invalid_json"),
     (_transfer().replace(b'"version": 1', b'"version": NaN'), "invalid_json"),
@@ -155,6 +156,12 @@ def test_rejects_invalid_document(data, code) -> None:
     with pytest.raises(QueueTransferError) as exc:
         decode_queue_transfer(data)
     assert (exc.value.code, exc.value.row_number) == (code, None)
+
+
+def test_folder_text_does_not_count_toward_nesting() -> None:
+    folder = 'C:\\Folder\\' + '[' * 20 + '"' + '{' * 20
+    [entry] = decode_queue_transfer(_transfer({"url": "123", "custom_dir": folder}))
+    assert entry.custom_dir == folder
 
 
 @pytest.mark.parametrize(("row", "code"), [

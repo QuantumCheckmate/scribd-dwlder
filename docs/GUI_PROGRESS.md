@@ -313,3 +313,9 @@ Checked December 29, 2026.
 - A real Tk run passed 79 focused tests across the PDF actions dialog, staging and workspace. The action keeps draft links untouched and reviews the queued scope. It captures per-source ranges, output order, destinations and the missing-source policy before downloads start. Full originals are kept and PDF actions use their actual saved paths after the batch settles.
 - The GUI uses the serialized PDF worker and shares the PDF sequence and export and merge helpers with the CLI. The CLI keeps its automatic names and output and error semantics. The GUI adds confirmed destinations, protection against overwriting existing files, and an explicit skip policy.
 - The Windows staged snapshot passed 708 tests and 149 subtests in each of the source and extracted suites, including the PDF Actions button in the display matrix. Ruff, mypy, 71% branch-inclusive source coverage, sdist, wheel, and the installed CLI passed.
+- Pushed D07 and verified the full remote branch revision 77552246ba73292d688cab6fa4684e79181f6b72.
+
+### D06a · Bound JSON nesting consistently across Python versions
+
+- The D06 hosted run passed six jobs. Ubuntu Python 3.14 classified an excessively nested transfer as an invalid schema, while Python 3.12 rejected it during decoding. Queue transfer now limits nesting before decoding and ignores brackets within quoted strings. The transfer schema uses only three levels.
+- Ruff and all 55 local transfer tests passed. The hosted matrix verifies the Python 3.14 case.
