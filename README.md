@@ -202,6 +202,11 @@ The current run keeps its original rows, settings, and progress total. Enable
 finish and any completion actions. With a failure, cancellation, pause at
 completion or shutdown, the rows stay pending for a manual start.
 
+When a batch starts, the window shows **Checking download folders** while the
+app prepares its destinations. You can still browse the queue or add links for
+the next batch. **Cancel** stops launch and leaves the original queue states
+intact. A folder the app already created can remain on disk.
+
 Use **Queue transfer…** to export links, per-document folders and filenames in
 queue order, including rows hidden by search or filters. A transfer file can
 contain private links and paths. The import preview skips duplicate document

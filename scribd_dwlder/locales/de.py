@@ -615,6 +615,8 @@ TRANSLATIONS = {
         "Das Ziel für Dokument #{id} ist kein Ordner:\n{path}"
     ),
     "gui.preparing": "{count} Dokument(e) werden vorbereitet…",
+    "gui.d08.checking_destinations": "Downloadordner werden geprüft…",
+    "gui.d08.destination_check_cancelled": "Ordnerprüfung abgebrochen. Die Downloads wurden nicht gestartet.",
     "gui.starting_log": (
         "{count} Download(s) nach {folder} werden gestartet "
         "(bis zu {parallel} gleichzeitig)…"

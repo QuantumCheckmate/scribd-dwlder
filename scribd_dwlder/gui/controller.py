@@ -8,6 +8,7 @@ import threading
 import tkinter as tk
 import traceback
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox
 from typing import TYPE_CHECKING
@@ -19,6 +20,7 @@ from ..gui_state import (
     BatchEvent,
     BatchOutcome,
     BatchProgressEvent,
+    DestinationCheckedEvent,
     ItemProgressEvent,
     ItemResultEvent,
     ItemStatusEvent,
@@ -40,6 +42,12 @@ from ..models import (
     DownloadOptions,
 )
 from ..parsing import LinkReview, review_links
+from .destination_validation import (
+    DestinationFailure,
+    DestinationRequest,
+    DestinationRow,
+    validate_destinations,
+)
 from .merge_model import MergeCandidate, MergePreview, inspect_merge_selection
 from .pdf_dialogs import MergeDialog, PageRangeDialog
 from .presentation import document_label, download_targets
@@ -47,6 +55,15 @@ from .presentation import document_label, download_targets
 if TYPE_CHECKING:
     from ..pdf_sequence import PdfSequenceResult
     from .pdf_actions_dialog import PdfActionsConfig
+
+
+@dataclass(frozen=True)
+class DestinationLaunch:
+    run_id: int
+    request: DestinationRequest
+    items: tuple[tuple[int, str, str | None], ...]
+    options: DownloadOptions
+    pdf_actions: PdfActionsConfig | None
 
 
 class QueueController:
@@ -202,7 +219,7 @@ class QueueController:
         return [row for row in selected if row.status != "Done"]
 
     def _cancellable_tasks(self, selected: list[QueueTask]) -> list[QueueTask]:
-        if not self.busy or self.cancel_event.is_set():
+        if not self.busy or self.cancel_event.is_set() or getattr(self, "_destination_launch", None):
             return []
         return [
             task for task in selected
@@ -381,57 +398,88 @@ class QueueController:
         except ValueError:
             self._set_status_key("gui.performance_invalid")
             return
-        shared_text = self._shared_folder_text()
-        shared_dir = Path(shared_text).expanduser()
-        if any(not task.custom_dir for task in runnable):
-            try:
-                shared_dir.mkdir(parents=True, exist_ok=True)
-                shared_dir = shared_dir.resolve()
-            except OSError as exc:
-                messagebox.showerror(
-                    APP_NAME,
-                    t("gui.shared_folder_error", path=shared_dir, error=exc),
-                    parent=self.root,
-                )
-                return
-            if not shared_dir.is_dir():
-                messagebox.showerror(
-                    APP_NAME,
-                    t("gui.shared_not_folder", path=shared_dir),
-                    parent=self.root,
-                )
-                return
-            self.shared_folder_var.set(str(shared_dir))
+        if not runnable:
+            return
+        request = DestinationRequest(
+            self._shared_folder_text(), tuple(DestinationRow(task.id, task.custom_dir) for task in runnable),
+        )
+        self.cancel_event = threading.Event()
+        self.pause_event = threading.Event()
+        self.paused = False
+        self._run_id += 1
+        run_id = self._run_id
+        self.run_task_ids = [task.id for task in runnable]
+        self.item_cancel_events = {}
+        self.worker = None
+        self._destination_launch = DestinationLaunch(
+            run_id, request, tuple((task.id, task.url, task.custom_name) for task in runnable), options, pdf_actions,
+        )
+        staging = getattr(self, "queue_staging", None)
+        if staging:
+            staging.begin_run(run_id, self.run_task_ids)
+        self._set_busy(True)
+        self._show_processed(0)
+        self._set_status_key("gui.d08.checking_destinations")
+        try:
+            threading.Thread(
+                target=self._check_destinations, args=(run_id, request, self.cancel_event), daemon=True,
+            ).start()
+        except RuntimeError as exc:
+            self._handle_destinations_checked(DestinationCheckedEvent(
+                run_id, DestinationFailure("gui.worker_unexpected", "", None, str(exc)),
+            ))
+        else:
+            self._poll_destinations_soon()
 
-        # Validate/create every custom destination for the runnable tasks.
-        for task in runnable:
-            if task.custom_dir:
-                custom = Path(task.custom_dir).expanduser()
-                try:
-                    custom.mkdir(parents=True, exist_ok=True)
-                    custom = custom.resolve()
-                except OSError as exc:
-                    messagebox.showerror(
-                        APP_NAME,
-                        t(
-                            "gui.custom_folder_error",
-                            id=task.id,
-                            path=custom,
-                            error=exc,
-                        ),
-                        parent=self.root,
-                    )
-                    return
-                if not custom.is_dir():
-                    messagebox.showerror(
-                        APP_NAME,
-                        t("gui.custom_not_folder", id=task.id, path=custom),
-                        parent=self.root,
-                    )
-                    return
-                task.custom_dir = str(custom)
+    def _check_destinations(self, run_id: int, request: DestinationRequest, cancel: threading.Event) -> None:
+        try:
+            result = validate_destinations(request, cancel=cancel)
+        except CancelledError:
+            return
+        except Exception as exc:
+            result = DestinationFailure("gui.worker_unexpected", "", None, str(exc))
+        if not cancel.is_set():
+            self.queue.put(DestinationCheckedEvent(run_id, result))
 
-        for task in runnable:
+    def _end_destination_launch(self) -> None:
+        """Unlock the queue without recording an outcome for work that never began."""
+        self._destination_launch = None
+        self.run_task_ids = []
+        staging = getattr(self, "queue_staging", None)
+        staged_ids = staging.staged_ids if staging else ()
+        if staging:
+            staging.finish_run(self._run_id, completed=False)
+        for task in self._batch_rows(list(staged_ids)):
+            self._refresh_task_row(task)
+        self._set_busy(False)
+        self._show_processed(0)
+        self._set_status_key("gui.ready_status")
+
+    def _handle_destinations_checked(self, event: DestinationCheckedEvent) -> None:
+        launch = getattr(self, "_destination_launch", None)
+        if launch is None or event.run_id != launch.run_id or self.cancel_event.is_set():
+            return
+        result = event.result
+        if isinstance(result, DestinationFailure):
+            self._end_destination_launch()
+            self._set_status_key(result.key, path=result.path, id=result.task_id, error=result.error)
+            self._append_log_key(
+                result.key, tag="error", run_id=launch.run_id, task_id=result.task_id,
+                path=result.path, id=result.task_id, error=result.error,
+            )
+            if not self._closing:
+                messagebox.showerror(
+                    APP_NAME, t(result.key, path=result.path, id=result.task_id, error=result.error), parent=self.root,
+                )
+            return
+        if tuple(row.task_id for row in result.rows) != tuple(item[0] for item in launch.items):
+            raise RuntimeError("Folder check returned a different batch")
+        if result.shared_folder_used:
+            self.shared_folder_var.set(result.shared_folder)
+        items = []
+        for row, (task_id, url, name) in zip(result.rows, launch.items, strict=True):
+            task = self.task_by_id[task_id]
+            task.custom_dir = row.custom_dir
             task.status = "Pending"
             task.progress = 0.0
             task.message = ""
@@ -440,29 +488,17 @@ class QueueController:
             task.page_count = 0
             task.size_mb = 0.0
             self._refresh_task_row(task)
+            items.append((task_id, url, row.custom_dir, name))
         self._queue_state_changed()
-
-        self.cancel_event = threading.Event()
-        self.pause_event = threading.Event()
-        self.paused = False
-        self._run_id += 1
-        run_id = self._run_id
-        self._configured_pdf_run = (run_id, pdf_actions) if pdf_actions is not None else None
-        self.run_task_ids = [t.id for t in runnable]
-        self.item_cancel_events = {
-            t.id: threading.Event() for t in runnable
-        }
-        items = [
-            (t.id, t.url, t.custom_dir, t.custom_name) for t in runnable
-        ]
-
-        staging = getattr(self, "queue_staging", None)
-        if staging:
-            staging.begin_run(run_id, self.run_task_ids)
+        self._destination_launch = None
+        run_id = launch.run_id
+        self._configured_pdf_run = (run_id, launch.pdf_actions) if launch.pdf_actions is not None else None
+        self.item_cancel_events = {task_id: threading.Event() for task_id in self.run_task_ids}
         self._set_busy(True)
-        count = len(runnable)
+        shared_dir = result.shared_folder
+        options = launch.options
+        count = len(items)
         parallel = options.max_parallel
-        self._set_progress(0.0, t("gui.preparing", count=count))
         self._set_status_key("gui.preparing", count=count)
         self._append_log_key(
             "gui.starting_log",
@@ -471,23 +507,24 @@ class QueueController:
             folder=shared_dir,
             parallel=parallel,
         )
-        worker = threading.Thread(
-            target=self._worker,
-            args=(
-                items,
-                str(shared_dir),
-                options,
-                self.cancel_event,
-                self.pause_event,
-                dict(self.item_cancel_events),
-                run_id,
-            ),
-            daemon=True,
-        )
-        self.worker = worker
-        worker.start()
+        try:
+            self.worker = threading.Thread(
+                target=self._worker,
+                args=(items, shared_dir, options, self.cancel_event, self.pause_event,
+                      dict(self.item_cancel_events), run_id),
+                daemon=True,
+            )
+            self.worker.start()
+        except RuntimeError as exc:
+            self._handle_batch_error(t("gui.worker_unexpected", error=exc), None)
 
     def cancel_download(self) -> None:
+        if getattr(self, "_destination_launch", None) is not None:
+            self.cancel_event.set()
+            self._end_destination_launch()
+            self._set_status_key("gui.d08.destination_check_cancelled")
+            self._append_log_key("gui.d08.destination_check_cancelled", tag="muted", run_id=self._run_id)
+            return
         if not self.busy:
             cancel_pdf = getattr(self, "_pdf_sequence_cancel", None)
             if cancel_pdf is not None:
@@ -512,7 +549,7 @@ class QueueController:
         self._update_queue_controls()
 
     def toggle_pause(self) -> None:
-        if not self.busy or self.cancel_event.is_set():
+        if not self.busy or self.cancel_event.is_set() or getattr(self, "_destination_launch", None):
             return
         if not self.paused:
             self.paused = True
@@ -644,6 +681,11 @@ class QueueController:
                 if isinstance(event, BatchEvent):
                     if event.run_id != self._run_id or not self.busy:
                         continue
+                    if isinstance(event, DestinationCheckedEvent):
+                        self._handle_destinations_checked(event)
+                        continue
+                    if getattr(self, "_destination_launch", None) is not None:
+                        continue
                     terminal = isinstance(event, terminal_event_types)
                     if terminal:
                         run_ids = list(self.run_task_ids)
@@ -692,7 +734,10 @@ class QueueController:
                     self._append_log(traceback.format_exc(), "error", run_id=run_id, task_id=task_id)
                 except Exception:
                     pass
-                if terminal:
+                if isinstance(event, DestinationCheckedEvent) and getattr(self, "_destination_launch", None):
+                    self._end_destination_launch()
+                    self._set_status_key("gui.worker_unexpected", error=exc)
+                elif terminal:
                     self._recover_failed_terminal_event(exc, run_ids)
                 elif pdf_terminal and self._pdf_operation_busy:
                     self._pdf_operation_busy = False

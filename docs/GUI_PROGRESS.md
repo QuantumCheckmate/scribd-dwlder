@@ -69,8 +69,8 @@ Checked December 29, 2026.
 | D04 | Prioritize documents and preview bulk names | Synced, Windows source and distribution verified | 44aaea6 |
 | D05 | Prepare the next batch while work runs | Done | d96b5a5 |
 | D06 | Persist queue changes safely and transfer lists | Done | e92db60 |
-| D07 | Offer optional PDF actions after download | Pending | — |
-| D08 | Measure large queues and slow storage | Pending | — |
+| D07 | Offer optional PDF actions after download | Synced and verified on D06a | 7755224 |
+| D08 | Measure large queues and slow storage | Source and distribution verified | Recorded after push |
 | D09 | Verify combined batch workflows | Pending | — |
 | E01 | Consolidate acceptance and release evidence | Pending | — |
 | E02 | Archive completed work and retire redundant output | Pending | — |
@@ -318,4 +318,21 @@ Checked December 29, 2026.
 ### D06a · Bound JSON nesting consistently across Python versions
 
 - The D06 hosted run passed six jobs. Ubuntu Python 3.14 classified an excessively nested transfer as an invalid schema, while Python 3.12 rejected it during decoding. Queue transfer now limits nesting before decoding and ignores brackets within quoted strings. The transfer schema uses only three levels.
-- Ruff and all 55 local transfer tests passed. The hosted matrix verifies the Python 3.14 case.
+- Ruff and all 55 local transfer tests passed. All seven [hosted jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52666127210) passed at 2079122d61fd4b9b1ca74eb04e509bdb514a3a25, including Python 3.14 and the D07 tests. The original [D07 run](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52664682663) also had a macOS fixture timeout in the initial full Tk event drain. The D08 snapshot uses an idle-only drain at that point.
+
+### D08 · Large queues and slow storage
+
+- The GUI takes a snapshot of the batch before checking shared and custom destinations in a background thread. The window remains usable, and cancelling a check or closing the window prevents a late result from starting any downloads. Existing queue history stays intact until the checks succeed. The download layer still validates the actual destination and owns final output reservation.
+- Ran `python packaging/bench_gui_queue.py --baseline-ref cfb52dc --report build/bench-gui-queue-final.json` on Windows Python 3.12.10. Each fixture launched 24 rows with three measured trials after one warmup and 0 or 5 ms delay per fixture `Path.stat` and `Path.mkdir` call. The intermediate async run improved responsiveness but added a wait before the worker started. The final implementation uses strict folder resolution and a shorter poll interval during the check.
+
+| Rows | Delay | Worst launch callback, before / A01 / D08 | Worst Tk gap, before / A01 / D08 | Median worker ready, before / A01 / D08 |
+|---:|---:|---:|---:|---:|
+| 500 | 0 ms | 19.62 / 25.60 / 23.48 ms | 56.39 / 25.73 / 44.06 ms | 17.84 / 16.90 / 48.55 ms |
+| 500 | 5 ms | 256.67 / 242.35 / 8.21 ms | 256.78 / 242.50 / 29.86 ms | 245.80 / 241.62 / 177.49 ms |
+| 1,000 | 0 ms | 27.18 / 55.76 / 6.95 ms | 52.43 / 55.92 / 48.83 ms | 13.39 / 26.91 / 36.65 ms |
+| 1,000 | 5 ms | 256.00 / 258.59 / 18.01 ms | 256.18 / 259.03 / 36.21 ms | 237.46 / 251.28 / 194.05 ms |
+
+- At 1,000 rows and 5 ms, median time until Tk became idle was 0.82 ms for unfiltered folder typing, 24.94 ms with a search active, 12.57 ms for selection, 7.64 ms for status, 21.40 ms for filtered status, 30.37 ms for search, 4.72 ms for Activity filtering and 103.75 ms for language changes. Language changes still repaint the queue. These measurements did not justify caching or delaying filter updates. The mock worker measures readiness without running a download.
+- An early focused run passed 126 tests and 16 subtests. The later run passed 81 tests and 16 subtests, including worker isolation, stale results after cancellation, storage failure, close during blocked I/O and staging. The standalone validator passed 31 tests and covers a real directory symlink. Ruff and mypy passed. Full staged source and distribution verification follows.
+- The first staged source run passed 745 tests and 149 subtests with 72% branch-inclusive coverage. The extracted run reported two Windows layout fixture failures at 96 DPI. One observed a queued-only button before it was mapped. The other observed a transient focus loss during the settings toggle. The affected checks now wait for native layout to settle and retain the same assertions.
+- Both affected layout tests passed in the staged source rerun. The full extracted rerun passed 745 tests and 149 subtests with real Tk and Chromium. The sdist, wheel, installed modules and CLI passed.

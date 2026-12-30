@@ -1658,7 +1658,7 @@ class WidgetMixin:
         if busy:
             self.shared_entry.state(["disabled"])
             self.cancel_btn.state(["!disabled"])
-            self.pause_btn.state(["!disabled"])
+            self.pause_btn.state(["disabled" if self._destination_launch else "!disabled"])
             self.pause_btn.configure(text=t("gui.pause"))
         else:
             self.shared_entry.state(["!disabled"])

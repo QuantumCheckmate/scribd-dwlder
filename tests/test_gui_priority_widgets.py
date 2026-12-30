@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
@@ -122,6 +123,10 @@ def _check_priority(directory):
         root.update()
         with mock.patch.object(app, "_worker") as worker:
             app.start_download(queued_only=True)
+            deadline = time.monotonic() + 5
+            while app.worker is None and time.monotonic() < deadline:
+                app._dispatch_events()
+                time.sleep(0.005)
             assert app.worker is not None
             app.worker.join(timeout=5)
             assert not app.worker.is_alive()

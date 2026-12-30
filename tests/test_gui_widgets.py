@@ -16,6 +16,16 @@ from scribd_dwlder.gui import application as gui
 from scribd_dwlder.models import BatchDownloadItem
 
 
+def _await_download_worker(app, ready=lambda: True):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if app.worker is not None and ready():
+            return app.worker
+        app._dispatch_events()
+        time.sleep(0.005)
+    raise AssertionError("Download worker did not start after checking its folders")
+
+
 def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
     config = tmp_path / "settings.json"
     config.write_text('{"theme": [], "advanced": {"workers": 4}}', encoding="utf-8")
@@ -281,9 +291,12 @@ def _check_troubleshooting(directory):
         app.render_timeout_var.set("17")
         with mock.patch("scribd_dwlder.gui.controller.threading.Thread") as thread:
             app.start_download()
+            check = thread.call_args.kwargs
+            app.timeout_var.set("22")
+            check["target"](*check["args"])
+            app._dispatch_events()
         active = thread.call_args.kwargs["args"][2]
         assert (active.retries, active.timeout, active.render_timeout) == (2, 9, 17)
-        app.timeout_var.set("22")
         assert active.timeout == 9
         assert app._collect_settings()["advanced"]["timeout"] == 22
         assert app.item_cancel_events[1].is_set() is False
@@ -1358,14 +1371,14 @@ def _check_display_matrix(directory, dpi):
                     # window. Establish focus in the mapped client, then check
                     # that both Settings transitions preserve it.
                     tree.focus_force()
-                    root.update()
+                    _settle_workspace_layout(root, tree)
                     case = (language, theme, dpi, root.winfo_width(), root.winfo_height())
                     normal = _measure_display(app, case)
                     app._toggle_advanced()
-                    root.update()
+                    _settle_workspace_layout(root, tree)
                     advanced = _measure_display(app, case)
                     app._toggle_advanced()
-                    root.update()
+                    _settle_workspace_layout(root, tree)
                     restored = _measure_display(app, case)
                     assert restored == normal, (case, normal, restored)
                     print(*case, normal, advanced, flush=True)
@@ -1615,6 +1628,7 @@ def _check_start_scope(app, root):
             with mock.patch.object(gui.messagebox, "showwarning"):
                 app.start_download()
             start.assert_not_called()
+            _settle_workspace_layout(root, app.queued_only_btn)
             assert app.queued_only_btn.winfo_ismapped()
             app.queued_only_btn.invoke()
             app.download_selected_btn.invoke()
@@ -1744,8 +1758,7 @@ def _check_recovery_session(directory, stage):
             with mock.patch("scribd_dwlder.core.download_document", return_value=result) as fetch:
                 app._quiet_completion()
                 app._retry_failed()
-                worker = app.worker
-                assert worker is not None
+                worker = _await_download_worker(app)
                 worker.join(10)
                 assert not worker.is_alive()
                 app._dispatch_events()
@@ -1901,8 +1914,7 @@ def _check_download_lifecycle(directory):
             app.links_text.insert("1.0", "111\n222\n333\n444\n444\nfix me")
             root.update()
             app.download_btn.invoke()
-            worker = app.worker
-            assert worker and started.wait(10)
+            worker = _await_download_worker(app, started.is_set)
             app.start_download()
             assert worker is app.worker
             app._dispatch_events()
@@ -1928,8 +1940,7 @@ def _check_download_lifecycle(directory):
             app._dispatch_events()
             assert float(app.progress["value"]) == 100
             app.retry_failed_btn.invoke()
-            worker = app.worker
-            assert worker and retrying.wait(10)
+            worker = _await_download_worker(app, retrying.is_set)
             app.queue.put(ItemProgressEvent(old_run, 1, 99, "late"))
             app._dispatch_events()
             assert app.tasks[0].progress == 25

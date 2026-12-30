@@ -65,6 +65,7 @@ class DetailsWindow:
     def _can_repair(self):
         return (self.app.task_by_id.get(self.task.id) is self.task
                 and self.task.status == "Failed" and not self.app._closing
+                and not (getattr(self.app, "_destination_launch", None) and self.task.id in self.app.run_task_ids)
                 and self.task.id not in self.app.item_cancel_events)
 
     def _edit_link(self):

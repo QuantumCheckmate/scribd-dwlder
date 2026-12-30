@@ -565,6 +565,8 @@ TRANSLATIONS = {
         "The destination for document #{id} is not a folder:\n{path}"
     ),
     "gui.preparing": "Preparing {count} document(s)…",
+    "gui.d08.checking_destinations": "Checking download folders…",
+    "gui.d08.destination_check_cancelled": "Folder check cancelled. Downloads did not start.",
     "gui.starting_log": (
         "Starting {count} download(s) to {folder} "
         "(up to {parallel} at a time)…"

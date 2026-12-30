@@ -13,6 +13,7 @@ from .models import DownloadError
 from .parsing import normalize_scribd_url
 
 if TYPE_CHECKING:
+    from .gui.destination_validation import DestinationFailure, ValidatedDestinations
     from .gui.merge_model import MergePreview
     from .models import BatchDownloadItem, BatchDownloadSummary
     from .pdf_sequence import PdfSequenceResult
@@ -375,6 +376,11 @@ class BatchErrorEvent(BatchEvent):
 
 
 @dataclass(frozen=True)
+class DestinationCheckedEvent(BatchEvent):
+    result: ValidatedDestinations | DestinationFailure
+
+
+@dataclass(frozen=True)
 class PdfOperationEvent:
     """Base class for events emitted by one asynchronous PDF operation."""
 
@@ -404,6 +410,7 @@ BatchWorkerEvent = (
     | BatchDoneEvent
     | BatchCancelledEvent
     | BatchErrorEvent
+    | DestinationCheckedEvent
 )
 PdfWorkerEvent = PdfOperationDoneEvent | PdfOperationErrorEvent
 WorkerEvent = BatchWorkerEvent | PdfWorkerEvent

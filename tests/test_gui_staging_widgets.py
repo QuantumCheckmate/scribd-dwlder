@@ -148,7 +148,7 @@ def _begin(app, root, submissions, *, keep_waiting=False):
         app.download_selected_btn.invoke()
     else:
         app.download_btn.invoke()
-    run_id, items, cancel, pause = submissions.get(timeout=5)
+    run_id, items, cancel, pause = _wait_for_submission(root, submissions)
     assert app.busy
     assert tuple(app.run_task_ids) == tuple(item[0] for item in items)
     assert app.queue_staging.locked_ids == set(app.run_task_ids)
@@ -189,7 +189,7 @@ def _wait_for_submission(root, submissions):
             return submissions.get_nowait()
         except queue.Empty:
             time.sleep(0.01)
-    raise AssertionError("The opted-in next batch never started")
+    raise AssertionError("The download worker never started")
 
 
 def _observe_nested_modal(app, root, submissions, observed):

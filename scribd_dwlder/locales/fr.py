@@ -610,6 +610,8 @@ TRANSLATIONS = {
         "La destination du document #{id} n’est pas un dossier :\n{path}"
     ),
     "gui.preparing": "Préparation de {count} document(s)…",
+    "gui.d08.checking_destinations": "Vérification des dossiers de téléchargement…",
+    "gui.d08.destination_check_cancelled": "Vérification annulée. Les téléchargements n’ont pas démarré.",
     "gui.starting_log": (
         "Démarrage de {count} téléchargement(s) vers {folder} "
         "({parallel} au maximum à la fois)…"

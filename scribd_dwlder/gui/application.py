@@ -47,7 +47,7 @@ from ..models import APP_NAME, DownloadError, DownloadOptions
 from ..parsing import extract_scribd_links, review_links
 from .activity import ActivityHistory, redact_activity
 from .bulk_name_dialog import BulkNameDialog
-from .controller import QueueController
+from .controller import DestinationLaunch, QueueController
 from .details import DetailsWindow
 from .presentation import QueueView, document_label
 from .queue_actions import QueueMove, reorder_queue
@@ -120,6 +120,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.last_pdf: Path | None = None
         self.busy = False
         self._run_id = 0
+        self._destination_launch: DestinationLaunch | None = None
         self._closing = False
         self._confirming_close = False
         self._finishing_close = False
@@ -1470,19 +1471,28 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         )
         return False
 
+    def _poll_destinations_soon(self) -> None:
+        # A local folder check often completes before the periodic worker poll.
+        # Only shorten an existing timer. A poll already dispatching events
+        # will schedule the next one when it returns from any nested dialogs.
+        if self._poll_after_id is not None:
+            self.root.after_cancel(self._poll_after_id)
+            self._poll_after_id = self.root.after(15, self._poll_queue)
+
     def _poll_queue(self) -> None:
         """Only the window owns the timer, including after nested modal loops."""
         if getattr(self, "_destroyed", False):
             return
+        self._poll_after_id = None
         try:
             self._dispatch_events()
             if not getattr(self, "_destroyed", False):
                 self._poll_settings_snapshots()
         finally:
-            self._poll_after_id = None
             try:
                 if not getattr(self, "_destroyed", False) and self.root.winfo_exists():
-                    self._poll_after_id = self.root.after(80, self._poll_queue)
+                    interval = 15 if getattr(self, "_destination_launch", None) else 80
+                    self._poll_after_id = self.root.after(interval, self._poll_queue)
             except (tk.TclError, AttributeError):
                 pass
 
@@ -1516,7 +1526,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         if (self._closing or getattr(self, "_confirming_close", False)
                 or getattr(self, "_destroyed", False)):
             return
-        if self.busy:
+        if self.busy and getattr(self, "_destination_launch", None) is None:
             # Tk runs a nested event loop during the modal dialog.
             run_id = self._run_id
             self._confirming_close = True

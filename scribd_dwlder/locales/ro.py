@@ -610,6 +610,8 @@ TRANSLATIONS = {
         "Destinația pentru documentul #{id} nu este un dosar:\n{path}"
     ),
     "gui.preparing": "Se pregătesc {count} documente…",
+    "gui.d08.checking_destinations": "Se verifică folderele de descărcare…",
+    "gui.d08.destination_check_cancelled": "Verificarea folderelor a fost anulată. Descărcările nu au început.",
     "gui.starting_log": (
         "Se încep {count} descărcări în {folder} "
         "(cel mult {parallel} simultan)…"

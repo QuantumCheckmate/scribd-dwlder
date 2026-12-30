@@ -123,6 +123,11 @@ flowchart TD
   One-time start consent applies only to that run's staged rows. Cancellation,
   a failed or paused finish, and shutdown take precedence. Completion dialogs
   and serialized PDF operations finish before a staged start is taken.
+- A destination worker checks the frozen folder inputs before launch. The Tk
+  thread applies canonical paths only for the outstanding run ID, then starts
+  the download worker. Cancellation or close retires that request without
+  waiting for a blocked filesystem call. Per-destination validation and output
+  reservation during the download remain authoritative.
 - Missing is a persistent, non-runnable state. A missing file retains its last
   path and metadata until explicit recovery. Locate validates on the serialized
   PDF thread and returns page and byte counts with the task ID. PDF failures

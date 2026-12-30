@@ -121,7 +121,9 @@ def _gui(directory, downloads, records=(), *, theme="dark"):
               mock.patch.object(gui.messagebox, "askyesno", return_value=True)):
             app = gui.ScribdDownloaderGUI(root)
             root.geometry("1000x710+0+0")
-            root.update()
+            # Only startup layout must settle here. Full event pumping occurs
+            # in the scenario waits. An unbounded startup drain can stall on Aqua.
+            root.update_idletasks()
             try:
                 yield app, root, config
                 assert not callbacks, callbacks

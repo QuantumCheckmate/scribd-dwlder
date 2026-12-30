@@ -4,6 +4,7 @@ import queue
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -11,6 +12,8 @@ from scribd_dwlder import gui_state
 from scribd_dwlder.core import DownloadError, DownloadOptions
 from scribd_dwlder.gui import application as gui
 from scribd_dwlder.gui import controller
+from scribd_dwlder.gui.destination_validation import DestinationFailure
+from scribd_dwlder.gui_staging import QueueStaging
 from scribd_dwlder.models import BatchDownloadItem, BatchDownloadSummary, DownloadResult
 
 
@@ -35,6 +38,9 @@ class ThreadHarness:
         self.target = kwargs.get("target")
         self.start = mock.Mock()
         type(self).created.append(self)
+
+    def run_target(self):
+        return self.target(*self.kwargs.get("args", ()), **self.kwargs.get("kwargs", {}))
 
 
 class GuiReliabilityTests(unittest.TestCase):
@@ -508,37 +514,138 @@ class GuiReliabilityTests(unittest.TestCase):
         self.assertEqual(app.tasks[-1].id, 501)
         self.assertEqual(app.tree.insert.call_count, 501)
 
-    def test_custom_only_run_does_not_validate_shared_folder(self) -> None:
+    def make_destination_gui(self, shared_folder, *tasks):
         app = self.make_gui()
+        app.tasks = list(tasks)
+        app.queue_staging = QueueStaging(app.queue_state)
+        app._destination_launch = None
+        app.shared_folder_var = Variable(str(shared_folder))
+        app._set_busy = mock.Mock(side_effect=lambda busy: setattr(app, "busy", busy))
+        app._advanced_options = mock.Mock(return_value=DownloadOptions(max_parallel=1))
+        app._refresh_task_row = mock.Mock()
+        app._show_processed = mock.Mock()
+        app._set_status_key = mock.Mock()
+        app._append_log_key = mock.Mock()
+        app._queue_state_changed = mock.Mock()
+        return app
+
+    def test_custom_only_run_does_not_validate_shared_folder(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
+            shared = Path(temp_dir) / "missing" / "shared"
             task = gui_state.QueueTask(
                 id=1,
                 url="https://www.scribd.com/document/123",
                 custom_dir=temp_dir,
             )
-            app.shared_folder_var = Variable(str(Path(temp_dir) / "missing" / "shared"))
-            app._refresh_task_row = mock.Mock()
-            app._set_busy = mock.Mock()
-            app._clear_log = mock.Mock()
-            app._advanced_options = mock.Mock(
-                return_value=DownloadOptions(max_parallel=1)
-            )
-            app._set_progress = mock.Mock()
-            app._set_status_key = mock.Mock()
-            app._append_log_key = mock.Mock()
+            app = self.make_destination_gui(shared, task)
 
             with mock.patch.object(controller.threading, "Thread", ThreadHarness):
                 app._start_tasks([task])
                 app._start_tasks([task])
+                self.assertEqual(len(ThreadHarness.created), 1)
+                check = ThreadHarness.created[0]
+                check.start.assert_called_once_with()
+                check.run_target()
+                checked = app.queue.get_nowait()
+                self.assertIsInstance(checked, gui_state.DestinationCheckedEvent)
+                self.assertEqual(checked.run_id, app._run_id)
+                self.assertEqual(len(ThreadHarness.created), 1)
+                app.queue.put(checked)
+                app.queue.put(checked)
+                app._dispatch_events()
 
             app.shared_folder_var.set.assert_not_called()
-            self.assertEqual(app._run_id, 2)
+            self.assertEqual(app._run_id, 1)
+            self.assertIsNone(app._destination_launch)
             self.assertEqual(len(ThreadHarness.created), 2)
-            self.assertEqual(ThreadHarness.created[0].kwargs["args"][-1], 1)
-            self.assertEqual(ThreadHarness.created[1].kwargs["args"][-1], 2)
-            self.assertTrue(
-                all(not Path(worker.kwargs["args"][1]).exists() for worker in ThreadHarness.created)
-            )
+            worker = ThreadHarness.created[1]
+            worker.start.assert_called_once_with()
+            items, folder, *_rest, run_id = worker.kwargs["args"]
+            self.assertEqual(items, [(task.id, task.url, str(Path(temp_dir).resolve()), None)])
+            self.assertEqual((folder, run_id), (str(shared), app._run_id))
+            self.assertFalse(shared.parent.exists())
+            app._queue_state_changed.assert_called_once_with()
+
+    def test_cancelled_destination_result_cannot_mutate_or_start_a_new_run(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            failed = gui_state.QueueTask(42, "123", status="Failed", progress=46, error="retry me")
+            pending = gui_state.QueueTask(3, "456", custom_name="queued")
+            app = self.make_destination_gui(folder / "old", failed, pending)
+            before = [replace(task) for task in app.tasks]
+
+            with (mock.patch.object(controller.threading, "Thread", ThreadHarness),
+                  mock.patch.object(controller.messagebox, "showerror") as error):
+                app._start_tasks(app.tasks)
+                old_run = app._run_id
+                old_cancel = app.cancel_event
+                ThreadHarness.created[0].run_target()
+                stale_result = app.queue.get_nowait()
+                self.assertIsInstance(stale_result, gui_state.DestinationCheckedEvent)
+                self.assertEqual(app.tasks, before)
+                self.assertEqual(app.queue_staging.locked_ids, {42, 3})
+                app.cancel_download()
+                self.assertTrue(old_cancel.is_set())
+                self.assertFalse(app.busy)
+                self.assertIsNone(app._destination_launch)
+                self.assertFalse(app.queue_staging.locked_ids)
+                self.assertEqual(app.tasks, before)
+
+                app.shared_folder_var.set(str(folder / "next"))
+                app._start_tasks(app.tasks)
+                current = app._destination_launch
+                self.assertGreater(app._run_id, old_run)
+                app.queue.put(stale_result)
+                app.queue.put(gui_state.DestinationCheckedEvent(
+                    old_run, DestinationFailure("gui.shared_folder_error", str(folder / "old"), None, "stale"),
+                ))
+                app.queue.put(gui_state.ItemProgressEvent(app._run_id, 42, 99, "before download"))
+                app._dispatch_events()
+                self.assertIs(app._destination_launch, current)
+                self.assertTrue(app.busy)
+                self.assertEqual(app.tasks, before)
+                self.assertEqual(app.shared_folder_var.get(), str(folder / "next"))
+                self.assertEqual(len(ThreadHarness.created), 2)
+                app._queue_state_changed.assert_not_called()
+                error.assert_not_called()
+
+                ThreadHarness.created[1].run_target()
+                app._dispatch_events()
+            self.assertIsNone(app._destination_launch)
+            self.assertEqual(len(ThreadHarness.created), 3)
+            self.assertEqual(ThreadHarness.created[-1].kwargs["args"][-1], app._run_id)
+            self.assertEqual((failed.status, failed.progress, failed.error), ("Pending", 0, None))
+
+    def test_destination_failure_clears_busy_without_applying_partial_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            blocked = folder / "file-not-folder"
+            blocked.write_text("untouched", encoding="utf-8")
+            raw_shared = folder / "staging" / ".." / "shared"
+            first = gui_state.QueueTask(9, "123", status="Cancelled", progress=35)
+            failed = gui_state.QueueTask(4, "456", custom_dir=str(blocked), status="Failed", error="keep")
+            app = self.make_destination_gui(raw_shared, first, failed)
+            before = [replace(task) for task in app.tasks]
+
+            with (mock.patch.object(controller.threading, "Thread", ThreadHarness),
+                  mock.patch.object(controller.messagebox, "showerror") as error):
+                app._start_tasks(app.tasks)
+                ThreadHarness.created[0].run_target()
+                app._dispatch_events()
+
+            self.assertFalse(app.busy)
+            self.assertIsNone(app._destination_launch)
+            self.assertFalse(app.run_task_ids)
+            self.assertFalse(app.queue_staging.locked_ids)
+            self.assertEqual(len(ThreadHarness.created), 1)
+            self.assertEqual(app.tasks, before)
+            app.shared_folder_var.set.assert_not_called()
+            app._queue_state_changed.assert_not_called()
+            self.assertEqual(blocked.read_text(encoding="utf-8"), "untouched")
+            error.assert_called_once()
+            self.assertIn(str(blocked), error.call_args.args[1])
+            self.assertEqual(app._set_status_key.call_args.args[0], "gui.custom_folder_error")
+            self.assertEqual(app._set_status_key.call_args.kwargs["id"], failed.id)
 
     def test_close_waits_for_async_pdf_operation(self) -> None:
         app = self.make_gui()
