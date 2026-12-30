@@ -165,7 +165,9 @@ def _next_download(app, root, downloads, expected):
 
 def _add(app, root, *ids):
     app.links_text.insert("end", "\n".join(ids))
-    _pump_events(root)
+    # This fixture inserts text programmatically. Deliver its draft update
+    # before invoking Add, even when Aqua still has startup events queued.
+    app._draft_changed(None)
     assert app.add_btn.instate(["!disabled"])
     app.add_btn.invoke()
     _pump_events(root)
