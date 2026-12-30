@@ -158,6 +158,7 @@ class PdfActionsDialog(simpledialog.Dialog):
         self._editing: int | None = None
         self._loading = False
         self._validated: PdfActionsConfig | None = None
+        self._write_traces: list[tuple[tk.Variable, str]] = []
         super().__init__(parent, translate("gui.d07.title"))
 
     def _apply_dialog_theme(self, master: tk.Frame) -> str:
@@ -285,9 +286,10 @@ class PdfActionsDialog(simpledialog.Dialog):
         self._feedback = ttk.Label(master, style=label_style, wraplength=610, justify="left")
         self._feedback.grid(row=6, column=0, sticky="ew", pady=(5, 0))
 
-        self._pages.trace_add("write", self._edit)
-        self._target.trace_add("write", self._edit)
-        self._merge_path.trace_add("write", self._refresh)
+        for variable, callback in (
+            (self._pages, self._edit), (self._target, self._edit), (self._merge_path, self._refresh),
+        ):
+            self._write_traces.append((variable, variable.trace_add("write", callback)))
         if self._rows:
             first = str(self._rows[0].source.row_id)
             self._tree.selection_set(first)
@@ -416,6 +418,22 @@ class PdfActionsDialog(simpledialog.Dialog):
 
     def apply(self) -> None:
         self.result = self._validated
+
+    def destroy(self) -> None:
+        # Variable traces are registered on the interpreter and survive widget destruction.
+        for variable, trace in self._write_traces:
+            variable.trace_remove("write", trace)
+        self._write_traces.clear()
+        super().destroy()
+
+        # Retained widgets point back to this dialog through their masters.
+        # Release those references and the variables on the Tk thread.
+        for name in (
+            "_container", "_tree", "_up", "_down", "_include_check", "_range_entry", "_target_entry",
+            "_target_browse", "_merge_entry", "_merge_browse", "_feedback", "_confirm",
+            "_included", "_pages", "_target", "_merge", "_merge_path", "_policy",
+        ):
+            self.__dict__.pop(name, None)
 
 
 def configure_pdf_actions(

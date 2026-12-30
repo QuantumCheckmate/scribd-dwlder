@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from string import Formatter
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
@@ -176,6 +177,55 @@ def test_duplicate_row_ids_are_rejected_before_opening_a_window():
         with pytest.raises(ValueError, match="unique"):
             PdfActionsDialog(object(), (PdfActionSource(1, "First"), PdfActionSource(1, "Second")))
         open_window.assert_not_called()
+
+
+def test_destroy_removes_traces_and_releases_dialog_controls(monkeypatch):
+    widgets, variables = [], []
+
+    def make_widget(master, **_options):
+        widget = Mock(master=master)
+        widgets.append(widget)
+        return widget
+
+    def make_variable(_master, **_options):
+        variable = Mock()
+        variable.trace_add.return_value = f"trace{len(variables)}"
+        variables.append(variable)
+        return variable
+
+    widget_types = ("Button", "Checkbutton", "Entry", "Frame", "Label", "LabelFrame", "Radiobutton",
+                    "Scrollbar", "Treeview")
+    monkeypatch.setattr(dialog, "ttk", SimpleNamespace(**dict.fromkeys(widget_types, make_widget)))
+    monkeypatch.setattr(dialog.tk, "BooleanVar", make_variable)
+    monkeypatch.setattr(dialog.tk, "StringVar", make_variable)
+    monkeypatch.setattr(dialog.simpledialog.Dialog, "__init__", lambda *_args: None)
+    monkeypatch.setattr(PdfActionsDialog, "_apply_dialog_theme", lambda *_args: "")
+    for method in ("bind", "_select", "_refresh"):
+        monkeypatch.setattr(PdfActionsDialog, method, lambda *_args: None)
+
+    window = PdfActionsDialog(object(), ())
+    window.body(make_widget(window))
+    window.buttonbox()
+    traced = ((window._pages, window._edit), (window._target, window._edit),
+              (window._merge_path, window._refresh))
+    config = PdfActionsConfig((PdfActionSelection(1),), None, PartialOutputPolicy.STOP)
+    window._validated = config
+    window.apply()
+
+    def destroy_widgets(closed):
+        for variable, callback in traced:
+            variable.trace_add.assert_called_once_with("write", callback)
+            variable.trace_remove.assert_called_once_with("write", variable.trace_add.return_value)
+        assert closed._tree.master.master.master is closed
+
+    monkeypatch.setattr(dialog.simpledialog.Dialog, "destroy", destroy_widgets)
+    window.destroy()
+
+    # A caller may still hold the modal while reading its plain Python result.
+    assert window.result is config
+    assert not window._write_traces
+    control_ids = {id(control) for control in (*widgets, *variables)}
+    assert all(id(value) not in control_ids for value in vars(window).values())
 
 
 @pytest.mark.parametrize("name", THEMES)
