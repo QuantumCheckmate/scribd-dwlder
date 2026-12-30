@@ -75,20 +75,21 @@ def _menu_command(menu, label):
 
 def _check_priority(directory):
     with _offline_app(directory) as (app, root, _, settings):
+        # Use a title term that cannot collide with pytest's numbered path.
         rows = (
             QueueTask(40, "93140"),
-            QueueTask(20, "81120"),
+            QueueTask(20, "https://scribd.com/doc/81120/Fixture-Visible"),
             QueueTask(70, "93170"),
-            QueueTask(10, "81110"),
-            QueueTask(60, "81160"),
-            QueueTask(90, "81190", status="Cancelled"),
+            QueueTask(10, "https://scribd.com/doc/81110/Fixture-Visible"),
+            QueueTask(60, "https://scribd.com/doc/81160/Fixture-Visible"),
+            QueueTask(90, "https://scribd.com/doc/81190/Fixture-Visible", status="Cancelled"),
             QueueTask(50, "93150", status="Failed"),
         )
         _add_rows(app, root, *rows)
         tree = app.tree
         tree.selection_set("70", "10", "90", "20")
         tree.focus("10")
-        app.queue_search_var.set("811")
+        app.queue_search_var.set("fixture visible")
         root.update()
         assert tree.get_children() == ("20", "10", "60", "90")
         assert set(tree.selection()) == {"20", "10", "90"}
@@ -119,7 +120,7 @@ def _check_priority(directory):
         saved = json.loads(settings.read_text(encoding="utf-8"))
         assert [row["id"] for row in saved["queue"]] == [20, 10, 40, 70, 60, 90, 50]
 
-        app.queue_search_var.set("811")
+        app.queue_search_var.set("fixture visible")
         root.update()
         with mock.patch.object(app, "_worker") as worker:
             app.start_download(queued_only=True)
@@ -144,7 +145,8 @@ def _check_bulk_names(directory):
         existing = shared / "Duplicate.pdf"
         existing.write_bytes(b"existing output")
         first = QueueTask(12, "https://scribd.com/doc/81230/%C3%89tude-%E6%BC%A2", custom_name="Before A")
-        hidden = QueueTask(32, "92919", custom_name="Hidden")
+        # Queue search includes output folders. Keep pytest's numbered path out of this row.
+        hidden = QueueTask(32, "92919", custom_dir="hidden-output", custom_name="Hidden")
         second = QueueTask(5, "81550", custom_name="Before B")
         other = QueueTask(19, "81777", custom_name="Unselected")
         _add_rows(app, root, first, hidden, second, other)

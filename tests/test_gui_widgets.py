@@ -1755,10 +1755,20 @@ def _check_recovery_session(directory, stage):
             assert missing.status == "Done" and missing.result_path == moved
             app.queue_state.correct_failed_link(failed, "789")
             result = DownloadResult(moved, "Recovery fixture", 1, 0.1, 0, 1)
-            with mock.patch("scribd_dwlder.core.download_document", return_value=result) as fetch:
-                app._quiet_completion()
-                app._retry_failed()
-                worker = _await_download_worker(app)
+            release = threading.Event()
+
+            def download(*_args, **_kwargs):
+                # One dispatch can both start and finalize a fast worker.
+                assert release.wait(10)
+                return result
+
+            with mock.patch("scribd_dwlder.core.download_document", side_effect=download) as fetch:
+                try:
+                    app._quiet_completion()
+                    app._retry_failed()
+                    worker = _await_download_worker(app)
+                finally:
+                    release.set()
                 worker.join(10)
                 assert not worker.is_alive()
                 app._dispatch_events()

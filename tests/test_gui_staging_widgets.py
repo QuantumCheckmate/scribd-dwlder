@@ -369,6 +369,13 @@ def _check_close(directory):
         app._on_close()
         assert app._closing and not app._destroyed and run[2].is_set()
         _finish(app, directory, run, "cancelled")
+        # A debounced save may already be in flight. The Tk poll must consume
+        # its completion before close can persist the cancelled and staged rows.
+        deadline = time.monotonic() + 5
+        while app._closing and not app._destroyed and time.monotonic() < deadline:
+            root.update()
+            if not app._destroyed:
+                time.sleep(0.01)
         assert app._destroyed and submissions.empty()
         records = json.loads(settings.read_text(encoding="utf-8"))["queue"]
         assert [row["id"] for row in records[2:]] == staged_ids
