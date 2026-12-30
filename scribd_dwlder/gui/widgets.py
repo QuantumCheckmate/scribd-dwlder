@@ -79,6 +79,9 @@ class WidgetMixin:
         self.queue_search_label.configure(text=t("gui.queue_search"))
         self.queue_filter_label.configure(text=t("gui.queue_filter_status"))
         self.clear_queue_filter_btn.configure(text=t("gui.queue_filter_clear"))
+        self.queue_transfer_btn.configure(text=t("gui.transfer_menu"))
+        self.queue_transfer_menu.entryconfigure(0, label=t("gui.transfer_import"))
+        self.queue_transfer_menu.entryconfigure(1, label=t("gui.transfer_export"))
         self.queue_filter.configure(values=tuple(t(f"gui.queue_filter_{mode}") for mode in QUEUE_FILTERS))
         self.queue_filter.current(QUEUE_FILTERS.index(self._queue_filter_mode))
         self.tree.heading("link", text=t("gui.col_link"))
@@ -107,6 +110,7 @@ class WidgetMixin:
         self.clipboard_check.configure(text=t("gui.clipboard_suggestions"))
         self.remember_queue_check.configure(text=t("gui.remember_queue"))
         self.clear_history_btn.configure(text=t("gui.clear_history"))
+        self.retry_queue_privacy_btn.configure(text=t("gui.queue_privacy_retry"))
         self.quiet_completion_btn.configure(text=t("gui.quiet_completion"))
         self.privacy_help_label.configure(text=t("gui.privacy_help"))
         self.summary_label.configure(text=t("gui.batch_summary"))
@@ -540,6 +544,13 @@ class WidgetMixin:
         self.clear_history_btn = ttk.Button(privacy_controls, command=self._clear_saved_history)
         self.privacy_help_label = self._make_label(privacy, "", "card_muted", justify="left", anchor="w")
         self.privacy_help_label.pack(fill="x", pady=(3, 0))
+        self._queue_privacy_frame = self._card_frame(privacy)
+        self._queue_privacy_label = self._make_label(
+            self._queue_privacy_frame, "", "card_muted", justify="left", anchor="w",
+        )
+        self._queue_privacy_label.pack(fill="x")
+        self.retry_queue_privacy_btn = ttk.Button(self._queue_privacy_frame, command=self._retry_queue_privacy)
+        self._queue_privacy_display = None
         self.advanced_frame.grid_remove()
 
         queue_filter_bar = self._card_frame(queue_body)
@@ -560,7 +571,15 @@ class WidgetMixin:
         self._queue_visible_ids: set[str] = set()
         self.clear_queue_filter_btn = ttk.Button(queue_filter_bar, command=self._clear_queue_filter)
         self.queue_visible_label = self._make_label(queue_filter_bar, "", "card_muted")
-        queue_filter_controls = (search_group, filter_group, self.clear_queue_filter_btn, self.queue_visible_label)
+        self.queue_transfer_btn = ttk.Menubutton(queue_filter_bar, takefocus=True)
+        self.queue_transfer_menu = tk.Menu(self.queue_transfer_btn, tearoff=0)
+        self.queue_transfer_menu.add_command(command=commands._import_queue)
+        self.queue_transfer_menu.add_command(command=commands._export_queue)
+        self.queue_transfer_btn.configure(menu=self.queue_transfer_menu)
+        queue_filter_controls = (
+            search_group, filter_group, self.clear_queue_filter_btn, self.queue_visible_label,
+            self.queue_transfer_btn,
+        )
         self.queue_search_entry.bind("<Escape>", self._clear_queue_filter)
         self.root.bind("<Control-f>", self._focus_queue_search, add="+")
         if sys.platform == "darwin":
@@ -855,6 +874,7 @@ class WidgetMixin:
             flow_controls(privacy_controls, (self.clipboard_check, self.remember_queue_check, self.clear_history_btn),
                           body_width)
             self.privacy_help_label.configure(wraplength=max(200, body_width - 10))
+            self._queue_privacy_label.configure(wraplength=max(200, body_width - 10))
             self.batch_outcome_label.configure(wraplength=max(200, body_width - 24))
             wrap_controls(self._visible_outcome_buttons(), body_width - 24)
             self.links_hint_label.configure(wraplength=max(200, body_width - 8))
@@ -1528,9 +1548,36 @@ class WidgetMixin:
         set_enabled(self.restart_cancelled_btn, idle and not errors and cancelled > 0)
         set_enabled(self.remove_finished_btn, idle and finished > 0)
         set_enabled(self.accept_clipboard_btn, idle)
-        set_enabled(self.clear_history_btn, idle)
+        clearing_history = self._history_clear_pending or self._history_clear_active
+        set_enabled(self.clear_history_btn, idle and not clearing_history)
+        self.remember_queue_check.configure(state="disabled" if clearing_history or self._closing else "normal")
+        self._update_queue_privacy()
+        set_enabled(self.queue_transfer_btn, can_edit)
+        self.queue_transfer_menu.entryconfigure(1, state="normal" if can_edit and total else "disabled")
         self._update_batch_outcome()
         self._update_footer_buttons()
+        self._schedule_layout()
+
+    def _update_queue_privacy(self) -> None:
+        key = self._queue_privacy_status_key()
+        text = t(key) if key else ""
+        retry = key in ("gui.queue_privacy_conflict", "gui.queue_privacy_failed")
+        enabled = not (self.busy or self._pdf_operation_busy or self._closing
+                       or self._history_clear_pending or self._history_clear_active)
+        display = (text, retry, enabled)
+        if display == self._queue_privacy_display:
+            return
+        self._queue_privacy_display = display
+        if text:
+            self._queue_privacy_label.configure(text=text)
+            self._queue_privacy_frame.pack(fill="x", pady=(3, 0))
+        else:
+            self._queue_privacy_frame.pack_forget()
+        if retry:
+            self.retry_queue_privacy_btn.pack(anchor="w", pady=(3, 0))
+            self.retry_queue_privacy_btn.configure(state="normal" if enabled else "disabled")
+        else:
+            self.retry_queue_privacy_btn.pack_forget()
         self._schedule_layout()
 
     def _update_activity_export_buttons(self) -> None:

@@ -14,7 +14,20 @@ from tkinter import filedialog, messagebox, simpledialog
 
 from .. import settings as settings_store
 from ..browser import find_browser
-from ..filesystem import default_download_dir, sanitize_filename
+from ..filesystem import (
+    _cleanup_owned_temp,
+    _create_sibling_temp,
+    _paths_alias,
+    default_download_dir,
+    sanitize_filename,
+)
+from ..gui_queue_transfer import (
+    MAX_QUEUE_TRANSFER_BYTES,
+    QueueTransferError,
+    decode_queue_transfer,
+    encode_queue_transfer,
+    preview_queue_transfer,
+)
 from ..gui_staging import QueueStaging
 from ..gui_state import (
     BatchOutcome,
@@ -38,6 +51,14 @@ from .controller import QueueController
 from .details import DetailsWindow
 from .presentation import QueueView
 from .queue_actions import QueueMove, reorder_queue
+from .queue_transfer_dialog import QueueTransferDialog
+from .settings_autosave import (
+    SettingsAutosave,
+    SettingsSaveFailure,
+    SettingsWriteOutcome,
+    SettingsWriteRequest,
+)
+from .settings_autosave import write_settings as write_settings_snapshot
 from .themes import DEFAULT_THEME, THEMES, ThemeMixin
 from .widgets import DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, WidgetMixin
 
@@ -123,6 +144,17 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._saved_settings, self._settings_revision = (
             settings_store.load_settings_with_revision()
         )
+        self._settings_results: queue.SimpleQueue[tuple[SettingsWriteRequest, SettingsWriteOutcome]] = (
+            queue.SimpleQueue()
+        )
+        self._settings_autosave = SettingsAutosave(
+            collect=self._collect_settings, schedule=root.after, cancel=root.after_cancel,
+            submit=self._submit_settings_snapshot, revision=self._settings_revision,
+        )
+        self._history_clear_pending = False
+        self._history_clear_active = False
+        self._queue_scrub_saved = True
+        self._autosave_error_key: str | None = None
         saved_theme = self._saved_settings.get("theme")
         self.theme_name = (
             saved_theme if isinstance(saved_theme, str) and saved_theme in THEMES else DEFAULT_THEME
@@ -218,6 +250,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             getattr(self, name).trace_add("write", self._performance_changed)
         self.browser_var.trace_add("write", self._browser_edited)
         self.shared_folder_var.trace_add("write", self._shared_folder_changed)
+        self.remember_queue_var.trace_add("write", self._queue_retention_changed)
         self._apply_theme()
         self._retranslate()
         if self.remember_queue_var.get():
@@ -260,6 +293,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         if self.queue_search_var.get().strip():
             self._refresh_queue_filter()
         self._refresh_details()
+        self._queue_state_changed()
 
     def _prefill_from_clipboard(self) -> None:
         if not self.clipboard_var.get():
@@ -294,22 +328,126 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._translate_summary_preference()
 
     def _clear_saved_history(self) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if (self.busy or self._pdf_operation_busy or self._closing or self._destroyed
+                or self._history_clear_pending or self._history_clear_active):
             return
         if not messagebox.askyesno(APP_NAME, t("gui.clear_history_confirm"), parent=self.root):
             return
-        if self.busy or self._pdf_operation_busy or self._closing:
+        if self.busy or self._pdf_operation_busy or self._closing or self._destroyed:
             return
-        previous = self.remember_queue_var.get()
-        self.remember_queue_var.set(False)
-        if not self._save_settings():
-            self.remember_queue_var.set(previous)
+        self._history_clear_pending = True
+        if self._settings_autosave.in_flight is not None:
+            self._settings_autosave.begin_sync()
+        self._finish_clear_saved_history()
+        if not self._destroyed:
+            self._update_queue_controls()
+
+    def _finish_clear_saved_history(self) -> None:
+        if not self._history_clear_pending or self._settings_autosave.in_flight is not None:
             return
-        self._clear_log()
-        self._last_removal = None
-        self._batch_outcome = None
-        self._set_status_key("gui.history_cleared")
+        self._history_clear_pending = False
+        self._history_clear_active = True
+        try:
+            previous = self.remember_queue_var.get()
+            self.remember_queue_var.set(False)
+            if self._save_settings():
+                self._clear_log()
+                self._last_removal = None
+                self._batch_outcome = None
+                self._set_status_key("gui.history_cleared")
+            else:
+                self.remember_queue_var.set(previous)
+        finally:
+            self._history_clear_active = False
+            self._update_queue_controls()
+            self._finish_pending_close()
+
+    def _import_queue(self) -> None:
+        if self._pdf_operation_busy or self._closing:
+            return
+        chosen = filedialog.askopenfilename(
+            parent=self.root, title=t("gui.transfer_import"),
+            filetypes=[(t("gui.transfer_filetype"), "*.json")],
+        )
+        if not chosen or self._destroyed or self._closing:
+            return
+        try:
+            with open(chosen, "rb") as source:
+                entries = decode_queue_transfer(source.read(MAX_QUEUE_TRANSFER_BYTES + 1))
+        except (OSError, QueueTransferError) as exc:
+            self._report_queue_transfer_error(exc)
+            return
+        rows = preview_queue_transfer(entries, existing_document_ids=self.queue_state.document_ids())
+        review = QueueTransferDialog(self.root, rows, self._shared_folder_text()).result
+        if not review or self._destroyed or self._closing:
+            return
+        fields = review.pending_fields()
+        if self.remember_queue_var.get():
+            # Use the same append rules as the live queue without allocating
+            # live IDs or changing active-run membership before the size check.
+            proposed = QueueState(list(self.tasks), self.task_by_id.copy(), self._next_task_id)
+            preview = QueueStaging(proposed).append_entries(fields)
+            if preview.added and len(settings_store._serialize_settings(
+                self._collect_settings(queue_state=proposed),
+            )) > settings_store.MAX_SETTINGS_BYTES:
+                self._report_queue_transfer_error(DownloadError(t("gui.transfer_error_settings_size")))
+                return
+        imported = self.queue_staging.append_entries(fields)
+        for row in imported.added:
+            self._insert_task_row(row)
+        count = len(imported.added)
+        self._append_log_key("gui.transfer_imported", count=count, skipped=len(rows) - count)
+        self._queue_state_changed()
         self._update_queue_controls()
+
+    def _report_queue_transfer_error(self, error: Exception) -> None:
+        if isinstance(error, QueueTransferError):
+            detail = t("gui.transfer_error_" + error.code)
+            if error.row_number is not None:
+                detail = t("gui.transfer_error_row", row=error.row_number, error=detail)
+        else:
+            detail = str(error)
+        messagebox.showerror(APP_NAME, t("gui.transfer_error", error=detail), parent=self.root)
+
+    def _export_queue(self) -> None:
+        if self._pdf_operation_busy or self._closing or not self.tasks:
+            return
+        try:
+            data = encode_queue_transfer(self.tasks)
+        except QueueTransferError as exc:
+            self._report_queue_transfer_error(exc)
+            return
+        count = len(self.tasks)
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title=t("gui.transfer_export"), initialfile="queue.json",
+            defaultextension=".json", filetypes=[(t("gui.transfer_filetype"), "*.json")],
+        )
+        if not chosen or self._destroyed or self._closing:
+            return
+        target = Path(chosen)
+        config = settings_store.settings_path()
+        protected = (config, *(config.with_name(config.name + suffix) for suffix in (".bak", ".lock")))
+
+        def check_target() -> None:
+            if any(_paths_alias(target, path) for path in protected):
+                raise DownloadError(t("gui.transfer_error_settings_target"))
+
+        part = None
+        try:
+            check_target()
+            part = _create_sibling_temp(target)
+            with part.open("wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            check_target()
+            os.replace(part, target)
+        except (DownloadError, OSError) as exc:
+            self._report_queue_transfer_error(exc)
+            return
+        finally:
+            _cleanup_owned_temp(part)
+        self._append_log_key("gui.transfer_exported", count=count, path=target)
 
     def _paste_links(self) -> None:
         try:
@@ -697,6 +835,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         if order == self.tasks:
             return
         self.tasks[:] = order
+        self._queue_state_changed()
         self._refresh_queue_filter()
         self._show_queue()
 
@@ -726,6 +865,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             row = original[item.task_id][0]
             row.custom_name = item.custom_name
             self._refresh_task_row(row)
+        self._queue_state_changed()
         self._append_log_key("gui.bulk_name_applied_log", count=len(result))
         self._set_status_key("gui.bulk_name_applied_log", count=len(result))
         self._update_queue_controls()
@@ -763,6 +903,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         for task in selected:
             task.custom_dir = None if follows_shared else folder
             self._refresh_task_row(task)
+        self._queue_state_changed()
         count = len(selected)
         if follows_shared:
             self._append_log_key(
@@ -787,6 +928,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             task.custom_dir = None
             self._refresh_task_row(task)
         if selected:
+            self._queue_state_changed()
             self._append_log_key(
                 "gui.folder_follow_shared",
                 tag="muted",
@@ -837,6 +979,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         for task in selected:
             task.custom_name = cleaned
             self._refresh_task_row(task)
+        self._queue_state_changed()
         if len(selected) == 1:
             self._append_log_key(
                 "gui.name_set_one", id=selected[0].id, name=cleaned
@@ -861,6 +1004,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         for task in custom:
             task.custom_name = None
             self._refresh_task_row(task)
+        self._queue_state_changed()
         if len(custom) == 1:
             self._append_log_key(
                 "gui.name_reset_one", tag="muted", id=custom[0].id
@@ -929,6 +1073,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 task.status = "Missing"
                 task.message = ""
                 self._refresh_task_row(task)
+                self._queue_state_changed()
 
     def _show_missing_pdf(self, path: Path) -> None:
         self._mark_missing_pdf(path)
@@ -1110,7 +1255,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
                 parent=self.root,
             )
 
-    def _collect_settings(self) -> dict:
+    def _collect_settings(self, *, queue_state: QueueState | None = None) -> dict:
         try:
             width = int(self.root.winfo_width())
             height = int(self.root.winfo_height())
@@ -1119,17 +1264,18 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         if width < 200 or height < 200:
             width, height = DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT
         remember = self.remember_queue_var.get()
+        state = self.queue_state if queue_state is None else queue_state
         return {
             "version": 1,
             "language": self.language,
             "theme": self.theme_name,
             "shared_folder": self._shared_folder_text(),
             "window": {"width": width, "height": height},
-            "next_task_id": self._next_task_id if remember else 1,
+            "next_task_id": state.next_task_id if remember else 1,
             "pin_input": self.pin_input_var.get(),
             "activity_visible": self.activity_visible,
             "activity_height": self.activity_height,
-            "queue": self.queue_state.to_records() if remember else [],
+            "queue": state.to_records() if remember else [],
             "notify_finished": self.sound_var.get() and self.flash_var.get(),
             "open_when_finished": bool(self.open_when_finished_var.get()),
             "preferences": {
@@ -1144,7 +1290,111 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             },
         }
 
-    def _save_settings(self) -> bool:
+    def _queue_state_changed(self, *_args) -> None:
+        autosave = getattr(self, "_settings_autosave", None)
+        if autosave is not None and not self._destroyed:
+            autosave.mark_dirty()
+
+    def _queue_retention_changed(self, *_args) -> None:
+        self._queue_scrub_saved = False
+        self._queue_state_changed()
+        if not self.remember_queue_var.get():
+            self._settings_autosave.retry()
+        self._update_queue_privacy()
+
+    def _queue_privacy_status_key(self) -> str | None:
+        if self.remember_queue_var.get():
+            return None
+        autosave = self._settings_autosave
+        if autosave.failure is not None:
+            if autosave.failure.reason == "conflict":
+                return "gui.queue_privacy_conflict"
+            return "gui.queue_privacy_failed"
+        if not self._queue_scrub_saved:
+            return "gui.queue_privacy_pending"
+        return None
+
+    def _retry_queue_privacy(self) -> None:
+        if (self.busy or self._pdf_operation_busy or self._closing or self._destroyed
+                or self._history_clear_active or self._history_clear_pending
+                or self.remember_queue_var.get() or self._settings_autosave.failure is None
+                or self._settings_autosave.in_flight is not None):
+            return
+        # Use the same close fence and overwrite-consent flow as Clear history.
+        # A retry only updates the files and leaves session Activity intact.
+        self._history_clear_active = True
+        try:
+            self._update_queue_controls()
+            self._save_settings()
+        finally:
+            self._history_clear_active = False
+            self._update_queue_controls()
+            self._finish_pending_close()
+
+    def _submit_settings_snapshot(self, request: SettingsWriteRequest) -> None:
+        results = self._settings_results
+
+        def save() -> None:
+            results.put((request, write_settings_snapshot(request)))
+
+        threading.Thread(target=save, name="queue-settings-save", daemon=True).start()
+
+    def _poll_settings_snapshots(self) -> None:
+        autosave = getattr(self, "_settings_autosave", None)
+        if autosave is None:
+            return
+        while True:
+            try:
+                request, outcome = self._settings_results.get_nowait()
+            except queue.Empty:
+                break
+            if autosave.complete(request, outcome):
+                self._settings_revision = autosave.revision
+                if isinstance(outcome, str):
+                    self._queue_scrub_saved = request.scrub_queue
+                if (isinstance(outcome, SettingsSaveFailure) and not request.scrub_queue
+                        and not self.remember_queue_var.get()):
+                    # A failed older write must not block a pending privacy save.
+                    # Revision conflicts still require an explicit overwrite.
+                    autosave.retry()
+        error = autosave.failure
+        key = None
+        if error is not None:
+            key = self._queue_privacy_status_key() or (
+                "gui.autosave_conflict" if error.reason == "conflict" else "gui.autosave_error"
+            )
+        if key is not None and key != self._autosave_error_key:
+            self._append_log_key(key, tag="error")
+            self._set_status_key(key)
+        self._autosave_error_key = key
+        self._update_queue_privacy()
+        self._finish_clear_saved_history()
+        if self._closing:
+            self._finish_pending_close()
+
+    def _save_settings(self, *, on_exit: bool = False) -> bool:
+        autosave = getattr(self, "_settings_autosave", None)
+        if autosave is None:
+            return self._write_settings_now()
+        checkpoint = autosave.begin_sync()
+        if checkpoint is None:
+            # Exit and explicit history clearing wait for the current save.
+            if not self._closing and not self._history_clear_pending:
+                autosave.cancel_sync()
+            return False
+        self._settings_revision = checkpoint.expected_revision
+        saved = False
+        try:
+            saved = self._write_settings_now()
+        finally:
+            clean = autosave.finish_sync(
+                checkpoint, revision=self._settings_revision if saved else None, closing=on_exit,
+            )
+        if saved and on_exit and not clean:
+            return self._save_settings(on_exit=True)
+        return saved
+
+    def _write_settings_now(self) -> bool:
         error: str | None = None
         payload = self._collect_settings()
         privacy = {"scrub_queue": True} if payload.get("preferences", {}).get("remember_queue") is False else {}
@@ -1169,6 +1419,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             error = str(exc) or exc.__class__.__name__
         if error is None:
             self._settings_revision = settings_store.settings_revision(payload)
+            self._queue_scrub_saved = bool(privacy)
             return True
         messagebox.showerror(
             APP_NAME,
@@ -1183,6 +1434,8 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             return
         try:
             self._dispatch_events()
+            if not getattr(self, "_destroyed", False):
+                self._poll_settings_snapshots()
         finally:
             self._poll_after_id = None
             try:
@@ -1193,11 +1446,16 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
     def _finish_pending_close(self) -> None:
         if (not self._closing or self.busy or self._pdf_operation_busy
-                or getattr(self, "_finishing_close", False)):
+                or getattr(self, "_finishing_close", False)
+                or getattr(self, "_history_clear_active", False)):
+            return
+        autosave = getattr(self, "_settings_autosave", None)
+        if autosave is not None and autosave.in_flight is not None:
+            autosave.begin_sync()
             return
         self._finishing_close = True
         try:
-            if not self._save_settings():
+            if not self._save_settings(on_exit=True):
                 self._closing = False
                 return
             try:

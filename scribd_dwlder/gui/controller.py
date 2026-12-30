@@ -137,6 +137,8 @@ class QueueController:
             self.links_text.edit_separator()
         counts = {"added": added, "duplicates": review.duplicates, "rejected": len(review.rejected)}
         key = "gui.stage_import_summary" if self.busy else "gui.import_summary"
+        if added:
+            self._queue_state_changed()
         self._append_log_key(key, **counts)
         if not self.busy:
             self._set_status_key(key, **counts)
@@ -226,6 +228,7 @@ class QueueController:
             self.last_pdf = None
         self.tree.delete(*(str(task.id) for task in tasks if self.tree.exists(str(task.id))))
         self._queue_visible_ids.difference_update(str(task.id) for task in tasks)
+        self._queue_state_changed()
         self._update_queue_controls()
         self._append_log_key(log_key, tag="muted", count=len(tasks))
         self._set_status_key("gui.cleanup_hint", count=len(tasks))
@@ -254,6 +257,7 @@ class QueueController:
         self.tree.focus(target if target in self._queue_visible_ids else "")
         self.tree.focus_set()
         self._focus_row()
+        self._queue_state_changed()
         self._update_queue_controls()
         repeated = existing.intersection(self.queue_state.document_ids(tasks=restored.values()))
         key = "gui.undo_duplicates" if repeated else "gui.undo_restored"
@@ -431,6 +435,7 @@ class QueueController:
             task.page_count = 0
             task.size_mb = 0.0
             self._refresh_task_row(task)
+        self._queue_state_changed()
 
         self.cancel_event = threading.Event()
         self.pause_event = threading.Event()
@@ -806,6 +811,7 @@ class QueueController:
             self._append_log_key(
                 "gui.failed_log", tag="error", run_id=self._run_id, task_id=task.id, id=task.id, error=err_text,
             )
+        self._queue_state_changed()
 
     def _handle_batch_done(self, summary: BatchDownloadSummary) -> None:
         run_ids = list(self.run_task_ids)
@@ -827,6 +833,7 @@ class QueueController:
         self, run_ids: list[int], run_tasks: list[QueueTask], *, interrupted: bool = False,
     ) -> None:
         outcome = self._batch_outcome = BatchOutcome.from_tasks(len(run_ids), run_tasks)
+        self._queue_state_changed()
         staging = getattr(self, "queue_staging", None)
         if staging:
             staged = staging.staged_ids
@@ -980,6 +987,7 @@ class QueueController:
                 task.progress = 100.0
                 task.status = task.message = "Done"
                 self._refresh_task_row(task)
+                self._queue_state_changed()
                 self._set_status_key("gui.located_pdf", path=result)
                 self._append_log_key("gui.located_pdf", tag="success", task_id=task.id, path=result)
             else:

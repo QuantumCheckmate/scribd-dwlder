@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from unittest import mock
 
@@ -1406,6 +1407,28 @@ def _measure_display(app, case):
     return len(visible)
 
 
+def _settle_workspace_layout(root, *widgets):
+    # A native Map or Configure can arrive after the first Tk update on Windows.
+    # Keep the workspace assertions authoritative if the layout never settles.
+    deadline = time.monotonic() + 0.3
+    previous = None
+    while True:
+        root.update()
+        if all(widget.winfo_ismapped() for widget in widgets):
+            geometry = tuple(
+                (widget.winfo_rootx(), widget.winfo_rooty(), widget.winfo_geometry())
+                for widget in (root, *widgets)
+            )
+            if geometry == previous:
+                return
+            previous = geometry
+        else:
+            previous = None
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(0.02)
+
+
 def _check_workspace(directory, language, theme, dpi):
     config = Path(directory) / "config.json"
     config.write_text(json.dumps({"window": {"width": 3000, "height": 2000}}))
@@ -1456,23 +1479,24 @@ def _check_workspace(directory, language, theme, dpi):
         app.input_toggle_btn.invoke()
         app.tree.selection_set("1")
         view = app.workspace_view
+        buttons = (app.download_btn, app.download_selected_btn, app.pause_btn,
+                   app.cancel_btn, app.details_btn, app.set_folder_btn)
         for width, height in ((1000, 688), (1100, 900), (1400, 1000), (1000, 688)):
             root.geometry(f"{width}x{height}+0+0")
-            root.update()
+            _settle_workspace_layout(root, view, app.tree, *buttons)
             # Window managers cap oversized requests on small hosted desktops.
             # Check against the mapped client area before and after toggling.
             width, height = root.winfo_width(), root.winfo_height()
             for _ in range(2):
                 app._toggle_advanced()
-                root.update()
+                _settle_workspace_layout(root, view, app.tree, *buttons)
                 assert root.winfo_height() == height
                 assert app.tree.selection() == ("1",)
                 x, y, _, h = app.tree.bbox("1")
                 top = app.tree.winfo_rooty() - view.winfo_rooty()
                 assert 0 <= top < top + y + h <= view.winfo_height()
                 assert app.tree.identify_row(y + h // 2) == "1"
-                for button in (app.download_btn, app.download_selected_btn, app.pause_btn,
-                               app.cancel_btn, app.details_btn, app.set_folder_btn):
+                for button in buttons:
                     left = button.winfo_rootx() - root.winfo_rootx()
                     top = button.winfo_rooty() - root.winfo_rooty()
                     assert button.winfo_ismapped(), (

@@ -81,6 +81,7 @@ class DetailsWindow:
             messagebox.showerror(APP_NAME, str(exc), parent=self.window)
             return
         self.app._refresh_task_row(self.task)
+        self.app._queue_state_changed()
         self.app._update_queue_controls()
 
     def _change_folder(self):

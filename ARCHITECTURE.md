@@ -205,6 +205,15 @@ The Tk thread snapshots the latest batch totals, saved paths and failed task IDs
 
 ## Settings and localization
 
+Queue edits and terminal item events schedule a 350 ms debounce on the Tk
+thread. A worker writes each immutable snapshot with its expected settings
+revision. The Tk poll accepts the result and submits newer edits as needed.
+Close and explicit history clearing fence any pending write before saving.
+
+Queue transfer files carry ordered input records in a separate versioned JSON
+format. Import validates the bounded file and previews conflicts and proposed
+directories without probing those directories. New rows require a manual start.
+
 `settings.py` stores GUI preferences and queue entries in JSON. Reads are size-bounded and tolerate malformed/deeply nested input. Writes use a same-directory temporary file, UTF-8 encoding, flush/fsync, atomic replacement, a best-effort directory fsync, and a `settings.json.bak` backup. A cross-process lock and optimistic revision check prevent one running instance from silently overwriting newer settings; the GUI requires an explicit overwrite choice.
 
 The application supports English, Romanian, French, and German. Locale catalogs are tested for exact key and placeholder parity. Core messages and retained Activity entries keep the language used at production time. Live GUI status and controls are translated when the language changes.

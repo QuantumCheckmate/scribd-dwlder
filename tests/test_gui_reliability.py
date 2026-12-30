@@ -375,7 +375,7 @@ class GuiReliabilityTests(unittest.TestCase):
                 else:
                     app._on_close()
                     self.root.destroy.assert_called_once_with()
-                    app._save_settings.assert_called_once_with()
+                    app._save_settings.assert_called_once_with(on_exit=True)
                 self.assertFalse(app._closing)
 
     def test_busy_close_cancels_and_waits_for_terminal_completion(self) -> None:
@@ -397,7 +397,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._save_settings.assert_not_called()
         app.busy = False
         app._finish_pending_close()
-        app._save_settings.assert_called_once_with()
+        app._save_settings.assert_called_once_with(on_exit=True)
         self.root.after_cancel.assert_called_once_with("old-poll")
         self.root.destroy.assert_called_once_with()
 
@@ -553,7 +553,7 @@ class GuiReliabilityTests(unittest.TestCase):
         app._save_settings.assert_not_called()
         app._pdf_operation_busy = False
         app._finish_pending_close()
-        app._save_settings.assert_called_once_with()
+        app._save_settings.assert_called_once_with(on_exit=True)
         self.root.destroy.assert_called_once_with()
 
     def test_pdf_terminal_event_finishes_pending_close(self) -> None:

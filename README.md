@@ -201,6 +201,14 @@ The current run keeps its original rows, settings, and progress total. Enable
 **Start next batch automatically** for a one-time start after a clean, unpaused
 finish and any completion actions. With a failure, cancellation, pause at
 completion or shutdown, the rows stay pending for a manual start.
+
+Use **Queue transfer…** to export links, per-document folders and filenames in
+queue order, including rows hidden by search or filters. A transfer file can
+contain private links and paths. The import preview skips duplicate document
+IDs and shows proposed folders before anything is added. The new rows use the
+shared folder unless you explicitly accept the imported folders. Transfer files
+can hold up to 10,000 rows and 4 MiB. Imported rows always need a manual start.
+
 **Remove selected** affects just the selection. **Remove finished** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
 Choose **Undo** beside Clear queue or press Ctrl+Z with the queue focused to
@@ -249,23 +257,23 @@ messages use the selected language. Existing Activity history remains in the
 language used when each message was generated, so switching during a run can
 produce a mixed-language log. English is the default.
 
-Your language, theme, shared save folder, window size, advanced download
-options and the complete queue (including per-item folders, file names and
-failed items) are saved when you close the window (in
-`%APPDATA%\ScribdPDFDownloader\settings.json` on Windows) and restored the next
-time you launch the app. `SCRIBD_CONFIG_PATH` can override the settings file.
+Your preferences and queue are saved when you close the window and restored
+the next time you launch the app. Queue edits and item outcomes also trigger a
+background save after a short delay. On Windows the settings file is
+`%APPDATA%\ScribdPDFDownloader\settings.json`. `SCRIBD_CONFIG_PATH` can override it.
 
 In **Settings**, turn off **Suggest clipboard links at startup** to prevent
 automatic clipboard reads. The suggestion shows where the links came from and
 waits for **Use links**. Bare numeric IDs require an explicit paste or entry.
-Turn off **Remember queue** to leave it out of future settings saves. Use
-**Clear history…** to apply that change immediately and clear this session’s
-Activity, prior batch summary and queue undo. The current queue and PDFs stay
-available. The settings backup also omits queue records after a privacy save.
+Turn off **Remember queue** to exclude it from settings and remove saved queue
+records after any pending write finishes. **Clear history…** also clears this
+session’s Activity, prior batch summary and queue undo. The current queue and
+PDFs stay available. The backup also omits queue records after a privacy save.
 Manually saved logs, external backups and temporary debugging files are
 separate and may still contain document information.
-Active downloads are cancelled before shutdown; cancelled or otherwise
-unfinished items remain runnable and are restored on the next launch.
+Active downloads are cancelled before shutdown. On restart, saved queue entries
+retain completed outcomes. In-progress work is available to start again from
+the beginning. An abrupt interruption can lose changes after the latest save.
 If settings cannot be written, the application reports the error instead of
 closing silently with unsaved queue changes. The previous file is retained as
 `settings.json.bak` when the previous file fits the 4 MiB limit and the backup succeeds.

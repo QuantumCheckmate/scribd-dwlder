@@ -67,8 +67,8 @@ Checked December 29, 2026.
 | D02 | Review merge order and bookmarks | Synced and verified | af4c332 |
 | D03 | Filter and search without hidden actions | Synced, Windows source and distribution verified | b752282 |
 | D04 | Prioritize documents and preview bulk names | Synced, Windows source and distribution verified | 44aaea6 |
-| D05 | Prepare the next batch while work runs | Focused tests passed | D05 commit |
-| D06 | Persist queue changes safely and transfer lists | Pending | — |
+| D05 | Prepare the next batch while work runs | Done | d96b5a5 |
+| D06 | Persist queue changes safely and transfer lists | Done locally | D06 commit |
 | D07 | Offer optional PDF actions after download | Pending | — |
 | D08 | Measure large queues and slow storage | Pending | — |
 | D09 | Verify combined batch workflows | Pending | — |
@@ -291,9 +291,18 @@ Checked December 29, 2026.
 - Move up, Move down and Move to top reorder pending slots in canonical queue order while preserving selected IDs and focus. Filtered-out rows remain in the model, and rows assigned to the worker cannot be moved.
 - The modal filename preview supports all three tokens and shows estimates, fallback titles, and duplicate paths. The existing one-row rename and default-name commands remain available. Applying a preview does not reserve a path or touch existing files.
 - Focused Windows checks passed 67 tests, including the real Tk priority and modal name workflows and the four locale catalogs. Windows source and extracted suites each passed 510 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 72% branch-inclusive coverage, wheel and installed CLI passed. D04 is 44aaea66b5ddce5b3aa1dfe3a2d5d81c0f332ee6.
+- All seven [D03a hosted Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52626533401) passed at 5f139ad205fc18d2dc2eed5d753f2202b0efaa70, including the Windows Python 3.10 layout case that failed at D03.
 
 ### D05 · Next-batch staging
 
 - During an active download, paste or load a draft and add the accepted rows to the next batch. The view marks them and shows a count. Duplicate checks include both groups. Selected pending rows outside the active run can change names and folders, or move in the queue. Worker inputs and active totals are unchanged.
 - Automatic start is an explicit, one-time choice. It applies only to rows staged by that run after a clean and unpaused finish. Cancellation, failed items and shutdown keep those rows pending. Completion dialogs and PDF operations take precedence. The choice and staging marks are session-only.
-- Focused Windows checks passed 100 tests and 16 subtests with real Tk, generated PDFs and fake workers. Covered duplicate intake, locked pending rows, terminal outcomes, nested completion, PDF work and staged rows surviving restart. Full verification follows on the committed snapshot.
+- Focused Windows checks passed 100 tests and 16 subtests with real Tk, generated PDFs and fake workers. Covered duplicate intake, locked pending rows, terminal outcomes, nested completion, PDF work and staged rows surviving restart.
+- Source and extracted distribution suites on d96b5a5917a15587eab30e6e961d8ca8a5765968 each passed 538 tests and 149 subtests, with 72% branch-inclusive source coverage. Two existing Windows focus tests failed on the first extracted run and passed on retry. The installed wheel and CLI passed. The pushed branch revision matched, and all seven [hosted Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52636307046) passed.
+
+### D06 · Queue autosave and transfer
+
+- The first targeted run passed 121 tests, including real Tk, a held settings write, concurrent revision change, exit flushing, disabled retention, and manual-only import during staging. A follow-up covers a close request raised inside the history-clear conflict prompt.
+- A clean staged snapshot passed 625 source tests, 149 subtests, Ruff, mypy, and 72% branch-inclusive coverage. The extracted run passed 624 tests and 149 subtests. The French workspace case at 120 DPI intermittently observed an unmapped Download button. Retest after reviewing that fixture and the D06 fixes for protected export targets, saved-history warnings, and settings capacity.
+- Export rejects the settings, backup, lock, and aliases. Imports that would overfill remembered settings are rejected before adding rows. A later smaller snapshot can recover from a size failure. The privacy panel reports when history removal is pending or failed, offers Retry privacy save, and still requires consent to overwrite a conflicting revision.
+- The final staged snapshot passed 634 tests and 149 subtests in each of the source and extracted suites. The workspace fixture waits for stable native mapping and keeps its visibility and selection assertions. Ruff, mypy, 73% branch-inclusive coverage, sdist, wheel, and the installed CLI passed.
