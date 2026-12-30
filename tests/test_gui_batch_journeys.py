@@ -230,33 +230,33 @@ def _select(app, root, *rows):
 def _drive_dialog(dialog_type, exercise):
     """Drive an actual modal after its constructor takes the Tk grab."""
     original = dialog_type.buttonbox
-    seen, errors = [], []
+    handled, errors = 0, []
+
+    def operate(dialog, deadline):
+        nonlocal handled
+        if dialog.grab_current() is not dialog and time.monotonic() < deadline:
+            dialog.after(10, operate, dialog, deadline)
+            return
+        handled += 1
+        try:
+            assert dialog.grab_current() is dialog, "Review dialog did not become modal"
+            exercise(dialog)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            if dialog.winfo_exists():
+                dialog.cancel()
 
     def buttonbox(dialog):
         original(dialog)
-        deadline = time.monotonic() + 4
-
-        def operate():
-            if dialog.grab_current() is not dialog and time.monotonic() < deadline:
-                dialog.after(10, operate)
-                return
-            seen.append(dialog)
-            try:
-                assert dialog.grab_current() is dialog, "Review dialog did not become modal"
-                exercise(dialog)
-            except Exception as exc:
-                errors.append(exc)
-            finally:
-                if dialog.winfo_exists():
-                    dialog.cancel()
-
-        dialog.after(10, operate)
+        # Pass the dialog as an argument so the polling closure cannot retain it.
+        dialog.after(10, operate, dialog, time.monotonic() + 4)
 
     with mock.patch.object(dialog_type, "buttonbox", buttonbox):
         yield
     if errors:
         raise errors[0]
-    assert len(seen) == 1, f"Expected one {dialog_type.__name__}"
+    assert handled == 1, f"Expected one {dialog_type.__name__}"
 
 
 def _confirm_bulk_name(app, pattern):

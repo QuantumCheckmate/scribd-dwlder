@@ -176,33 +176,33 @@ def _add(app, root, *ids):
 @contextmanager
 def _drive_modal(exercise):
     original = setup.PdfActionsDialog.buttonbox
-    seen, errors = [], []
+    handled, errors = 0, []
+
+    def operate(dialog, deadline):
+        nonlocal handled
+        if dialog.grab_current() is not dialog and time.monotonic() < deadline:
+            dialog.after(10, operate, dialog, deadline)
+            return
+        handled += 1
+        try:
+            assert dialog.grab_current() is dialog, "PDF actions dialog never became modal"
+            exercise(dialog)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            if dialog.winfo_exists():
+                dialog.cancel()
 
     def buttonbox(dialog):
         original(dialog)
-        deadline = time.monotonic() + 4
-
-        def operate():
-            if dialog.grab_current() is not dialog and time.monotonic() < deadline:
-                dialog.after(10, operate)
-                return
-            seen.append(dialog)
-            try:
-                assert dialog.grab_current() is dialog, "PDF actions dialog never became modal"
-                exercise(dialog)
-            except Exception as exc:
-                errors.append(exc)
-            finally:
-                if dialog.winfo_exists():
-                    dialog.cancel()
-
-        dialog.after(10, operate)
+        # Pass the dialog as an argument so the polling closure cannot retain it.
+        dialog.after(10, operate, dialog, time.monotonic() + 4)
 
     with mock.patch.object(setup.PdfActionsDialog, "buttonbox", buttonbox):
         yield
     if errors:
         raise errors[0]
-    assert len(seen) == 1, "Expected one PDF actions dialog"
+    assert handled == 1, "Expected one PDF actions dialog"
 
 
 def _select_source(dialog, row_id):
