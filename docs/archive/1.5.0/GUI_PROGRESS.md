@@ -407,3 +407,9 @@ Checked December 30, 2026.
 
 - The fixture uses a bounded pump for pending Tk events so its waits can check their deadlines on a busy native event queue. Initial layout only drains idle tasks, and programmatic draft inserts update the Add button before it is invoked. The recovery, modal and staged-start assertions stay in place.
 - All 28 focused Windows cases passed with real Tk, including recovery, queue transfer and PDF Actions. Both pump regressions, Ruff and the whitespace check passed.
+- The remote matched 1c15e220a672467db62d2f594df3619999af3e00, and all seven [branch Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52835000870) passed. GitHub and local main were fast-forwarded to the same revision. The [main Windows package](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52836619881) passed. [Main Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52836619944) passed six of seven jobs, including both staged-start journeys and Windows 3.12 extracted tests. The macOS priority fixture failed at its private synchronous save call. The published tag and both asset digests remained unchanged.
+
+### E02g · Wait for normal priority autosave
+
+- The priority fixture drives the real settings autosave until the current queue revision is saved, then checks persisted row order as before. An explicit synchronous save can return before writing when a background save is already active. This fixture checks for save failures and gives its event loop a bounded wait.
+- All 27 focused Windows tests passed with real Tk across priority, autosave and the combined journeys. Ruff and the whitespace check passed.
