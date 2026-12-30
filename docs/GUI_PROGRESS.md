@@ -70,7 +70,7 @@ Checked December 29, 2026.
 | D05 | Prepare the next batch while work runs | Done | d96b5a5 |
 | D06 | Persist queue changes safely and transfer lists | Done | e92db60 |
 | D07 | Offer optional PDF actions after download | Synced and verified on D06a | 7755224 |
-| D08 | Measure large queues and slow storage | Source and distribution verified | Recorded after push |
+| D08 | Measure large queues and slow storage | Synced, source and distribution verified | bb477fd |
 | D09 | Verify combined batch workflows | Pending | — |
 | E01 | Consolidate acceptance and release evidence | Pending | — |
 | E02 | Archive completed work and retire redundant output | Pending | — |
@@ -336,3 +336,11 @@ Checked December 29, 2026.
 - An early focused run passed 126 tests and 16 subtests. The later run passed 81 tests and 16 subtests, including worker isolation, stale results after cancellation, storage failure, close during blocked I/O and staging. The standalone validator passed 31 tests and covers a real directory symlink. Ruff and mypy passed. Full staged source and distribution verification follows.
 - The first staged source run passed 745 tests and 149 subtests with 72% branch-inclusive coverage. The extracted run reported two Windows layout fixture failures at 96 DPI. One observed a queued-only button before it was mapped. The other observed a transient focus loss during the settings toggle. The affected checks now wait for native layout to settle and retain the same assertions.
 - Both affected layout tests passed in the staged source rerun. The full extracted rerun passed 745 tests and 149 subtests with real Tk and Chromium. The sdist, wheel, installed modules and CLI passed.
+- The full remote tip matched bb477fd1c9435b22fa6f0202d4aba1eae26fa0b4. Six of seven [D08 hosted jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52766785785) passed. The macOS job stalled in a subsequent unbounded event drain in the PDF Actions fixture. D09 bounds the event pump so its waits can reach their deadlines.
+
+### D09 · Combined batch journeys
+
+- Four focused journeys passed with synthetic downloads and generated PDFs. The combined scenarios cover queue search, bulk names, duplicate staging, failure diagnostics and link repair after reopening, a moved PDF relink, repeat and ordered page export, reviewed merge and protected original files. The PDF Actions confirmation drives the real post-download worker and holds an opted-in staged batch until PDF completion. Imported rows still require a manual start.
+- The CLI parity case verifies ordered page text and widths, internal links and nested bookmarks against the same generated documents. The settings checks assert canonical row order and stable IDs after restart, including the restored moved path and retained draft or queue decisions.
+- Windows source and extracted suites each passed 749 tests and 149 subtests with real Tk and Chromium. Ruff, mypy, 72% branch-inclusive source coverage, sdist, wheel, and the installed CLI passed. The final fixture changes and the 1.5.0 frozen candidate are verified separately.
+- After bounding the PDF Actions event pump, all 11 focused D09 journey and D07 integration tests passed with real Tk. Hosted cross-platform confirmation follows.

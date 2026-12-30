@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from _tkinter import DONT_WAIT
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
@@ -141,10 +142,18 @@ def _gui(directory, downloads, records=(), *, theme="dark"):
             pass
 
 
+def _pump_events(root):
+    # Bound native event processing so a busy Aqua event queue cannot prevent
+    # the scenario from detecting failure or reaching its deadline.
+    for _ in range(64):
+        if not root.tk.dooneevent(DONT_WAIT):
+            break
+
+
 def _wait(app, root, predicate, description):
     deadline = time.monotonic() + 8
     while not predicate() and not app._destroyed and time.monotonic() < deadline:
-        root.update()
+        _pump_events(root)
         time.sleep(0.005)
     assert predicate(), description
 
@@ -156,10 +165,10 @@ def _next_download(app, root, downloads, expected):
 
 def _add(app, root, *ids):
     app.links_text.insert("end", "\n".join(ids))
-    root.update()
+    _pump_events(root)
     assert app.add_btn.instate(["!disabled"])
     app.add_btn.invoke()
-    root.update()
+    _pump_events(root)
 
 
 @contextmanager
@@ -267,7 +276,7 @@ def _check_confirmed_sequence(directory):
         app.queue_search_var.set("beta")
         app.tree.selection_set(str(beta.id))
         app.links_text.insert("end", "73046")
-        root.update()
+        _pump_events(root)
         assert app.tree.get_children() == ("12",)
         assert app.pdf_actions_btn.instate(["!disabled"])
         assert app.pdf_actions_btn.cget("text") == i18n.t("gui.d07.button")
