@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from _tkinter import DONT_WAIT
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
@@ -92,12 +93,30 @@ def _pdf_outline(path):
         return pdf.get_toc()
 
 
+def _pump_events(root):
+    # A busy native event queue must not keep the waits from checking deadlines.
+    for _ in range(64):
+        if not root.tk.dooneevent(DONT_WAIT):
+            break
+
+
+@pytest.mark.parametrize("queue_exhausted", [True, False])
+def test_journey_event_pump_returns_when_idle_or_busy(queue_exhausted):
+    root = mock.Mock()
+    if queue_exhausted:
+        root.tk.dooneevent.side_effect = [1, 0]
+    else:
+        root.tk.dooneevent.return_value = 1
+    _pump_events(root)
+    assert root.tk.dooneevent.call_args_list == [mock.call(DONT_WAIT)] * (2 if queue_exhausted else 64)
+
+
 def _wait(root, condition, description):
     deadline = time.monotonic() + 7
     while time.monotonic() < deadline:
         if condition():
             return
-        root.update()
+        _pump_events(root)
         time.sleep(0.005)
     assert condition(), description
 
@@ -197,7 +216,7 @@ def _offline_gui(directory, downloads):
         ):
             app = gui.ScribdDownloaderGUI(root)
             root.geometry("1000x710+0+0")
-            root.update()
+            root.update_idletasks()
             try:
                 yield app, root, settings
                 assert not callbacks, callbacks
@@ -214,16 +233,17 @@ def _offline_gui(directory, downloads):
 
 def _add(app, root, text):
     app.links_text.insert("end", text)
-    root.update()
+    # Sync the fixture's programmatic insert before using the Add button.
+    app._draft_changed(None)
     assert app.add_btn.instate(["!disabled"])
     app.add_btn.invoke()
-    root.update()
+    _pump_events(root)
 
 
 def _select(app, root, *rows):
     app.tree.selection_set(*(str(row.id) for row in rows))
     app._on_tree_select()
-    root.update()
+    _pump_events(root)
 
 
 @contextmanager
@@ -295,7 +315,7 @@ def _failed_run(directory):
 
         _select(app, root, waiting, hidden)
         app.queue_search_var.set("atlas")
-        root.update()
+        _pump_events(root)
         assert app.tree.get_children() == (str(waiting.id),)
         assert app.tree.selection() == (str(waiting.id),)
         assert _confirm_bulk_name(app, "{index} {title} {id}") == [str(waiting.id)]
@@ -451,7 +471,7 @@ def _locate_export_merge(directory):
 
         _select(app, root, report, support, hidden)
         app.queue_search_var.set("project")
-        root.update()
+        _pump_events(root)
         assert app.tree.get_children() == ("40", "12")
         assert set(app.tree.selection()) == {"40", "12"}
         app.tree.move("12", "", 0)
@@ -526,7 +546,7 @@ def _ordered_outputs(directory):
         app._move_selected("top")
         assert app.tasks == [beta, alpha]
         app.links_text.insert("end", "82130")
-        root.update()
+        app._draft_changed(None)
 
         def confirm_actions(dialog):
             assert dialog._tree.get_children() == (str(beta.id), str(alpha.id))
@@ -561,7 +581,7 @@ def _ordered_outputs(directory):
                 assert app.links_text.get("1.0", "end-1c") == "82130"
                 assert app.add_btn.instate(["!disabled"])
                 app.add_btn.invoke()
-                root.update()
+                _pump_events(root)
                 next_row = app.tasks[-1]
                 app.stage_auto_start_check.invoke()
                 assert app.queue_staging.auto_start_enabled and app.run_task_ids == [beta.id, alpha.id]
