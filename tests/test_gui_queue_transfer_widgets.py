@@ -148,10 +148,12 @@ def _wait(root, predicate, description, *, timeout=6):
 
 def _choose_transfer(app, root, source, interact):
     """Drive the real modal after it has mapped and acquired its grab."""
-    errors, handled = [], []
+    errors = []
+    handled = 0
     deadline = time.monotonic() + 4
 
     def inspect_review():
+        nonlocal handled
         dialog = next((w for w in root.winfo_children() if isinstance(w, QueueTransferDialog)), None)
         if dialog is None or root.grab_current() is not dialog:
             if time.monotonic() < deadline:
@@ -161,7 +163,9 @@ def _choose_transfer(app, root, source, interact):
             if dialog is not None:
                 dialog.cancel()
             return
-        handled.append(dialog)
+        # The polling callback references itself. Do not let that cycle retain
+        # a destroyed Tk dialog for collection by a subsequent worker thread.
+        handled += 1
         try:
             interact(dialog)
         except Exception as exc:
@@ -177,7 +181,7 @@ def _choose_transfer(app, root, source, interact):
     choose.assert_called_once()
     if errors:
         raise errors[0]
-    assert len(handled) == 1, "Native path selection did not lead to a real transfer review"
+    assert handled == 1, "Native path selection did not lead to a real transfer review"
 
 
 def _transfer_file(folder, *rows):
