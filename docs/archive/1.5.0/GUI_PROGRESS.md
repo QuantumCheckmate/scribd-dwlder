@@ -401,3 +401,9 @@ Checked December 30, 2026.
 - PDF Actions unregisters its three Tcl write traces and releases its controls and variables during teardown on the Tk thread. The regression verifies that traces are removed before the widgets are destroyed and that the plain Python result stays available.
 - The combined journey driver and dedicated PDF Actions widget driver count opened dialogs and pass the current dialog into the timer callback. This keeps the dialog out of the polling closure while preserving the modal and staged-start assertions.
 - All 58 focused Windows tests passed with real Tk. Ruff, mypy and the whitespace check passed. The Windows source and extracted suites each passed 751 tests and 149 subtests with Tk and Chromium required. Source coverage was 73%, including branches. The sdist, wheel, installed modules and installed CLI passed. The dedicated widget fixture edit followed both snapshots and passed all seven real Tk tests in its own run.
+- The remote matched a68ea8dd7cd048fa4aaac691ecd5672a5ce3d5c7. Six of seven [branch Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52832724223) passed, including the Windows 3.12 extracted suite. The macOS PDF Actions journey passed. The separate recovery journey stalled inside Tk's event drain while waiting for the retry to start.
+
+### E02f · Bound combined journey event processing
+
+- The fixture uses a bounded pump for pending Tk events so its waits can check their deadlines on a busy native event queue. Initial layout only drains idle tasks, and programmatic draft inserts update the Add button before it is invoked. The recovery, modal and staged-start assertions stay in place.
+- All 28 focused Windows cases passed with real Tk, including recovery, queue transfer and PDF Actions. Both pump regressions, Ruff and the whitespace check passed.
