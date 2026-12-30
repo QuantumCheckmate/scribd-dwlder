@@ -1,6 +1,6 @@
 # Desktop GUI implementation plan
 
-[Review](GUI_REVIEW.md) · [Progress and evidence](GUI_PROGRESS.md) · [Contributor checks](../CONTRIBUTING.md) · [Release procedure](RELEASING.md)
+[Review](GUI_REVIEW.md) · [Progress and evidence](GUI_PROGRESS.md) · [Contributor checks](../../../CONTRIBUTING.md) · [Release procedure](../../RELEASING.md)
 
 Baseline **1.3.1** at **063abbc**. Keep the existing one-window Tk application and the quick single-document path. The ordered sequence below contains 36 proposed commits. Use the ID in each commit subject. Work in order, and split a step with a letter suffix if independent fixes or reversions need separate evidence. The progress record is authoritative for completion.
 
@@ -19,7 +19,7 @@ Versions are planning labels only. A checkpoint can stay on the working branch. 
 1. Fetch origin, compare the working branch **gui-improvements** with its upstream and review incoming main changes. Start from the prior verified step. Preserve unrelated work. Resolve divergence explicitly without force pushes.
 2. Reproduce the issue offline or add an acceptance fixture first. Implement one change and its tests together. Keep Python 3.10 syntax, lazy GUI imports, public API signatures, CLI flags and defaults. Avoid releasing partially wired settings.
 3. For every visible change update English, Romanian, French and German with matching placeholders, check actual text fit and update the README. Describe new ownership, persistence and concurrency rules in ARCHITECTURE.md. Never call Tk from a worker. Preserve run and PDF operation IDs, serialized PDF work, size limits, source protection and clean shutdown.
-4. Run focused checks and the [contributor checks](../CONTRIBUTING.md#checks) with temporary configuration, fake transports and generated files. Use the test map below. Record failures, skips and fixes, update the tracker, inspect the staged diff and run git diff --cached --check. Stage only named files.
+4. Run focused checks and the [contributor checks](../../../CONTRIBUTING.md#checks) with temporary configuration, fake transports and generated files. Use the test map below. Record failures, skips and fixes, update the tracker, inspect the staged diff and run git diff --cached --check. Stage only named files.
 5. Commit with the listed subject, push tested groups to origin/gui-improvements and compare the remote SHA with the intended local tip. Record hashes in the next update to avoid self-references. Inspect the Tests workflow on the exact SHA. A push alone does not establish CI success. Keep tracking-only follow-ups separate if needed.
 
 ### Verification map
@@ -45,7 +45,7 @@ git diff --cached --check
 ### Checkpoint procedure
 
 - Review regressions and skips, game out rollback on a copy of old settings and keep all launcher paths functioning. Record exact source, OS, Python, measured outcomes, limitations and workflow links in progress. CI's Ubuntu coverage floor and the Windows local measurement are distinct.
-- Branch pushes run Tests. The Windows package workflow runs on a PR targeting main, manual dispatch or main push. For a proposed release follow [RELEASING.md](RELEASING.md) on a clean main revision with both workflows passing. Verify real Tk and local browser, the two frozen executables, both themes, offline scans and text, extracted ZIP, matching metadata and checksum. Do not reuse the user's dist/windows folder for a release build.
+- Branch pushes run Tests. The Windows package workflow runs on a PR targeting main, manual dispatch or main push. For a proposed release follow [RELEASING.md](../../RELEASING.md) on a clean main revision with both workflows passing. Verify real Tk and local browser, the two frozen executables, both themes, offline scans and text, extracted ZIP, matching metadata and checksum. Do not reuse the user's dist/windows folder for a release build.
 - If a check fails, reproduce it locally, add a regression, correct it and repeat on the new SHA. For an unsafe change revert its focused commit, preserve queue and PDF data and mark dependent steps blocked. Never retag a published release.
 
 ### Coverage of the review

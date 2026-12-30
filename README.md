@@ -31,8 +31,9 @@ high-quality PDF files, including several documents at once.
 
 For component, concurrency, security, and persistence details, see
 [ARCHITECTURE.md](ARCHITECTURE.md). Contribution and test instructions are in
-[CONTRIBUTING.md](CONTRIBUTING.md). The [v1.3.0 review archive](https://github.com/QuantumCheckmate/scribd-dwlder/blob/main/docs/archive/1.3.0/PROGRESS.md)
-contains the completed plan, benchmarks and release checks.
+[CONTRIBUTING.md](CONTRIBUTING.md). The [1.5.0 GUI archive](https://github.com/QuantumCheckmate/scribd-dwlder/blob/main/docs/archive/1.5.0/GUI_PROGRESS.md)
+contains the GUI review, implementation progress, benchmarks and release checks.
+The [1.3.0 review archive](https://github.com/QuantumCheckmate/scribd-dwlder/blob/main/docs/archive/1.3.0/PROGRESS.md) records the earlier project review.
 
 ## Windows installation without Python
 

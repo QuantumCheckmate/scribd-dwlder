@@ -196,11 +196,11 @@ No live Scribd downloads, real browser rendering, assistive-technology testing, 
 
 | Area | Implementation |
 |---|---|
-| Layout, fixed dock, row values, control availability and scrolling | [widgets.py](../scribd_dwlder/gui/widgets.py) · [themes.py](../scribd_dwlder/gui/themes.py) |
-| Clipboard, folder choices, row menu, alerts, output opening and settings | [application.py](../scribd_dwlder/gui/application.py) |
-| Queue actions, worker events, batch completion, merge and export | [controller.py](../scribd_dwlder/gui/controller.py) · [gui_state.py](../scribd_dwlder/gui_state.py) · [batch.py](../scribd_dwlder/batch.py) |
-| Link recognition, limits, output names and browser discovery | [parsing.py](../scribd_dwlder/parsing.py) · [models.py](../scribd_dwlder/models.py) · [filesystem.py](../scribd_dwlder/filesystem.py) · [renderer.py](../scribd_dwlder/renderer.py) |
-| PDF ranges and command-line output actions | [pdf.py](../scribd_dwlder/pdf.py) · [cli.py](../scribd_dwlder/cli.py) |
+| Layout, fixed dock, row values, control availability and scrolling | [widgets.py](../../../scribd_dwlder/gui/widgets.py) · [themes.py](../../../scribd_dwlder/gui/themes.py) |
+| Clipboard, folder choices, row menu, alerts, output opening and settings | [application.py](../../../scribd_dwlder/gui/application.py) |
+| Queue actions, worker events, batch completion, merge and export | [controller.py](../../../scribd_dwlder/gui/controller.py) · [gui_state.py](../../../scribd_dwlder/gui_state.py) · [batch.py](../../../scribd_dwlder/batch.py) |
+| Link recognition, limits, output names and browser discovery | [parsing.py](../../../scribd_dwlder/parsing.py) · [models.py](../../../scribd_dwlder/models.py) · [filesystem.py](../../../scribd_dwlder/filesystem.py) · [renderer.py](../../../scribd_dwlder/renderer.py) |
+| PDF ranges and command-line output actions | [pdf.py](../../../scribd_dwlder/pdf.py) · [cli.py](../../../scribd_dwlder/cli.py) |
 
 Reproduce the focused regression suite from the repository root.
 

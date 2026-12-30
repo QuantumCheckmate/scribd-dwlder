@@ -1,6 +1,6 @@
 # GUI implementation progress
 
-[Plan](GUI_PLAN.md) · [Original review](GUI_REVIEW.md) · [Release guide](RELEASING.md)
+[Plan](GUI_PLAN.md) · [Original review](GUI_REVIEW.md) · [Release guide](../../RELEASING.md)
 
 **Working branch** · gui-improvements started at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). The D checkpoint is public.
 
@@ -73,7 +73,9 @@ Checked December 30, 2026.
 | D08 | Measure large queues and slow storage | Synced, source and distribution verified | bb477fd |
 | D09 | Verify combined batch workflows | Verified in the 1.5.0 candidate | 93bdeb8, af47651 |
 | E01 | Consolidate acceptance and release evidence | [Accepted with recorded limits](GUI_ACCEPTANCE.md) | 857f4cf release source |
-| E02 | Archive completed work and retire redundant output | Pending | — |
+| E02 | Archive completed work and retire redundant output | Archive and local checks complete | Archive commit |
+| E02a | Stabilize three offline Tk widget fixtures | Source, extracted and Ubuntu Xvfb checks passed | 420d45e |
+| E02b | Stop holding the closed transfer dialog in the fixture callback | 16 focused tests passed | 8d7a982 |
 
 ## Evidence log
 
@@ -364,4 +366,29 @@ Checked December 30, 2026.
 - A separate frozen rehearsal saved a synthetic German light-theme profile in 1.4.1, opened and saved it in 1.5.0, restored the pre-upgrade copy for 1.4.1, then returned to 1.5.0 using its own copy. All four launches and closes passed. Settings bytes matched in this fixture, including stable queue IDs, Pending and Failed states, and the stored error. Real profiles were untouched.
 - The maintainer approved public v1.5.0 from the exact candidate. The annotated remote tag resolves to that commit. All seven tag Tests jobs, Windows packaging and the publication job passed. The two Windows assets are public and the notes include the unsigned warning and the upgrade and rollback instructions.
 - A fresh download of the Windows ZIP and sidecar matched both GitHub asset digests. The public ZIP SHA-256 was `150eddd5b0f470f163518622332d7dfd28b0a18c687df9b170744e50aa49ddee`. The extracted BUILD-INFO matched `857f4cf442f58392aa8e9fda53dab3a96a00b654`. Frozen CLI version and argument checks, offline scan and browser PDFs, both themes, clean shutdown, and settings migration and retention all passed on that extraction.
+- Six of seven [E01 branch Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52794183508) passed. The Ubuntu 3.12 Xvfb recovery fixture could start and finish the mocked retry in a single event drain before the test could observe the worker. The closeout fixture now holds the offline result until the test captures the worker.
 - See [GUI acceptance](GUI_ACCEPTANCE.md) for how the original findings were addressed, the accessibility and native interaction gaps, and the deferred product ideas.
+
+### E02 · Documentation archive and local retention
+
+- Moved the original review, plan, progress and acceptance together into this archive. Kept the active release and contributor guides in place and preserved the 1.3.0 archive.
+- Rehearsed recovery against the retained ZIPs using per-file SHA-256, member CRCs, exact paths and release metadata. An on-disk legacy rehearsal restored the 1.0.0 base and applied the six-file overlay. All 1,281 files matched the merged manifest for revision `535557d6d8cfb62518354ef8c162f4633000835d`. The legacy restored runtime was outside the test. The local report and full manifests are under `build/e02-restore-rehearsal`.
+- In a quiet window, rechecked worktrees, app processes, exclusive file access, reparse points, nested repository markers and exact contents. Ran a removal dry run before retiring only the six byte-matched extraction trees below.
+
+| Removed local extraction | Files | Logical bytes |
+|---|---:|---:|
+| build/public-1.4.0/unpacked | 1,237 | 233,406,871 |
+| build/public-1.4.1/unpacked | 1,237 | 233,460,280 |
+| build/c09-rollback-1.3.1 | 1,237 | 233,371,758 |
+| build/release-1.4.1-1273f29/build/extracted | 1,237 | 233,624,877 |
+| build/release-1.4.1-1273f29/dist/windows/ScribdPDFDownloader | 1,237 | 233,624,877 |
+| build/release-1.3.1-9d5f877/source/dist/windows/ScribdPDFDownloader | 1,238 | 233,685,882 |
+| **Total** | **7,423** | **1,401,174,545** |
+
+- The six target trees went from 1,401,174,545 logical bytes to zero. Drive free space rose from 53,330,718,720 to 54,748,360,704 bytes during removal. The two figures measure different things. Evidence logs and the exact retained ZIP mapping are in `build/e02-restore-rehearsal` and `build/E02-retention-inventory.md`.
+- To recover a retired bundle, match the retained ZIP to its detached checksum, extract it into an empty folder and check its BUILD-INFO.json. The 1.0.0 base ZIP and checksum stay at their original `dist/windows` paths for `dist/local-archive/RESTORE.md`. Kept verified ZIPs and notes, 1.5.0 evidence, unique local builds, active environments, nested repositories and user data.
+- The archive check passed for 39 Markdown links and anchors, 10 retained ZIPs and their applicable checksums. All six retired trees were absent.
+- The first extracted suite passed 747 tests and 149 subtests and failed two widget fixtures. A folder name containing `81` matched the bulk-name search. The fixture now controls the hidden row's folder name, and the priority fixture uses a title search term independent of numbered temporary directories. The staged shutdown fixture now waits for Tk to handle any outstanding settings save. Existing selection, persistence and no-autostart assertions are preserved. The focused Windows run used a temporary path containing `811` and passed all 10 priority and staging tests. Ruff and mypy passed.
+- The fixture-only revision `420d45ee345d2cbf346c09747a52b19a10a6b8b1` passed all 749 tests and 149 subtests in both Windows source and extracted suites with real Tk and Chromium required. Source coverage was 72%, including branches. The sdist, wheel inventory and installed CLI passed. The isolated build needed access to PyPI for setuptools. The source coverage run passed after rerunning with the Windows access needed for Chromium, hard links, junctions and Script Host.
+- The [E02a Tests run](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52811307449) passed Ubuntu 3.12 Xvfb, including the recovery fixture. Six of seven jobs passed. The Windows 3.12 source suite passed, and its extracted suite failed the transfer-before-completion fixture while waiting for a staged start. The same trace recorded Tk finalizers on a worker thread. The fixture's polling callback held the destroyed review dialog in a reference cycle. It now records an integer count and keeps the staged and imported row assertions.
+- All 16 transfer widget tests and Ruff passed after the E02b fixture change. The hosted log did not identify which objects produced the finalizer warnings. No application or release binary changes were made during closeout.
