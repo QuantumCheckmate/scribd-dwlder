@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import queue
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
@@ -48,6 +50,10 @@ def test_import_never_joins_opted_in_next_batch(tmp_path, timing):
 
 def test_transfer_errors_and_export_preserve_canonical_order(tmp_path):
     _run_tk_case(tmp_path, "_check_transfer_errors_and_export")
+
+
+def test_closed_transfer_review_does_not_need_cyclic_collection(tmp_path):
+    _run_tk_case(tmp_path, "_check_transfer_review_lifetime")
 
 
 def test_autosave_coalesces_rapid_edits_and_replays_item_outcomes(tmp_path):
@@ -282,6 +288,26 @@ def _check_no_eligible_rows(directory, contents):
         assert _ids(app.tasks) == ["710"]
         assert not app.busy and submissions.empty()
         gui.messagebox.showerror.assert_not_called()
+
+
+def _check_transfer_review_lifetime(directory):
+    with _offline_app(directory) as (app, root, _submissions, config):
+        source = _transfer_file(config.parent, QueueTask(10, "710"))
+        references = []
+
+        def confirm(dialog):
+            references.append(weakref.ref(dialog))
+            dialog.confirm.invoke()
+
+        # Keep automatic GC out of the test so only reference release on the
+        # Tk thread can retire the dialog before the next worker starts.
+        gc.disable()
+        try:
+            _choose_transfer(app, root, source, confirm)
+            assert len(references) == 1 and references[0]() is None
+            assert _ids(app.tasks) == ["710"]
+        finally:
+            gc.enable()
 
 
 def _add_draft(app, text):

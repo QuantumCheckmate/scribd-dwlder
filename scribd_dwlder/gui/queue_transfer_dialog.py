@@ -197,3 +197,10 @@ class QueueTransferDialog(simpledialog.Dialog):
         self.result = QueueTransferImport(
             self._eligible, use_imported_directories=self._has_overrides and self._use_imported.get(),
         )
+
+    def destroy(self) -> None:
+        super().destroy()
+        # Child widgets retain their master even after Tcl destroys them.
+        # Drop the reverse references while still on the Tk thread.
+        for name in ("_body", "table", "use_imported", "confirm"):
+            self.__dict__.pop(name, None)
