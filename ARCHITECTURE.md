@@ -99,7 +99,10 @@ flowchart TD
 
 ### GUI
 
-- Tk widgets are owned by the Tk main thread.
+- Tk widgets are owned by the Tk main thread. When a queue transfer or PDF
+  Actions review closes, it releases references to its child widgets on that
+  thread. PDF Actions also unregisters Tcl variable traces before destroying
+  its controls. The caller receives a plain Python result.
 - Running stage labels use progress milestones in core.py and pdf.py. Keep RUNNING_STAGES aligned with those percentages. Only task events determine outcomes. Worker text stays available in Details.
 - Draft parsing is local. The GUI reviews input against a snapshot of queued
   document IDs and retains unmatched lines in the text editor. Only accepted
