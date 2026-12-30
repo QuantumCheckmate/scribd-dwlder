@@ -49,7 +49,7 @@ from .activity import ActivityHistory, redact_activity
 from .bulk_name_dialog import BulkNameDialog
 from .controller import QueueController
 from .details import DetailsWindow
-from .presentation import QueueView
+from .presentation import QueueView, document_label
 from .queue_actions import QueueMove, reorder_queue
 from .queue_transfer_dialog import QueueTransferDialog
 from .settings_autosave import (
@@ -127,6 +127,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self._batch_completing = False
         self._pdf_operation_busy = False
         self._pdf_operation_id = 0
+        self._pdf_sequence_cancel: threading.Event | None = None
+        self._configured_pdf_run = None
+        self._configuring_pdf_actions = False
 
         self.queue_state = QueueState()
         self.queue_staging = QueueStaging(self.queue_state)
@@ -641,6 +644,45 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         )
         if rows:
             self._start_tasks(list(rows))
+
+    def _download_with_pdf_actions(self) -> None:
+        if (self.busy or self._pdf_operation_busy or self._closing
+                or self._batch_completing or self._configuring_pdf_actions or self._performance_errors()):
+            return
+        targets = self._download_targets()
+        if not targets:
+            return
+
+        from .pdf_actions_dialog import PdfActionSource, configure_pdf_actions
+
+        shared = Path(self._shared_folder_text()).expanduser().absolute()
+        sources = []
+        for row in targets:
+            label, number = document_label(row)
+            folder = Path(row.custom_dir).expanduser().absolute() if row.custom_dir else shared
+            stem = sanitize_filename(Path(label).stem, number or str(row.id))[:80]
+            sources.append(PdfActionSource(row.id, label, folder / f"{stem}-{row.id}-pages.pdf"))
+        protected = tuple(row.result_path for row in self.tasks if row.result_path is not None)
+        inputs = tuple((row.id, row.url, row.custom_dir, row.custom_name) for row in targets)
+        shared_text = self._shared_folder_text()
+        self._configuring_pdf_actions = True
+        self._update_start_controls()
+        try:
+            config = configure_pdf_actions(
+                self.root, tuple(sources), suggested_merge_target=shared / "merged-batch.pdf",
+                protected_paths=protected,
+            )
+        finally:
+            self._configuring_pdf_actions = False
+            if not self._destroyed:
+                self._update_start_controls()
+        if config is None or self._closing or self._destroyed:
+            return
+        current = tuple((row.id, row.url, row.custom_dir, row.custom_name) for row in self._download_targets())
+        if inputs != current or shared_text != self._shared_folder_text():
+            self._set_status_key("gui.d07.queue_changed")
+            return
+        self._start_tasks(targets, pdf_actions=config)
 
     def _on_tree_select(self) -> None:
         self._update_queue_controls()
@@ -1487,7 +1529,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             if not confirmed or self._closing or run_id != self._run_id:
                 return
         self._closing = True
-        if self.busy:
+        if self.busy or getattr(self, "_pdf_sequence_cancel", None) is not None:
             self.cancel_download()
         self._finish_pending_close()
 

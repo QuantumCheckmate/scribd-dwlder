@@ -1392,7 +1392,7 @@ def _measure_display(app, case):
     assert "10" in visible, (case, visible, offset, view.winfo_height(), tree.bbox("10"))
     if int(dpi) == 96 and width >= 1000 and height >= 688 and not app.advanced_visible:
         assert len(visible) >= 6, (case, visible)
-    for widget in (app.download_btn, app.pause_btn, app.cancel_btn, app.activity_toggle_btn,
+    for widget in (app.download_btn, app.pdf_actions_btn, app.pause_btn, app.cancel_btn, app.activity_toggle_btn,
                    app.copy_log_btn, app.save_log_btn, *app._selection_controls):
         left, top = widget.winfo_rootx() - root.winfo_rootx(), widget.winfo_rooty() - root.winfo_rooty()
         label = widget.cget("text")
@@ -1479,7 +1479,7 @@ def _check_workspace(directory, language, theme, dpi):
         app.input_toggle_btn.invoke()
         app.tree.selection_set("1")
         view = app.workspace_view
-        buttons = (app.download_btn, app.download_selected_btn, app.pause_btn,
+        buttons = (app.download_btn, app.pdf_actions_btn, app.download_selected_btn, app.pause_btn,
                    app.cancel_btn, app.details_btn, app.set_folder_btn)
         for width, height in ((1000, 688), (1100, 900), (1400, 1000), (1000, 688)):
             root.geometry(f"{width}x{height}+0+0")

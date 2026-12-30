@@ -10,6 +10,7 @@ import traceback
 from collections import Counter
 from pathlib import Path
 from tkinter import filedialog, messagebox
+from typing import TYPE_CHECKING
 
 from ..gui_state import (
     BatchCancelledEvent,
@@ -42,6 +43,10 @@ from ..parsing import LinkReview, review_links
 from .merge_model import MergeCandidate, MergePreview, inspect_merge_selection
 from .pdf_dialogs import MergeDialog, PageRangeDialog
 from .presentation import document_label, download_targets
+
+if TYPE_CHECKING:
+    from ..pdf_sequence import PdfSequenceResult
+    from .pdf_actions_dialog import PdfActionsConfig
 
 
 class QueueController:
@@ -367,9 +372,9 @@ class QueueController:
             return
         self._start_tasks(runnable)
 
-    def _start_tasks(self, runnable: list[QueueTask]) -> None:
+    def _start_tasks(self, runnable: list[QueueTask], *, pdf_actions: PdfActionsConfig | None = None) -> None:
         if (self.busy or self._pdf_operation_busy or getattr(self, "_closing", False)
-                or getattr(self, "_batch_completing", False)):
+                or getattr(self, "_batch_completing", False) or getattr(self, "_configuring_pdf_actions", False)):
             return
         try:
             options = self._advanced_options()
@@ -442,6 +447,7 @@ class QueueController:
         self.paused = False
         self._run_id += 1
         run_id = self._run_id
+        self._configured_pdf_run = (run_id, pdf_actions) if pdf_actions is not None else None
         self.run_task_ids = [t.id for t in runnable]
         self.item_cancel_events = {
             t.id: threading.Event() for t in runnable
@@ -483,6 +489,12 @@ class QueueController:
 
     def cancel_download(self) -> None:
         if not self.busy:
+            cancel_pdf = getattr(self, "_pdf_sequence_cancel", None)
+            if cancel_pdf is not None:
+                cancel_pdf.set()
+                self.queue_staging.discard_auto_start(self._run_id)
+                self._set_status_key("gui.d07.cancelling")
+                self._update_queue_controls()
             return
         self.cancel_event.set()
         staging = getattr(self, "queue_staging", None)
@@ -684,6 +696,9 @@ class QueueController:
                     self._recover_failed_terminal_event(exc, run_ids)
                 elif pdf_terminal and self._pdf_operation_busy:
                     self._pdf_operation_busy = False
+                    if event.operation == "sequence":
+                        self._pdf_sequence_cancel = None
+                        self.queue_staging.discard_auto_start(self._run_id)
                     self._update_queue_controls()
                     self._update_footer_buttons()
             finally:
@@ -694,6 +709,7 @@ class QueueController:
     def _recover_failed_terminal_event(self, error: Exception, run_ids: list[int]) -> None:
         """Consume a broken terminal event without leaving the UI busy."""
         message = t("gui.worker_unexpected", error=error)
+        self._configured_pdf_run = None
         staging = getattr(self, "queue_staging", None)
         if staging:
             staging.discard_auto_start(self._run_id)
@@ -853,10 +869,15 @@ class QueueController:
         self._append_log_factory(outcome.caption, tag=tag, run_id=self._run_id)
         self._update_queue_controls()
         self._batch_completing = True
+        pdf_run = getattr(self, "_configured_pdf_run", None)
         try:
             if not self._closing and not getattr(self, "_confirming_close", False):
                 self._after_batch_complete(outcome, interrupted=interrupted)
+                if (pdf_run is not None and pdf_run[0] == self._run_id and not interrupted
+                        and not self.cancel_event.is_set() and not (self._closing or self._destroyed)):
+                    self._run_batch_pdf_actions(pdf_run[0], pdf_run[1], outcome)
         finally:
+            self._configured_pdf_run = None
             self._batch_completing = False
         self._finish_pending_close()
         if staging:
@@ -902,10 +923,60 @@ class QueueController:
 
         self._start_pdf_operation("locate", inspect, context)
 
+    def _run_batch_pdf_actions(self, run_id: int, config: PdfActionsConfig, outcome: BatchOutcome) -> None:
+        from ..pdf_sequence import run_pdf_sequence
+
+        if self._pdf_operation_busy:
+            self._append_log_key("gui.d07.worker_busy", tag="error", run_id=run_id)
+            self.queue_staging.discard_auto_start(run_id)
+            return
+        cancel = self._pdf_sequence_cancel = threading.Event()
+        items = config.to_sequence_items(dict(outcome.saved))
+        protected = tuple({row.result_path for row in self.tasks if row.result_path is not None})
+
+        def run() -> PdfSequenceResult:
+            return run_pdf_sequence(
+                items, merge_target=config.merge_target, protected_paths=protected,
+                policy=config.policy, cancel=cancel,
+            )
+
+        self._start_pdf_operation("sequence", run, {"run_id": run_id})
+
+    def _finish_batch_pdf_actions(self, result: PdfSequenceResult, run_id: int) -> None:
+        from ..pdf_sequence import PdfTargetConflict
+
+        self._pdf_sequence_cancel = None
+        for _index, path in result.exports:
+            self._append_log_key("gui.d07.output", tag="success", run_id=run_id, path=path)
+        if result.merged is not None:
+            self._append_log_key("gui.d07.output", tag="success", run_id=run_id, path=result.merged)
+        for failure in result.failures:
+            error = failure.error
+            if isinstance(error, PdfTargetConflict):
+                detail = (t("gui.d07.result_target_exists", path=error.target) if error.reserved is None else
+                          t("gui.d07.result_target_overlap", path=error.target, reserved=error.reserved))
+            else:
+                detail = str(error)
+            if failure.index is not None:
+                detail = t("gui.d07.source_failure", position=failure.index + 1, error=detail)
+            self._append_log(detail, "error", run_id=run_id)
+        if result.cancelled or result.failures:
+            self.queue_staging.discard_auto_start(run_id)
+        key = "gui.d07.cancelled" if result.cancelled else (
+            "gui.d07.finished_errors" if result.failures else "gui.d07.finished"
+        )
+        self._set_status_key(key)
+        self._append_log_key(key, tag="error" if result.failures else "muted", run_id=run_id)
+        self._update_queue_controls()
+        final = result.merged or (result.exports[-1][1] if result.exports else None)
+        if final is not None and not self._closing:
+            self._show_pdf_result(t("gui.d07.title"), f"{t(key)}\n\n{final}", final)
+
     def _start_pdf_operation(
         self, operation: str, function, context: dict[str, int | str], *, sources: tuple[Path, ...] = (),
     ) -> None:
-        if self.busy or self._pdf_operation_busy:
+        if (self.busy or self._pdf_operation_busy or getattr(self, "_closing", False)
+                or (operation != "sequence" and getattr(self, "_configured_pdf_run", None) is not None)):
             return
         self._pdf_operation_busy = True
         self._pdf_operation_id += 1
@@ -915,6 +986,7 @@ class QueueController:
             "locate": "gui.checking_pdf", "page_preview": "gui.checking_pdf",
             "merge_preview": "gui.merge_checking",
             "browser_check": "gui.browser_checking",
+            "sequence": "gui.d07.running",
         }[operation])
         self._update_queue_controls()
 
@@ -934,7 +1006,8 @@ class QueueController:
             except Exception as exc:
                 key = {"merge": "gui.merge_error", "pages": "gui.pages_error",
                        "page_preview": "gui.invalid_pdf", "merge_preview": "gui.merge_error",
-                       "locate": "gui.invalid_pdf", "browser_check": "gui.browser_check_error"}[operation]
+                       "locate": "gui.invalid_pdf", "browser_check": "gui.browser_check_error",
+                       "sequence": "gui.d07.error"}[operation]
                 self.queue.put(
                     PdfOperationErrorEvent(
                         operation_id=operation_id,
@@ -960,12 +1033,15 @@ class QueueController:
         self,
         operation_id: int,
         operation: str,
-        result: Path | MergePreview,
+        result: Path | MergePreview | PdfSequenceResult,
         context: dict[str, int | str],
     ) -> None:
         if operation_id != self._pdf_operation_id or not self._pdf_operation_busy:
             return
         self._pdf_operation_busy = False
+        if not isinstance(result, (Path, MergePreview)):
+            self._finish_batch_pdf_actions(result, int(context["run_id"]))
+            return
         if isinstance(result, MergePreview):
             self._set_status_key("gui.ready_status")
             self._update_queue_controls()
@@ -1043,6 +1119,8 @@ class QueueController:
         if staging:
             staging.discard_auto_start(self._run_id)
         self._pdf_operation_busy = False
+        if operation == "sequence":
+            self._pdf_sequence_cancel = None
         missing = [path for path in sources if not path.is_file()]
         if missing:
             for path in missing:

@@ -149,6 +149,12 @@ flowchart TD
 - Closing during a run or asynchronous PDF operation keeps polling active and defers settings persistence/window destruction until the terminal event.
 - PDF merge and page export use separate operation IDs and background threads so large files do not block Tk painting and input. Export first inspects the selected file on the serialized PDF worker. Tk validates the range against that page count, then extraction validates it again against the reopened source before publication. Result actions capture the output path independently of the queue selection and are suppressed during shutdown.
 - Merge review takes an immutable snapshot in queue order. The worker identifies aliases and reads bookmark titles on the serialized PDF thread. Reordering in the dialog changes only its local list. The writer rechecks source protection and keeps atomic output publication.
+- Optional post-download PDF actions bind a confirmed order, ranges and targets
+  to the download run and stable row IDs. The configured sequence sees actual
+  saved paths after the terminal batch event. It shares the PDF worker and
+  native export and merge primitives with the CLI. Its writer never replaces a
+  destination and leaves the download records unchanged. A failure, cancellation
+  or close revokes automatic start for that run's staged rows.
 
 ### Core
 

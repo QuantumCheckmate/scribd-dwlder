@@ -68,7 +68,7 @@ Checked December 29, 2026.
 | D03 | Filter and search without hidden actions | Synced, Windows source and distribution verified | b752282 |
 | D04 | Prioritize documents and preview bulk names | Synced, Windows source and distribution verified | 44aaea6 |
 | D05 | Prepare the next batch while work runs | Done | d96b5a5 |
-| D06 | Persist queue changes safely and transfer lists | Done locally | D06 commit |
+| D06 | Persist queue changes safely and transfer lists | Done | e92db60 |
 | D07 | Offer optional PDF actions after download | Pending | — |
 | D08 | Measure large queues and slow storage | Pending | — |
 | D09 | Verify combined batch workflows | Pending | — |
@@ -306,3 +306,10 @@ Checked December 29, 2026.
 - A clean staged snapshot passed 625 source tests, 149 subtests, Ruff, mypy, and 72% branch-inclusive coverage. The extracted run passed 624 tests and 149 subtests. The French workspace case at 120 DPI intermittently observed an unmapped Download button. Retest after reviewing that fixture and the D06 fixes for protected export targets, saved-history warnings, and settings capacity.
 - Export rejects the settings, backup, lock, and aliases. Imports that would overfill remembered settings are rejected before adding rows. A later smaller snapshot can recover from a size failure. The privacy panel reports when history removal is pending or failed, offers Retry privacy save, and still requires consent to overwrite a conflicting revision.
 - The final staged snapshot passed 634 tests and 149 subtests in each of the source and extracted suites. The workspace fixture waits for stable native mapping and keeps its visibility and selection assertions. Ruff, mypy, 73% branch-inclusive coverage, sdist, wheel, and the installed CLI passed.
+- Pushed D06 and verified remote tip e92db60c565c7db136c9304492ca3d7e8b522595. [Hosted Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52655593002) were queued at verification.
+
+### D07 · Optional PDF actions after download
+
+- A real Tk run passed 79 focused tests across the PDF actions dialog, staging and workspace. The action keeps draft links untouched and reviews the queued scope. It captures per-source ranges, output order, destinations and the missing-source policy before downloads start. Full originals are kept and PDF actions use their actual saved paths after the batch settles.
+- The GUI uses the serialized PDF worker and shares the PDF sequence and export and merge helpers with the CLI. The CLI keeps its automatic names and output and error semantics. The GUI adds confirmed destinations, protection against overwriting existing files, and an explicit skip policy.
+- The Windows staged snapshot passed 708 tests and 149 subtests in each of the source and extracted suites, including the PDF Actions button in the display matrix. Ruff, mypy, 71% branch-inclusive source coverage, sdist, wheel, and the installed CLI passed.

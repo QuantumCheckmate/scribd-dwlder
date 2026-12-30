@@ -91,6 +91,7 @@ class WidgetMixin:
         self.tree.heading("progress", text=t("gui.col_progress"))
         fit_table(self.tree, self.style)
         self.cancel_btn.configure(text=t("gui.cancel"))
+        self.pdf_actions_btn.configure(text=t("gui.d07.button"))
         self.pause_btn.configure(
             text=t("gui.resume") if self.paused else t("gui.pause")
         )
@@ -662,6 +663,8 @@ class WidgetMixin:
         self.download_btn.grid(row=0, column=0, sticky="w")
         self.download_btn.bind("<Enter>", lambda _e: self._hover_download(True))
         self.download_btn.bind("<Leave>", lambda _e: self._hover_download(False))
+        self.pdf_actions_btn = ttk.Button(action_row, command=commands._download_with_pdf_actions)
+        self.pdf_actions_btn.grid(row=0, column=1, sticky="w", padx=(6, 0))
         self.cancel_btn = ttk.Button(
             action_row,
             text=t("gui.cancel"),
@@ -890,11 +893,11 @@ class WidgetMixin:
                 sideways.grid()
             else:
                 sideways.grid_remove()
-            buttons = (self.download_btn, self.cancel_btn, self.pause_btn)
+            buttons = (self.download_btn, self.pdf_actions_btn, self.cancel_btn, self.pause_btn)
             wrap = sum(b.winfo_reqwidth() for b in buttons) + 90 > width
             for i, button in enumerate(buttons[1:]):
                 if int(button.grid_info()["row"]) != int(wrap):
-                    button.grid_configure(row=int(wrap), column=i if wrap else i + 2)
+                    button.grid_configure(row=int(wrap), column=i if wrap else i + 1)
             if self.tasks:
                 self._queue_resized(_event)
 
@@ -1434,7 +1437,7 @@ class WidgetMixin:
             self._update_start_controls()
 
     def _update_start_controls(self) -> None:
-        idle = not self.busy and not self._pdf_operation_busy
+        idle = not (self.busy or self._pdf_operation_busy or self._closing or self._configuring_pdf_actions)
         valid = not self._performance_errors()
         pending = len(self._download_targets())
         review = self._draft_review()
@@ -1445,6 +1448,7 @@ class WidgetMixin:
         self.download_btn.configure(
             text=f"{caption} ({count})", state="normal" if idle and valid and count else "disabled"
         )
+        self.pdf_actions_btn.state(["!disabled" if idle and valid and pending else "disabled"])
         self._style_download_button()
         if draft and pending and idle and valid:
             self.queued_only_btn.configure(text=f"{self._queue_caption('gui.queued_only')} ({pending})")
@@ -1554,6 +1558,10 @@ class WidgetMixin:
         self._update_queue_privacy()
         set_enabled(self.queue_transfer_btn, can_edit)
         self.queue_transfer_menu.entryconfigure(1, state="normal" if can_edit and total else "disabled")
+        pdf_cancel = self._pdf_sequence_cancel
+        self.cancel_btn.configure(text=t("gui.d07.cancel_button" if pdf_cancel is not None else "gui.cancel"))
+        set_enabled(self.cancel_btn, (self.busy and not self.cancel_event.is_set())
+                    or (pdf_cancel is not None and not pdf_cancel.is_set()))
         self._update_batch_outcome()
         self._update_footer_buttons()
         self._schedule_layout()

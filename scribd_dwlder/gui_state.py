@@ -15,6 +15,7 @@ from .parsing import normalize_scribd_url
 if TYPE_CHECKING:
     from .gui.merge_model import MergePreview
     from .models import BatchDownloadItem, BatchDownloadSummary
+    from .pdf_sequence import PdfSequenceResult
 
 
 TASK_STATUSES = ("Pending", "Running", "Done", "Failed", "Cancelled", "Missing")
@@ -383,7 +384,7 @@ class PdfOperationEvent:
 
 @dataclass(frozen=True)
 class PdfOperationDoneEvent(PdfOperationEvent):
-    result: Path | MergePreview
+    result: Path | MergePreview | PdfSequenceResult
     context: dict[str, int | str]
 
 

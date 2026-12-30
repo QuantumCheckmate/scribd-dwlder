@@ -232,6 +232,17 @@ see how many PDFs went to each folder, or open Details for a failed document.
 These choices are independent of the current queue selection. The batch dialog
 is off by default and can be set to **Never**, **Errors only**, or **Always**.
 
+Choose **Download with PDF actions…** to configure the queued documents. Draft
+links stay in the editor. Review the order, enter ranges for individual PDFs,
+and optionally merge the exports and any included full PDFs. The app saves
+the full downloads first and keeps those originals. Confirmed targets must be
+new PDF files. If a source or range is invalid, the default stops the PDF
+actions. You can explicitly choose to skip failures. A merge still needs two
+usable inputs. **Cancel PDF actions** stops before further output is published.
+Any files already published remain available. The result window opens or
+reveals the merge, or the last completed export if there is no merge. Activity
+lists the other outputs and any failures.
+
 Choose **Play sound**, **Flash taskbar (Windows)**, and **Open folder when
 finished** independently. On macOS and Linux, sound uses the system bell.
 **Quiet** turns off all automatic completion alerts, folder opens and dialogs.
