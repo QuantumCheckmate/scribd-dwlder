@@ -1,15 +1,16 @@
-## v1.4.1 Queue recovery and better diagnostics
+## v1.5.0 Batch workflows and PDF actions
 
-- In **Details**, fix and retry a failed link, locate a moved PDF, or explicitly download it again. **Undo** restores the last queue cleanup within the current session.
-- The latest batch result offers actions for saved files, folders, and failed rows. Choose sound, taskbar flash, summary dialogs, and single-folder auto-open independently.
-- Settings adds clipboard and queue privacy, performance presets, browser detection and a local rendering check, and request and rendering limits. The CLI and Python API keep their existing defaults.
-- Activity keeps recent entries across runs. Filter by batch, errors, or one selected document. **Copy redacted** masks common links and paths. Always review the copy before sharing.
+- Search and filter the queue, reorder pending documents, and preview filenames before applying changes.
+- Add links for the next batch while downloads run. Automatic start is optional and applies once. Imported lists always require a manual start.
+- Queue changes save during the session. **Queue transfer** copies links, folders and names to a file you can review before importing. Transfers can contain private links and paths.
+- Preview page ranges and merge order for saved PDFs. **PDF Actions** can schedule exports and a merge after a download batch. Full originals are kept.
+- Folder checks run in the background. The CLI and Python API keep their existing defaults.
 
 ### Upgrade and rollback
 
 1. Close the app. Back up your settings and keep the previous installation.
 2. Extract the full ZIP into a new folder or update the source checkout. Existing queues and PDFs need no conversion.
-3. To roll back, restore the pre-upgrade settings copy before opening an older version. Older versions can interpret Missing rows as Pending. Version 1.3.1 also discards the newer privacy, troubleshooting, and layout settings when saving.
+3. To roll back, restore the pre-upgrade settings copy before opening 1.4.1. Keep a separate copy of the current settings if you plan to return to 1.5.0. A restored queue starts interrupted downloads from the beginning when you request them.
 
 See the changelog in the source archive for details.
 

@@ -5,6 +5,40 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.5.0]
+
+### Added
+
+- Search the queue by title, document ID, file or folder. Filter by status,
+  move pending rows, and preview filename patterns before applying them.
+- Prepare a second batch while downloads run. Start it manually or opt in to
+  one automatic start after a clean finish.
+- Export and review queue lists with links, names and folders. Imported rows
+  always require a manual start.
+- Review actual page ranges and merge order for saved PDFs. Set up optional
+  page exports and a merge before a download batch, with a choice of what
+  to do if a source fails. Full originals are kept.
+
+### Changed
+
+- The GUI saves queue changes during the session and checks for concurrent
+  settings changes. Restart restores the queue. A running document goes back
+  to Pending and starts from the beginning when requested.
+- Download folder checks run in the background. Cancel during the check to
+  return to the queue without starting the batch.
+- The CLI keeps its flags and defaults. Standalone PDF export and merge keep
+  their separate result actions.
+
+### Upgrade and rollback
+
+1. Close the app, back up the settings file and keep the previous installation.
+   Existing PDFs need no conversion.
+2. Extract the full Windows ZIP into a new folder or update the source
+   checkout. Open the app and check the restored queue, paths and preferences.
+3. To roll back, close 1.5.0 and restore the pre-upgrade settings copy before
+   opening 1.4.1. Keep the current settings copy if you plan to return to 1.5.0.
+   Copies and queue transfers can contain private document links and paths.
+
 ## [1.4.1] - 2026-12-29
 
 ### Added
