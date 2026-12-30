@@ -413,3 +413,6 @@ Checked December 30, 2026.
 
 - The priority fixture drives the real settings autosave until the current queue revision is saved, then checks persisted row order as before. An explicit synchronous save can return before writing when a background save is already active. This fixture checks for save failures and gives its event loop a bounded wait.
 - All 27 focused Windows tests passed with real Tk across priority, autosave and the combined journeys. Ruff and the whitespace check passed.
+- Revision `a0e19c3454350e8df1e5c56bf44da7777d430ae9` passed all seven [gui-improvements Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52838945914) and all seven [main Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52840413999). Both runs passed macOS and the Windows Python 3.12 extracted suite.
+- The [main Windows package workflow](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52840414028) passed on the same revision, including the frozen GUI and CLI smoke tests and offline Chromium rendering after extraction. Publication was skipped as expected on a branch push.
+- E02 is complete. This closeout records the verification and leaves the public v1.5.0 tag and assets unchanged. See [GUI acceptance](GUI_ACCEPTANCE.md) for the remaining verification limits and deferred ideas.
