@@ -73,9 +73,9 @@ Checked December 30, 2026.
 | D08 | Measure large queues and slow storage | Synced, source and distribution verified | bb477fd |
 | D09 | Verify combined batch workflows | Verified in the 1.5.0 candidate | 93bdeb8, af47651 |
 | E01 | Consolidate acceptance and release evidence | [Accepted with recorded limits](GUI_ACCEPTANCE.md) | 857f4cf release source |
-| E02 | Archive completed work and retire redundant output | Archive and local checks complete | Archive commit |
+| E02 | Archive completed work and retire redundant output | Verified on gui-improvements. Main sync pending | 91d9b9b |
 | E02a | Stabilize three offline Tk widget fixtures | Source, extracted and Ubuntu Xvfb checks passed | 420d45e |
-| E02b | Stop holding the closed transfer dialog in the fixture callback | 16 focused tests passed | 8d7a982 |
+| E02b | Stop holding the closed transfer dialog in the fixture callback | Local and hosted tests passed | 8d7a982 |
 
 ## Evidence log
 
@@ -392,3 +392,5 @@ Checked December 30, 2026.
 - The fixture-only revision `420d45ee345d2cbf346c09747a52b19a10a6b8b1` passed all 749 tests and 149 subtests in both Windows source and extracted suites with real Tk and Chromium required. Source coverage was 72%, including branches. The sdist, wheel inventory and installed CLI passed. The isolated build needed access to PyPI for setuptools. The source coverage run passed after rerunning with the Windows access needed for Chromium, hard links, junctions and Script Host.
 - The [E02a Tests run](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52811307449) passed Ubuntu 3.12 Xvfb, including the recovery fixture. Six of seven jobs passed. The Windows 3.12 source suite passed, and its extracted suite failed the transfer-before-completion fixture while waiting for a staged start. The same trace recorded Tk finalizers on a worker thread. The fixture's polling callback held the destroyed review dialog in a reference cycle. It now records an integer count and keeps the staged and imported row assertions.
 - All 16 transfer widget tests and Ruff passed after the E02b fixture change. The hosted log did not identify which objects produced the finalizer warnings. No application or release binary changes were made during closeout.
+- The closeout commit `91d9b9b117279c9b91a05c72e06e8dd0b42c14af` matched `origin/gui-improvements`. All seven [hosted Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52817388819) passed on that revision, including the Windows 3.12 extracted suite and Ubuntu 3.12 Xvfb. The final local distribution check passed 749 tests and 149 subtests with real Tk and Chromium, the sdist and wheel inventories, and the installed CLI. The archive audit again passed 39 Markdown links and anchors and the 10 retained ZIPs.
+- GitHub main was last verified at `857f4cf442f58392aa8e9fda53dab3a96a00b654`. Two automatic approval reviews for the fast-forward expired before the command could run. Main verification is pending. The public v1.5.0 tag and assets remain unchanged.
