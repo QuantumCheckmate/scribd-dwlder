@@ -2,20 +2,20 @@
 
 [Plan](GUI_PLAN.md) · [Original review](GUI_REVIEW.md) · [Release guide](RELEASING.md)
 
-**Working branch** · gui-improvements started at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). Phase D continues on this branch.
+**Working branch** · gui-improvements started at 063abbca9ff1d33442a4f7f4a4b0db057e18ec38 (1.3.1). The D checkpoint is public.
 
 **How to maintain this file** · Mark work done only after its listed checks. Add the commit ID in the next update. Use the evidence log for local runs, upstream verification, workflow results, limitations and changes to scope. A pending checkpoint is not a release.
 
 ## Release review
 
-Checked December 29, 2026.
+Checked December 30, 2026.
 
 | Proposed version | Status | Evidence |
 |---|---|---|
 | 1.3.2 | Folded into 1.4.0 | A06 changed the default scope of Download. A08 reserved it for a minor version. |
 | 1.4.0 | [Published December 29, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.4.0) | A+B at ee41c81. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034415) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52513034375) passed. |
 | 1.4.1 | [Published December 29, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.4.1) | C checkpoint at 1273f29. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52584572470) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52584572448) passed. |
-| 1.5.0 | Proposed | Reassess at D09 against changes and published versions. |
+| 1.5.0 | [Published December 30, 2026](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.5.0) | D checkpoint at 857f4cf. [Tag Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52787285340) and [Windows build and publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52787285350) passed. |
 
 - Review branch, main and annotated v1.4.0 tag all identify ee41c8148536d2144539f688d342c79550f891ca. Differences from B08a are version, changelog, release notes and tracker only. [Review Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443835872), [review Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52443846362), [main Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831157) and [main Windows build](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52511831146) passed before tagging.
 - Downloaded the public ZIP and detached checksum. Both the detached checksum and GitHub asset digest matched SHA-256 360a9d30e5b79bcb1d1e3dd058fd5f35930f4f2344875a153d7a159a70bdc151. The extracted BUILD-INFO identified the exact tag commit. Frozen CLI version, argument validation, offline scan and browser PDF, both GUI themes, clean shutdown and isolated settings passed. GitHub marked v1.4.0 as latest. The release notes include upgrade, rollback and the unsigned Windows warning.
@@ -71,8 +71,8 @@ Checked December 29, 2026.
 | D06 | Persist queue changes safely and transfer lists | Done | e92db60 |
 | D07 | Offer optional PDF actions after download | Synced and verified on D06a | 7755224 |
 | D08 | Measure large queues and slow storage | Synced, source and distribution verified | bb477fd |
-| D09 | Verify combined batch workflows | Pending | — |
-| E01 | Consolidate acceptance and release evidence | Pending | — |
+| D09 | Verify combined batch workflows | Verified in the 1.5.0 candidate | 93bdeb8, af47651 |
+| E01 | Consolidate acceptance and release evidence | [Accepted with recorded limits](GUI_ACCEPTANCE.md) | 857f4cf release source |
 | E02 | Archive completed work and retire redundant output | Pending | — |
 
 ## Evidence log
@@ -346,3 +346,22 @@ Checked December 29, 2026.
 - After bounding the PDF Actions event pump, all 11 focused D09 journey and D07 integration tests passed with real Tk. Hosted cross-platform confirmation follows.
 - The remote branch matched 93bdeb884dedd8f84eefab8d18b58782f6cb3ac5. Six of seven [D09 hosted jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52776734607) passed. The macOS job finished without timing out. Six PDF Actions fixture cases failed at the initial Add button check before exercising PDF behavior. The fixture now processes its programmatic draft update before pressing Add.
 - D09a passed all 11 focused Windows real-Tk tests and Ruff. The pushed branch matched af47651e3da40d89fec7bf1d1e3ff1cb18b82bf4. Both source CLI entry points report 1.5.0 with the separate candidate version edit applied.
+- Six of seven [D09a hosted jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52780744203) passed. The macOS PDF Actions cases passed. The combined staged-start journey failed once while waiting for the staged job to start. It passed on both hosted runs of the 1.5.0 candidate.
+
+### 1.5.0 candidate and E01 acceptance
+
+- The candidate is `857f4cf442f58392aa8e9fda53dab3a96a00b654`. All seven [branch Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52781313983) passed. Main was fast-forwarded to the same commit. All seven [main Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52783844923) passed, including macOS, Windows 3.10 and 3.12, Ubuntu Xvfb branch coverage, wheel and sdist verification, and the Python 3.10 API type job. The [main Windows package](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52783844750) passed the offline suite, required Chromium, both frozen smoke locations, archive validation and upload. Publishing was skipped as expected on main.
+- A clean Windows x64 worktree and the hash-locked Python 3.12.10 environment passed 33 required Tk and Chromium tests, Ruff and mypy. Both CLI entry points reported 1.5.0. The build folder and freshly extracted ZIP passed offline scan and browser PDF checks, settings migration and retention checks, and clean real GUI launch and close in both themes. The local ZIP SHA-256 was `6af831e9004401a7ac1d192b136dc2cb85a90ed675d909cca2583fd558bb80b8`. The root `dist/windows` was untouched.
+- On Windows 11 build 26300, a one-trial pilot and five measured launches per target after one warmup all passed. Each trial used synthetic settings and verified clean exit, row identity and order, preferences and restored status. The baseline was 1.4.1 at `1273f294149d7fc23e92c31f94ebce19f56078f6` and its verified public Windows bundle. Raw results are in local `build/d09-startup-results.json`.
+
+| Launcher | Median time to visible window, 1.4.1 / 1.5.0 | Observed range, 1.4.1 / 1.5.0 | Median GUI peak working set, 1.4.1 / 1.5.0 |
+|---|---:|---:|---:|
+| Source `run.py` | 1.49 / 2.26 s | 0.62–2.61 / 1.53–4.39 s | 48.65 / 49.38 MiB |
+| Source VBS | 2.98 / 2.21 s | 1.84–4.56 / 1.85–3.28 s | 48.54 / 49.29 MiB |
+| Frozen GUI | 4.21 / 2.69 s | 2.39–4.56 / 1.66–3.99 s | 63.30 / 63.76 MiB |
+
+- The source launcher was slower in this sample. Every pair had overlapping ranges, and the runs did not measure when the window became responsive. GUI peak working set rose by less than 1 MiB for each launcher. The measurements describe one Windows system and support no general startup speed claim.
+- A separate frozen rehearsal saved a synthetic German light-theme profile in 1.4.1, opened and saved it in 1.5.0, restored the pre-upgrade copy for 1.4.1, then returned to 1.5.0 using its own copy. All four launches and closes passed. Settings bytes matched in this fixture, including stable queue IDs, Pending and Failed states, and the stored error. Real profiles were untouched.
+- The maintainer approved public v1.5.0 from the exact candidate. The annotated remote tag resolves to that commit. All seven tag Tests jobs, Windows packaging and the publication job passed. The two Windows assets are public and the notes include the unsigned warning and the upgrade and rollback instructions.
+- A fresh download of the Windows ZIP and sidecar matched both GitHub asset digests. The public ZIP SHA-256 was `150eddd5b0f470f163518622332d7dfd28b0a18c687df9b170744e50aa49ddee`. The extracted BUILD-INFO matched `857f4cf442f58392aa8e9fda53dab3a96a00b654`. Frozen CLI version and argument checks, offline scan and browser PDFs, both themes, clean shutdown, and settings migration and retention all passed on that extraction.
+- See [GUI acceptance](GUI_ACCEPTANCE.md) for how the original findings were addressed, the accessibility and native interaction gaps, and the deferred product ideas.
