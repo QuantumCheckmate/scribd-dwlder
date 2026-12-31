@@ -12,8 +12,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | --- | --- | --- | --- |
 | H01 | Baseline, plan and [control inventory](GUI_HELP_INVENTORY.md) | Verified locally | `d09844f` |
 | H02 | Download scope and unavailable-action hints | Verified locally | `7e9a43c` |
-| H03 | Queue cleanup, pause and recovery | Implemented | See branch history |
-| H04 | Activity masking, retention and history | Pending | Pending |
+| H03 | Queue cleanup, pause and recovery | Verified locally | 4c51652 |
+| H04 | Activity masking, retention and history | Verified locally | See branch history |
 | H05 | PDF Actions and output wording | Pending | Pending |
 | H06 | Prepare and verify 1.5.1 | Pending | Pending |
 | H07 | Offline Help window and navigation | Pending | Pending |
@@ -46,3 +46,5 @@ For each candidate, record both workflow links for the same main commit, local c
 - The plan revision replaces participant sessions and feedback collection with [terminology research](GUI_HELP_PLAN.md#terminology-research) and [workflow checks](GUI_HELP_PLAN.md#workflow-acceptance-checks). The first terminology decisions are supported by Adobe, PDF24 and Microsoft documentation. Use Unicode CLDR for plural and number formatting work. Record any additional sources and chosen wording per locale and key.
 - No application change, test rerun or public release was performed during planning.
 - H01 baseline on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. Python 3.12.10 on Windows passed 43 tests across localization, queue presentation and real Tk queue filtering. The three proposed release tags were absent locally. No remote release action was taken.
+- H03 Windows Tk and localization checks passed after correcting the download control wrap at 144 DPI and updating two expected captions. The cleanup and staging fixtures checked file preservation and translated hints.
+- H04 Windows Python 3.12 passed 94 tests across localization, Activity, autosave and real Tk widgets. Three display matrix checks were deferred to the checkpoint. The filtered log fixture verified both clipboard paths and saved text. The privacy fixture checked both the settings file and backup.

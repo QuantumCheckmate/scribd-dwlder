@@ -197,6 +197,8 @@ def _check_activity_history(directory):
             root.update()
             assert rendered().startswith(before)
             assert app.activity_errors_check.cget("text") == i18n.t("gui.activity_errors_only")
+            assert app.activity_export_help.winfo_ismapped()
+            assert app.activity_export_help.cget("text") == i18n.t("gui.activity_export_help")
             for widget in (app.redact_log_btn, app.activity_run_combo, app.activity_errors_check,
                            app.activity_selected_check, app.activity_follow_check):
                 assert widget.winfo_ismapped()
@@ -223,6 +225,8 @@ def _check_activity_history(directory):
             app.redact_log_btn.invoke()
             assert "9341934" not in clipboard.call_args.args[0]
             assert "Private Person" not in clipboard.call_args.args[0]
+            assert "second row failure" in clipboard.call_args.args[0]
+            assert i18n.t("gui.activity_redacted_copied") in app._activity_history.text()
         saved = Path(directory) / "activity.txt"
         with mock.patch.object(gui.filedialog, "asksaveasfilename", return_value=str(saved)):
             app.save_log_btn.invoke()

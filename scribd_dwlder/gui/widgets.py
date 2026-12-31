@@ -101,6 +101,7 @@ class WidgetMixin:
         self.copy_log_btn.configure(text=t("gui.copy_log"))
         self.save_log_btn.configure(text=t("gui.save_log"))
         self.redact_log_btn.configure(text=t("gui.activity_redacted_copy"))
+        self.activity_export_help.configure(text=t("gui.activity_export_help"))
         self.activity_errors_check.configure(text=t("gui.activity_errors_only"))
         self.activity_selected_check.configure(text=t("gui.activity_selected"))
         self.activity_follow_check.configure(text=t("gui.activity_follow"))
@@ -844,6 +845,11 @@ class WidgetMixin:
             bind_text_traversal(editor)
         self.log_text.grid(row=0, column=0, sticky="nsew")
         self.log_scroll.grid(row=0, column=1, sticky="ns")
+        self.activity_export_help = self._make_label(
+            activity, t("gui.activity_export_help"), "card_muted", justify="left", anchor="w",
+            font=(FONT_FAMILY, 9),
+        )
+        self.activity_export_help.grid(row=3, column=0, sticky="ew", pady=(4, 0))
 
         # Keep one contextual action strip distinct from queue-wide commands.
         footer = self.selection_bar = ttk.Frame(dock)
@@ -892,6 +898,7 @@ class WidgetMixin:
             flow_controls(troubleshooting_row, troubleshooting_controls, body_width)
             self.troubleshooting_note.configure(wraplength=max(200, body_width - 10))
             flow_controls(self.activity_filters, activity_filter_controls, width - 24)
+            self.activity_export_help.configure(wraplength=max(200, width - 36))
             flow_controls(completion_opts, completion_controls, body_width, gap=10)
             flow_controls(self.clipboard_suggestion_frame,
                           (self.clipboard_suggestion_label, self.accept_clipboard_btn, self.dismiss_clipboard_btn),
@@ -1119,10 +1126,12 @@ class WidgetMixin:
             self.activity_body.configure(height=min(self.activity_height, limit))
             self.activity_filters.grid()
             self.activity_body.grid()
+            self.activity_export_help.grid()
             self.activity_preview.configure(cursor="sb_v_double_arrow")
         else:
             self.activity_filters.grid_remove()
             self.activity_body.grid_remove()
+            self.activity_export_help.grid_remove()
             self.activity_preview.configure(cursor="hand2")
 
     def _toggle_activity(self) -> None:

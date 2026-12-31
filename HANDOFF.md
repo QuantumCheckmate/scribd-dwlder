@@ -27,6 +27,8 @@ The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `
 
 ## Localization review complete
 
+H03 is committed at 4c51652. Windows Tk and localization checks covered cleanup, staged starts and the 144 DPI layout fix. H04 Activity and queue privacy checks passed 94 tests with three display matrix cases deselected. The [tracker](docs/GUI_HELP_PROGRESS.md) records the fixtures. Continue with the PDF review in H05.
+
 The [localization review](docs/LOCALIZATION_REVIEW.md) is on `main`, based on `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. It audits all four catalogs, GUI workflows, CLI and launcher messages. The audit changed the report and this handoff. No code, version, tag or published assets changed.
 
 The focused offline run passed 132 tests and 32 subtests. A hard-link setup and two Windows Script Host subtests failed in the sandbox. The two affected tests passed on the unrestricted rerun, with four passing subtests. A separate non-GUI run passed 71 tests and 36 subtests. Verified CLI help and representative parser errors in every language. The report records the limits of the Tk, startup and editorial checks. No live downloads, browser integration or native-speaker sessions were performed.

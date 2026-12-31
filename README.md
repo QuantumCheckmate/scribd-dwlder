@@ -219,7 +219,7 @@ and filenames in queue order, including hidden rows. The file can contain
 private links and paths. It omits the PDFs and download results. The import
 preview skips duplicate IDs and shows proposed folders. Imported rows use
 the shared folder unless you select **Use folders from the file**. Transfer
-files can hold up to 10,000 rows and 4 MiB. If **Remember queue** is on,
+files can hold up to 10,000 rows and 4 MiB. If **Save queue between sessions** is on,
 the resulting settings must also fit within 4 MiB. Start imported rows manually,
 even when **Start next batch automatically** is on.
 
@@ -296,7 +296,7 @@ visibility. Filter by batch, errors or a single selected queue row.
 Scroll up to read older entries, or toggle the option back on to jump to the end.
 Activity keeps up to 1,500 entries or 524,288 message characters per session.
 Long traces may be shortened. **Copy log** and **Save log…** export all retained
-entries with filters ignored. **Copy redacted** removes common links and paths
+entries with filters ignored. **Copy with partial masking** hides common links and paths
 from the clipboard copy. Read it before sharing. Titles, standalone IDs,
 unusual path formats, and sensitive details in error text can remain.
 
@@ -333,11 +333,11 @@ In **Settings**, both clipboard suggestions and queue retention start enabled.
 - Turn off **Suggest clipboard links at startup** to prevent automatic reads.
   **Use links** appends the suggested links to the draft. Bare IDs require
   explicit entry, paste or file import.
-- Turn off **Remember queue** to remove saved rows from settings and the backup
+- Turn off **Save queue between sessions** to remove saved rows from settings and the backup
   on the next successful save. If the app reports a privacy save failure,
-  history may still be on disk. Resolve the error and choose **Retry privacy save**
+  history may still be on disk. Resolve the error and choose **Retry saving queue preference**
   when idle.
-- **Clear history…** also disables queue retention and clears Activity, the
+- **Clear saved queue and Activity…** also disables queue retention and clears Activity, the
   batch summary and queue undo. Your current queue and PDFs stay available.
   Exported queues, saved logs, external backups and temporary files can still
   contain document information.

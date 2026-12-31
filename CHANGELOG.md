@@ -10,6 +10,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Download buttons explain their scope, including entries hidden by filters.
 - Queue cleanup says which entries it removes and that saved PDFs stay on disk.
   File recovery, retries, pause and the one-time next-batch start use clearer labels and hints.
+- Activity explains which log entries it copies and the limits of partial masking.
+  Queue privacy controls distinguish saved history from the current session.
 
 ### Fixed
 
