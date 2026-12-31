@@ -7,6 +7,7 @@
 
 - Help beside Settings includes offline guides and a control reference. Press F1 for contextual Help, including inside review dialogs.
 
+- Translated Activity export buttons wrap inside narrow windows. Download controls share available rows to preserve queue space.
 - Visible hints explain which queue entries are affected and what happens to saved PDFs.
 - PDF Actions explains pending downloads, page extraction, merge inputs and file preservation before you start.
 - Activity warns that partial masking can leave titles, IDs and sensitive error details in copied logs.
