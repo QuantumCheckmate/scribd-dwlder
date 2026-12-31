@@ -247,8 +247,9 @@ is off by default and can be set to **Never**, **Errors only**, or **Always**.
 
 ### PDF actions
 
-Choose **Download with PDF actions…** to configure the queued documents. Draft
-links stay in the editor. Review the order and enter ranges for individual
+Choose **Download with PDF actions…** to configure all pending queue entries,
+including any hidden by filters. Draft links stay in the editor. Review the
+order and enter ranges for individual
 PDFs. Leave a range blank to include a full PDF in a merge. Excluding a row
 from these actions leaves it in the download batch. The app saves the full
 PDFs first and keeps them. Choose new files for exports and merges.
@@ -268,7 +269,7 @@ rows with reasons and shows the bookmark name for each included PDF. Use
 and click **Save merged PDF**. Each source keeps its existing table of contents
 nested below its own bookmark.
 
-To export pages, select a single **Saved** row and choose **Export pages…**
+To extract pages, select a single **Saved** row and choose **Extract pages…**
 below the queue or in the row menu.
 The preview shows the source filename, its actual page count and how many pages
 will be exported. Enter a range such as `1-3,5,8-`, then choose a destination.

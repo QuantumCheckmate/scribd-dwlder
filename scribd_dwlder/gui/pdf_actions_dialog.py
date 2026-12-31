@@ -196,7 +196,10 @@ class PdfActionsDialog(simpledialog.Dialog):
         check_style = prefix + "TCheckbutton"
         master.columnconfigure(0, weight=1)
         master.rowconfigure(1, weight=1)
-        ttk.Label(master, text=tr("gui.d07.disclaimer"), style=label_style, wraplength=610, justify="left").grid(
+        self._scope = ttk.Label(
+            master, text=tr("gui.d07.disclaimer"), style=label_style, wraplength=610, justify="left",
+        )
+        self._scope.grid(
             row=0, column=0, sticky="ew", pady=(3, 8),
         )
 
@@ -429,7 +432,7 @@ class PdfActionsDialog(simpledialog.Dialog):
         # Retained widgets point back to this dialog through their masters.
         # Release those references and the variables on the Tk thread.
         for name in (
-            "_container", "_tree", "_up", "_down", "_include_check", "_range_entry", "_target_entry",
+            "_container", "_scope", "_tree", "_up", "_down", "_include_check", "_range_entry", "_target_entry",
             "_target_browse", "_merge_entry", "_merge_browse", "_feedback", "_confirm",
             "_included", "_pages", "_target", "_merge", "_merge_path", "_policy",
         ):

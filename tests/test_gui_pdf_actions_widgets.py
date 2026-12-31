@@ -284,6 +284,7 @@ def _check_confirmed_sequence(directory):
         assert app.pdf_actions_btn.cget("text") == i18n.t("gui.d07.button")
 
         def cancel_setup(dialog):
+            assert dialog._scope.cget("text") == i18n.t("gui.d07.disclaimer")
             assert dialog._tree.get_children() == ("40", "12", "29")
             assert dialog._confirm.instate(["disabled"])
             assert dialog._policy.get() == PartialOutputPolicy.STOP.value

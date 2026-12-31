@@ -12,6 +12,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   File recovery, retries, pause and the one-time next-batch start use clearer labels and hints.
 - Activity explains which log entries it copies and the limits of partial masking.
   Queue privacy controls distinguish saved history from the current session.
+- PDF reviews explain download scope, original file preservation, page extraction
+  and merge inputs before starting work.
 
 ### Fixed
 

@@ -25,9 +25,9 @@ This documentation refresh on `main` is based on `ded6c232c597577def6f8ea1828255
 
 The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). H01 passed 43 focused checks. H02 passed 39 localization and queue filter checks. H03 covers recovery, cleanup, pause and staging. Continue with Activity and privacy in H04. No public release is authorized or published.
 
-## Localization review complete
+H03 is committed at 4c51652 and H04 at 1791638. H05 passed 111 catalog, real Tk and PDF sequence tests. The [tracker](docs/GUI_HELP_PROGRESS.md) records the fixtures. Continue with the 1.5.1 checkpoint in H06.
 
-H03 is committed at 4c51652. Windows Tk and localization checks covered cleanup, staged starts and the 144 DPI layout fix. H04 Activity and queue privacy checks passed 94 tests with three display matrix cases deselected. The [tracker](docs/GUI_HELP_PROGRESS.md) records the fixtures. Continue with the PDF review in H05.
+## Localization review complete
 
 The [localization review](docs/LOCALIZATION_REVIEW.md) is on `main`, based on `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. It audits all four catalogs, GUI workflows, CLI and launcher messages. The audit changed the report and this handoff. No code, version, tag or published assets changed.
 
