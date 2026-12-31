@@ -201,6 +201,19 @@ def _check_actions(directory):
         tree.focus("20")
         _choose_status(app, root, "failed")
         _assert_visible(app, 99)
+        app._append_draft("81905")
+        app._update_start_controls()
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            root.update()
+            assert i18n.t("gui.start_scope_draft") in app.start_help_label.cget("text")
+            assert i18n.t("gui.start_scope_filtered") in app.start_help_label.cget("text")
+            assert app.queued_only_btn.instate(["!disabled"])
+        original_draft = app.links_text.get("1.0", "end-1c")
+        with mock.patch.object(app, "_start_tasks") as start:
+            app.queued_only_btn.invoke()
+            assert [row.id for row in start.call_args.args[0]] == [40]
+        assert app.links_text.get("1.0", "end-1c") == original_draft
         assert tree.selection() == ("99",)
         assert tree.focus() != "20"
         tree.focus_force()

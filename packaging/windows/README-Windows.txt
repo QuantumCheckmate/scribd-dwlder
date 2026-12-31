@@ -16,7 +16,7 @@ be saved directly when the app validates the image.
 First download
 --------------
 Paste links into Document links, choose a shared save folder and select Add
-to queue. Download queued starts all pending rows, including any hidden by a
+to queue. Download pending starts all pending rows, including any hidden by a
 filter. Use Download Selected for specific rows. Open a saved PDF by
 double-clicking the row. For queue transfer, recovery and PDF actions, see
 README.md in this folder.

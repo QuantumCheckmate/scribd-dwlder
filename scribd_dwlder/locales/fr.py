@@ -1,6 +1,12 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.start_scope_filtered": "Les actions sur toute la file d’attente incluent les documents admissibles masqués par les filtres.",
+    "gui.start_scope_draft": "L’ajout avec téléchargement lance les nouveaux liens et les documents en attente. Le téléchargement de la file seule laisse les nouveaux liens dans la zone de saisie.",
+    "gui.start_blocked_busy": "Attendez la fin de l’opération en cours.",
+    "gui.start_blocked_draft": "Corrigez ou effacez la saisie. Vous pouvez télécharger séparément les documents en attente, s’il y en a.",
+    "gui.start_blocked_empty": "Ajoutez un lien Scribd ou sélectionnez un document en attente, en échec ou annulé.",
+    "gui.start_blocked_selection": "Pour télécharger une sélection, choisissez un document en attente, en échec ou annulé.",
     "gui.transfer_error_settings_target": "Choisissez un autre fichier d’exportation. Cette destination est réservée aux réglages de l’application.",
     "gui.transfer_error_settings_size": "L’importation de ces lignes dépasserait la taille maximale du fichier de réglages. Aucune ligne n’a été ajoutée.",
     "gui.queue_privacy_pending": "Le réglage de confidentialité de la file est en attente d’enregistrement.",
@@ -141,9 +147,9 @@ TRANSLATIONS = {
     "gui.run_counts": "Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled} · Actifs : {active} · En attente : {waiting}",
     "gui.run_paused": "Pause · En cours : {active} · En attente : {waiting} · Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled}",
     "gui.run_cancelling": "Annulation… Actifs : {active} · En attente : {waiting} · Enregistrés : {saved} · Échecs : {failed} · Annulés : {cancelled}",
-    "gui.download_pending": "Télécharger la file",
-    "gui.add_download": "Ajouter et télécharger",
-    "gui.queued_only": "Télécharger uniquement la file",
+    "gui.download_pending": "Télécharger les documents en attente",
+    "gui.add_download": "Ajouter les liens et télécharger",
+    "gui.queued_only": "Télécharger uniquement les documents en attente",
     "gui.draft_preview": "Nouveaux : {new} · En attente : {pending} · Doublons : {duplicates} · Lignes à vérifier : {rejected}",
     'image.invalid': 'Image incorrecte ou incomplète.',
     'doc.missing_page': 'Métadonnées manquantes pour la page {page}.',
@@ -520,9 +526,9 @@ TRANSLATIONS = {
     "gui.queue_wide_restart_cancelled": "Relancer tous les annulés",
     "gui.queue_wide_remove_finished": "Retirer tous les terminés",
     "gui.queue_wide_clear": "Vider toute la file",
-    "gui.queue_wide_add_download": "Ajouter et télécharger la file",
-    "gui.queue_wide_download_pending": "Télécharger toute la file",
-    "gui.queue_wide_queued_only": "Télécharger la file sans la saisie",
+    "gui.queue_wide_add_download": "Ajouter les liens et lancer tous les téléchargements en attente",
+    "gui.queue_wide_download_pending": "Télécharger tous les documents en attente",
+    "gui.queue_wide_queued_only": "Télécharger tous les documents en attente, sans les nouveaux liens",
     "gui.queue_title_done": (
         "File de téléchargement ({total}, {finished} terminés)"
     ),

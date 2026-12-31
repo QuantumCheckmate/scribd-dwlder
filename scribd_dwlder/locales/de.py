@@ -1,6 +1,12 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.start_scope_filtered": "Aktionen für die gesamte Warteschlange gelten auch für passende Einträge, die der Filter ausblendet.",
+    "gui.start_scope_draft": "Beim Hinzufügen und Herunterladen starten neue Links und wartende Dokumente. Beim Start nur aus der Warteschlange bleiben neue Links im Eingabefeld.",
+    "gui.start_blocked_busy": "Warte, bis der aktuelle Vorgang abgeschlossen ist.",
+    "gui.start_blocked_draft": "Korrigiere oder leere das Eingabefeld. Wartende Dokumente kannst du separat herunterladen, sofern vorhanden.",
+    "gui.start_blocked_empty": "Füge einen Scribd-Link hinzu oder wähle einen wartenden, fehlgeschlagenen oder abgebrochenen Eintrag aus.",
+    "gui.start_blocked_selection": "Wähle zum Herunterladen einen wartenden, fehlgeschlagenen oder abgebrochenen Eintrag aus.",
     "gui.transfer_error_settings_target": "Wählen Sie eine andere Exportdatei. Dieses Ziel ist für die Anwendungseinstellungen reserviert.",
     "gui.transfer_error_settings_size": "Diese Einträge würden die maximale Größe der Einstellungsdatei überschreiten. Es wurden keine Einträge hinzugefügt.",
     "gui.queue_privacy_pending": "Die Änderung zum Datenschutz der Warteschlange muss noch gespeichert werden.",
@@ -141,9 +147,9 @@ TRANSLATIONS = {
     "gui.run_counts": "Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled} · Aktiv: {active} · Wartend: {waiting}",
     "gui.run_paused": "Pausiert · Noch aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
     "gui.run_cancelling": "Abbruch läuft… Aktiv: {active} · Wartend: {waiting} · Gespeichert: {saved} · Fehler: {failed} · Abgebrochen: {cancelled}",
-    "gui.download_pending": "Warteschlange starten",
-    "gui.add_download": "Hinzufügen und starten",
-    "gui.queued_only": "Nur Warteschlange starten",
+    "gui.download_pending": "Wartende Dokumente herunterladen",
+    "gui.add_download": "Links hinzufügen und herunterladen",
+    "gui.queued_only": "Nur wartende Dokumente herunterladen",
     "gui.draft_preview": "Neu: {new} · Wartend: {pending} · Duplikate: {duplicates} · Zeilen prüfen: {rejected}",
     'image.invalid': 'Ungültiges oder unvollständiges Bild.',
     'doc.missing_page': 'Fehlende Angaben für Seite {page}.',
@@ -520,9 +526,9 @@ TRANSLATIONS = {
     "gui.queue_wide_restart_cancelled": "Alle Abgebrochenen neu starten",
     "gui.queue_wide_remove_finished": "Alle Fertigen entfernen",
     "gui.queue_wide_clear": "Ganze Liste leeren",
-    "gui.queue_wide_add_download": "Hinzufügen und Liste starten",
-    "gui.queue_wide_download_pending": "Ganze Liste starten",
-    "gui.queue_wide_queued_only": "Liste ohne neue Links starten",
+    "gui.queue_wide_add_download": "Links hinzufügen und alle wartenden Dokumente herunterladen",
+    "gui.queue_wide_download_pending": "Alle wartenden Dokumente herunterladen",
+    "gui.queue_wide_queued_only": "Alle wartenden Dokumente ohne neue Links herunterladen",
     "gui.queue_title_done": (
         "Download-Warteschlange ({total}, {finished} fertig)"
     ),

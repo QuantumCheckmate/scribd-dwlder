@@ -723,9 +723,16 @@ class WidgetMixin:
             button.configure(menu=menu)
             self.batch_outcome_buttons.append((key, button, menu))
         self.batch_outcome_frame.grid_remove()
-        transfer.bind("<Configure>", lambda event: self.status_label.configure(
-            wraplength=max(200, event.width - 32), justify="left"
-        ))
+        self.start_help_label = self._make_label(
+            transfer, "", "card_muted", anchor="w", justify="left", font=(FONT_FAMILY, 9),
+        )
+        self.start_help_label.grid(row=5, column=0, sticky="ew", pady=(3, 0))
+
+        def wrap_transfer(event):
+            for label in (self.status_label, self.start_help_label):
+                label.configure(wraplength=max(200, event.width - 32), justify="left")
+
+        transfer.bind("<Configure>", wrap_transfer)
 
         # The dock keeps Activity reachable even if a tall editor needs scrolling.
         activity_card, activity = self._make_card(dock, padding=(8, 4))
@@ -1437,7 +1444,8 @@ class WidgetMixin:
             self._update_start_controls()
 
     def _update_start_controls(self) -> None:
-        idle = not (self.busy or self._pdf_operation_busy or self._closing or self._configuring_pdf_actions)
+        idle = not (self.busy or self._pdf_operation_busy or self._closing
+                    or self._configuring_pdf_actions or self._batch_completing)
         valid = not self._performance_errors()
         pending = len(self._download_targets())
         review = self._draft_review()
@@ -1455,6 +1463,26 @@ class WidgetMixin:
             self.queued_only_btn.grid()
         else:
             self.queued_only_btn.grid_remove()
+        help_keys = []
+        if not idle:
+            help_keys.append("gui.start_blocked_busy")
+        elif not valid:
+            help_keys.append("gui.performance_invalid")
+        elif draft and not new:
+            help_keys.append("gui.start_blocked_draft")
+        elif draft:
+            help_keys.append("gui.start_scope_draft")
+        elif not pending:
+            help_keys.append("gui.start_blocked_empty")
+        elif self._selected_tasks() and not self._download_targets(selected=True):
+            help_keys.append("gui.start_blocked_selection")
+        if self._queue_filter_active() and idle:
+            help_keys.append("gui.start_scope_filtered")
+        self.start_help_label.configure(text=" ".join(t(key) for key in help_keys))
+        if help_keys:
+            self.start_help_label.grid()
+        else:
+            self.start_help_label.grid_remove()
         self.links_hint_label.configure(text=t(
             "gui.draft_preview", new=new, pending=pending,
             duplicates=review.duplicates, rejected=len(review.rejected),

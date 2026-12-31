@@ -1,6 +1,12 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.start_scope_filtered": "Acțiunile pentru întreaga coadă includ și intrările eligibile ascunse de filtre.",
+    "gui.start_scope_draft": "Adăugarea și descărcarea pornește linkurile noi și documentele în așteptare. Descărcarea doar din coadă lasă linkurile noi în casetă.",
+    "gui.start_blocked_busy": "Așteaptă încheierea operațiunii curente.",
+    "gui.start_blocked_draft": "Corectează sau golește caseta de linkuri. Poți descărca separat documentele în așteptare, dacă există.",
+    "gui.start_blocked_empty": "Adaugă un link Scribd sau selectează o intrare în așteptare, eșuată ori anulată.",
+    "gui.start_blocked_selection": "Pentru a descărca selecția, alege o intrare în așteptare, eșuată ori anulată.",
     "gui.transfer_error_settings_target": "Alege alt fișier pentru export. Această destinație este rezervată setărilor aplicației.",
     "gui.transfer_error_settings_size": "Importarea acestor rânduri ar depăși limita fișierului de setări. Nu a fost adăugat niciun rând.",
     "gui.queue_privacy_pending": "Modificarea de confidențialitate a cozii așteaptă să fie salvată.",
@@ -141,8 +147,8 @@ TRANSLATIONS = {
     "gui.run_counts": "Salvate: {saved} · Erori: {failed} · Anulate: {cancelled} · Active: {active} · În așteptare: {waiting}",
     "gui.run_paused": "Pauză · În curs de finalizare: {active} · În așteptare: {waiting} · Salvate: {saved} · Erori: {failed} · Anulate: {cancelled}",
     "gui.run_cancelling": "Se anulează… Active: {active} · În așteptare: {waiting} · Salvate: {saved} · Erori: {failed} · Anulate: {cancelled}",
-    "gui.download_pending": "Descarcă din coadă",
-    "gui.add_download": "Adaugă și descarcă",
+    "gui.download_pending": "Descarcă documentele în așteptare",
+    "gui.add_download": "Adaugă linkurile și descarcă",
     "gui.queued_only": "Descarcă doar din coadă",
     "gui.draft_preview": "Noi: {new} · În coadă: {pending} · Duplicate: {duplicates} · Rânduri de verificat: {rejected}",
     'image.invalid': 'Imagine nevalidă sau incompletă.',
@@ -517,9 +523,9 @@ TRANSLATIONS = {
     "gui.queue_wide_restart_cancelled": "Repornește toate anulatele",
     "gui.queue_wide_remove_finished": "Elimină toate finalizatele",
     "gui.queue_wide_clear": "Golește întreaga coadă",
-    "gui.queue_wide_add_download": "Adaugă și descarcă din coadă",
-    "gui.queue_wide_download_pending": "Descarcă toată coada",
-    "gui.queue_wide_queued_only": "Descarcă fără linkuri noi",
+    "gui.queue_wide_add_download": "Adaugă linkurile și descarcă tot ce e în așteptare",
+    "gui.queue_wide_download_pending": "Descarcă toate documentele în așteptare",
+    "gui.queue_wide_queued_only": "Descarcă din toată coada, fără linkurile noi",
     "gui.queue_title_done": (
         "Coadă de descărcare ({total}, {finished} finalizate)"
     ),

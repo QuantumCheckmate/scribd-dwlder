@@ -126,17 +126,17 @@ identifies the interpreter and gives the matching `python -m pip` command.
    queue number. **Destination** shows **Shared** or the last folder name.
    On compact displays, **ID** and **%** can stand for **Document ID** and
    **Progress**. Use **Details** for long names and paths.
-3. **Download queued** starts all pending rows. With a draft, **Add & download**
+3. **Download pending** starts all pending rows. With a draft, **Add links and download**
    adds the new documents and starts them **along with all pending rows**.
    The preview counts new, queued and duplicate documents and lines to review.
-   If there are no new documents, **Add & download** is disabled.
-   **Download queued only** starts pending rows and keeps the draft for later.
+   If there are no new documents, **Add links and download** is disabled.
+   **Download pending only** starts pending rows and keeps the draft for later.
    To download only specific items, select one or more
-   queued, failed or cancelled rows and click **Download Selected** (or
+   queued, failed or cancelled rows and click **Download selected** (or
    right-click a single row and choose **Download this document**). Unselected
    items stay in the queue. By default two documents download at a time, each
    with its own status and progress in the queue, plus an overall progress bar.
-   **Download Selected** leaves the draft unchanged.
+   **Download selected** leaves the draft unchanged.
    **Batch processed** gives each document equal weight. It reaches 100% when
    the run is accounted for, including failures and cancellations. Check the
    saved count for successful PDFs. Active and waiting counts cover only this run.
@@ -156,7 +156,7 @@ identifies the interpreter and gives the matching `python -m pip` command.
    PDF. Details stays on that document as you select other rows. Press Escape to close.
    With several rows selected, the action bar shows eligible counts. For example,
    two saved files and three queued rows offer **Merge… (2)** and
-   **Download Selected (3)**.
+   **Download selected (3)**.
 
 ### Recover failed or missing downloads
 
@@ -178,7 +178,7 @@ If a document fails, other downloads continue. Each row shows its stage
 and progress. Check **Details** for the full message. Errors also
 appear in **Activity** and the batch summary. **Retry failed** retries every
 failed row. **Restart cancelled** runs only cancelled rows. To retry a subset
-of either group, select the rows and choose **Download Selected**.
+of either group, select the rows and choose **Download selected**.
 
 ### Search and organize the queue
 
@@ -187,9 +187,9 @@ Use **Status** to show Failed, Cancelled, Active or Saved rows and check the
 shown and total counts beside it. **Clear filters** returns to the full queue.
 If a row stops matching, it leaves the selection and any open Details for it
 closes. Selecting, downloading or merging visible rows follows queue order.
-Queue-wide actions still include hidden rows. For example, **Download all queued**
+Queue-wide actions still include hidden rows. For example, **Download all pending**
 includes pending rows outside the filter. To limit a download to visible rows,
-select them and use **Download Selected**.
+select them and use **Download selected**.
 
 In the row menu, **Move up**, **Move down** and **Move to top** prioritize
 pending rows in the full queue. The relative order of the selected rows stays
