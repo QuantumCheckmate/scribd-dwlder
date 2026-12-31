@@ -45,6 +45,20 @@ def test_registered_languages_match_catalogs():
 
 
 @pytest.mark.parametrize("language", sorted(CATALOGS))
+def test_bundled_help_topics_and_cross_references(language):
+    from scribd_dwlder.gui import help_topics
+
+    catalog = CATALOGS[language]
+    assert help_topics.RELATED.keys() <= help_topics.TOPICS.keys()
+    for topic, keys in help_topics.TOPICS.items():
+        assert keys and set(keys) <= catalog.keys()
+        assert f"help.{topic}.title" in catalog
+        assert set(help_topics.RELATED.get(topic, ())) <= help_topics.TOPICS.keys()
+    assert "1-3,5,8-" in catalog["help.pdf.saved"]
+    assert "{index} - {title}" in catalog["help.queue.organize"]
+
+
+@pytest.mark.parametrize("language", sorted(CATALOGS))
 def test_catalog_has_exact_key_and_placeholder_parity(language):
     reference = CATALOGS[i18n.DEFAULT_LANGUAGE]
     catalog = CATALOGS[language]

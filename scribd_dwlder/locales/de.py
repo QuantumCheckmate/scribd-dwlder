@@ -1,6 +1,19 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "help.related": "Verwandte Themen",
+    "help.downloads.title": "Dokumente herunterladen",
+    "help.downloads.start": "Pro Zeile einen Link einfügen oder aus einer Datei laden. Links können vor dem Start in die Warteschlange aufgenommen und geprüft werden. Beim Hinzufügen mit Download starten die neuen Links und bereits wartende Dokumente. Ein Download nur aus der Warteschlange lässt das Eingabefeld unverändert.",
+    "help.downloads.folder": "Vor dem Download einen gemeinsamen Speicherordner auswählen. Das Ordnermenü der Auswahl bietet individuelle Ziele. Über das Namensmenü lassen sich Dateinamen ändern und zurücksetzen. Bei einer fehlenden Datei helfen die Details.",
+    "help.queue.title": "Warteschlange verwalten",
+    "help.queue.scope": "Die Suche und der Statusfilter grenzen die Tabelle ein. Der Download der Auswahl erfasst passende sichtbare Einträge. Aktionen für die gesamte Warteschlange erfassen auch passende ausgeblendete Einträge. Wartende Dokumente lassen sich verschieben, um ihre Priorität zu ändern.",
+    "help.queue.batch": "Beim Pausieren starten keine weiteren Downloads. Laufende Downloads gehen weiter. Der Abbruch des Durchlaufs fordert einen Stopp für alle zugehörigen Downloads an. Während eines Durchlaufs können Links für den nächsten hinzugefügt werden. Der automatische Start gilt einmal nach einem erfolgreichen Durchlauf, der ohne Pause endet. Importierte Einträge manuell starten.",
+    "help.queue.organize": "Beim Übertragen der Warteschlange werden Links, Namen und Ordner auch für ausgeblendete Einträge gespeichert. Duplikate prüfen und Ordner aus der Datei nur übernehmen, wenn sie vertrauenswürdig sind. Die Namensvorschau zeigt Muster wie {index} - {title}. Beim Entfernen von Einträgen bleiben PDFs erhalten. Die letzte Entfernung kann bis zum Schließen der App rückgängig gemacht werden.",
+    "help.recovery.title": "Downloads wiederherstellen",
+    "help.recovery.steps": "Die Details enthalten die letzte Fehlermeldung, den Link und den Speicherpfad. Vor einem neuen Versuch lassen sich Link und Ordner ändern. Fehlt eine Datei, kann eine vorhandene PDF-Datei ausgewählt oder eine neue Kopie heruntergeladen werden. Im Ordner anzeigen öffnet den Speicherort.",
+    "help.pdf.title": "Seiten extrahieren oder PDFs zusammenführen",
+    "help.pdf.saved": "Einen gespeicherten Eintrag auswählen und 1-3,5,8- eingeben. So werden die Seiten 1 bis 3, Seite 5 und alle Seiten ab Seite 8 in dieser Reihenfolge extrahiert. Das Ergebnis in einer neuen PDF-Datei speichern. Zum Zusammenführen mindestens zwei gespeicherte PDFs auswählen und Reihenfolge und Ziel prüfen.",
+    "help.pdf.batch": "Der Download mit PDF-Aktionen verarbeitet wartende Einträge. Links im Eingabefeld bleiben stehen. Vollständige Originale werden gespeichert und bleiben erhalten. Bei leerem Seitenbereich wird die vollständige Datei zum Zusammenführen verwendet. Ausgeschlossene Zeilen werden weiterhin heruntergeladen. Ein Zielkonflikt stoppt die Aktionen.",
     "help.label": "Hilfe",
     "help.topics": "Themen",
     "help.home.title": "Erste Schritte",

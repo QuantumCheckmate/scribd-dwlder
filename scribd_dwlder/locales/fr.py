@@ -1,6 +1,19 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "help.related": "Rubriques associées",
+    "help.downloads.title": "Télécharger des documents",
+    "help.downloads.start": "Collez ou chargez un lien par ligne. Ajoutez les liens à la file pour les vérifier. L’ajout avec téléchargement lance les nouveaux liens et les documents en attente. Le téléchargement de la file seule laisse intacte la zone de saisie.",
+    "help.downloads.folder": "Choisissez le dossier partagé avant de lancer le téléchargement. Le menu de la sélection permet de choisir un autre dossier pour chaque document. Le menu des noms permet de les modifier ou de rétablir leur valeur par défaut. Consultez Détails si le fichier est introuvable.",
+    "help.queue.title": "Gérer la file d’attente",
+    "help.queue.scope": "Recherchez ou filtrez les lignes du tableau. Le téléchargement de la sélection traite les lignes sélectionnées visibles et admissibles. Les actions sur toute la file incluent les lignes admissibles masquées. Déplacez les documents en attente pour modifier leur priorité.",
+    "help.queue.batch": "La pause suspend les nouveaux départs. Les téléchargements en cours continuent. L’annulation du lot demande l’arrêt de ses téléchargements. Ajoutez des liens pendant un lot pour préparer le suivant. Le démarrage automatique s’applique une fois après un lot réussi qui se termine sans pause. Lancez manuellement les lignes importées.",
+    "help.queue.organize": "Le transfert de file enregistre les liens, noms et dossiers, y compris pour les lignes masquées. Vérifiez les doublons et acceptez les dossiers importés seulement si vous leur faites confiance. Utilisez l’aperçu pour vérifier des modèles comme {index} - {title}. Le retrait de lignes conserve les PDF. L’annulation du dernier retrait reste possible tant que l’application est ouverte.",
+    "help.recovery.title": "Récupérer un téléchargement",
+    "help.recovery.steps": "Ouvrez Détails pour voir la dernière erreur, le lien et le chemin d’enregistrement. Corrigez le lien ou le dossier avant de relancer le téléchargement. Si le fichier est introuvable, sélectionnez le PDF sur le disque ou téléchargez une nouvelle copie. Utilisez Afficher dans le dossier pour le retrouver.",
+    "help.pdf.title": "Extraire des pages ou fusionner des PDF",
+    "help.pdf.saved": "Sélectionnez une ligne enregistrée et saisissez 1-3,5,8- pour extraire les pages 1 à 3, la page 5 et les pages de 8 jusqu’à la fin, dans cet ordre. Enregistrez le résultat dans un nouveau PDF. Pour fusionner des PDF enregistrés, sélectionnez-en au moins deux et vérifiez l’ordre et la destination.",
+    "help.pdf.batch": "Le téléchargement avec des actions PDF lance les documents en attente et laisse les liens dans la zone de saisie. Les PDF d’origine sont enregistrés en entier et conservés. Une plage vide utilise le PDF entier pour la fusion. Les lignes exclues sont quand même téléchargées. Un conflit de destination arrête les actions.",
     "help.label": "Aide",
     "help.topics": "Rubriques",
     "help.home.title": "Premiers pas",

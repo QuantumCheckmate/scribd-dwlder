@@ -187,6 +187,12 @@ def _check_offline_help(directory):
         root.update()
         window = app._help_window
         assert window.winfo_viewable() and root.grab_current() is None
+        window.related.current(2)
+        window.related.event_generate("<<ComboboxSelected>>")
+        assert window.topic == "pdf" and "1-3,5,8-" in window.text.get("1.0", "end")
+        window.navigation.current(0)
+        window.navigation.event_generate("<<ComboboxSelected>>")
+        assert window.topic == "home"
         for language in i18n.LANGUAGES:
             app.set_language(language)
             root.update()

@@ -16,8 +16,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H04 | Activity masking, retention and history | Verified locally | 1791638 |
 | H05 | PDF Actions and output wording | Verified locally | 0139ee9 |
 | H06 | Prepare and verify 1.5.1 | Source prepared | be018a4 |
-| H07 | Offline Help window and navigation | Verified locally | See branch history |
-| H08 | Download, queue and PDF guides | Pending | Pending |
+| H07 | Offline Help window and navigation | Verified locally | 5372303 |
+| H08 | Download, queue and PDF guides | Verified locally | See branch history |
 | H09 | Control and shortcut reference | Pending | Pending |
 | H10 | F1 and modal dialog help | Pending | Pending |
 | H11 | Hover and keyboard tips | Pending | Pending |
@@ -50,3 +50,4 @@ For each candidate, record both workflow links for the same main commit, local c
 - H04 Windows Python 3.12 passed 94 tests across localization, Activity, autosave and real Tk widgets. Three display matrix checks were deferred to the checkpoint. The filtered log fixture verified both clipboard paths and saved text. The privacy fixture checked both the settings file and backup.
 - H05 Windows Python 3.12 passed 111 catalog, Tk and PDF sequence tests. The confirmed review covered hidden pending rows, draft text, ranges, excluded rows, order and preserved originals. The unrestricted run included the hard-link destination conflict test.
 - H06 both CLI entry points reported 1.5.1. All three DPI display matrix checks passed across the four languages and both themes. H07 passed four Tk checks, including translated header fit, modeless navigation, Escape and focus return.
+- H08 passed 41 catalog and real Tk Help checks. Navigation and cross-links open the expected topics. The guides use the queue and generated PDF behavior verified in H02–H05.

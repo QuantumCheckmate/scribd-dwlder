@@ -38,7 +38,10 @@ class HelpWindow(tk.Toplevel):
         self.text.tag_configure("heading", font=self.heading_font)
         bind_text_traversal(self.text)
         self.close_button = ttk.Button(frame, command=self.close)
-        self.close_button.grid(row=3, column=0, columnspan=2, sticky="e", pady=(8, 0))
+        self.close_button.grid(row=4, column=0, columnspan=2, sticky="e", pady=(8, 0))
+        self.related = ttk.Combobox(frame, state="readonly")
+        self.related.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.related.bind("<<ComboboxSelected>>", self._select_related)
         self.apply_theme(palette)
         self.show("home")
         self.deiconify()
@@ -52,6 +55,11 @@ class HelpWindow(tk.Toplevel):
         if index >= 0:
             self.show(tuple(help_topics.TOPICS)[index])
 
+    def _select_related(self, _event):
+        index = self.related.current()
+        if index >= 0:
+            self.show(help_topics.RELATED[self.topic][index])
+
     def show(self, topic):
         self.topic = topic
         self.title(t("help.label"))
@@ -59,6 +67,8 @@ class HelpWindow(tk.Toplevel):
         self.navigation_label.configure(text=t("help.topics"))
         self.navigation.configure(values=[help_topics.title(key) for key in help_topics.TOPICS])
         self.navigation.current(tuple(help_topics.TOPICS).index(topic))
+        self.related.configure(values=[help_topics.title(key) for key in help_topics.RELATED.get(topic, ())])
+        self.related.set(t("help.related"))
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
         self.text.insert("end", help_topics.title(topic) + "\n\n", "heading")

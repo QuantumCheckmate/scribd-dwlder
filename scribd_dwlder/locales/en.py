@@ -1,6 +1,19 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "help.related": "Related topics",
+    "help.downloads.title": "Download documents",
+    "help.downloads.start": "Paste or load one link per line. Add to queue lets you review before downloading. Add links and download starts the new links and existing pending entries. Download pending leaves the editor as it is.",
+    "help.downloads.folder": "Set the shared save folder before starting, or use the selection’s folder menu to give individual documents their own destination. Set or reset names from the name menu. Check Details if the file is missing.",
+    "help.queue.title": "Manage the queue",
+    "help.queue.scope": "Search or filter to narrow the table. Download selected acts on visible eligible selected rows. Queue-wide actions include eligible hidden rows. Move pending entries to change their priority in the full queue.",
+    "help.queue.batch": "Pause holds new starts while active downloads continue. Cancel all requests a stop for the batch. Add links during a run for the next batch. Automatic start applies once after a successful finish without a pause at completion. Imported rows always need a manual start.",
+    "help.queue.organize": "Queue transfer saves links, names and folders, including hidden rows. Review duplicates and opt in if you trust the folders in the imported file. Use the name preview to review patterns like {index} - {title}. Cleanup keeps saved PDFs. Undo restores the last removal while the app stays open.",
+    "help.recovery.title": "Recover a download",
+    "help.recovery.steps": "Open Details for the last error, link and save path. Edit the link or change the folder before retrying. For a missing file, select the PDF on disk to reconnect it or download a new copy. Use Show in folder to find the saved file.",
+    "help.pdf.title": "Extract pages or merge PDFs",
+    "help.pdf.saved": "Select a saved row and enter 1-3,5,8- to extract pages 1 to 3, page 5, and page 8 through the end in that order. Save the result to a new PDF. To merge saved PDFs, select at least two and review their order and destination.",
+    "help.pdf.batch": "Download with PDF actions starts pending entries and keeps draft links in the editor. Full originals are saved and kept. A blank range uses the full PDF in the merge. Excluded rows still download. A destination conflict stops the actions.",
     "help.label": "Help",
     "help.topics": "Topics",
     "help.home.title": "Getting started",

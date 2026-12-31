@@ -1,6 +1,19 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "help.related": "Subiecte conexe",
+    "help.downloads.title": "Descarcă documente",
+    "help.downloads.start": "Lipește sau încarcă un link pe fiecare rând. Adaugă linkurile în coadă pentru a le verifica. Adaugă și descarcă pornește descărcarea linkurilor noi și a documentelor în așteptare. Descărcarea documentelor din coadă păstrează textul din casetă.",
+    "help.downloads.folder": "Alege dosarul comun înainte de descărcare sau folosește meniul dosarelor pentru a alege destinații individuale. Meniul numelor îți permite să setezi sau să restabilești numele. Dacă fișierul lipsește, deschide Detalii.",
+    "help.queue.title": "Organizează coada",
+    "help.queue.scope": "Caută sau filtrează documentele din tabel. Descărcarea selecției include rândurile vizibile și eligibile selectate. Acțiunile pentru întreaga coadă includ și rândurile eligibile ascunse. Mută documentele în așteptare pentru a le schimba prioritatea.",
+    "help.queue.batch": "Pauza amână pornirile noi, iar descărcările în curs continuă. Anularea întregului lot cere oprirea descărcărilor. Adaugă linkuri în timpul descărcării pentru lotul următor. Pornirea automată se face o singură dată după o finalizare cu succes, fără pauză la final. Pornește manual rândurile importate.",
+    "help.queue.organize": "Transferul cozii salvează linkurile, numele și dosarele, inclusiv pe cele ascunse. Verifică duplicatele și acceptă dosarele din fișier numai dacă ai încredere în ele. Verifică numele propuse pentru modele precum {index} - {title}. Eliminarea din coadă păstrează PDF-urile. Poți anula ultima eliminare cât timp aplicația rămâne deschisă.",
+    "help.recovery.title": "Recuperează o descărcare",
+    "help.recovery.steps": "Deschide Detalii pentru ultima eroare, link și calea fișierului. Corectează linkul sau dosarul înainte de a reîncerca. Dacă fișierul lipsește, alege PDF-ul de pe disc sau descarcă o copie nouă. Folosește Arată în dosar pentru a găsi fișierul salvat.",
+    "help.pdf.title": "Extrage pagini sau combină PDF-uri",
+    "help.pdf.saved": "Selectează un rând salvat și introdu 1-3,5,8- pentru a extrage paginile 1–3, pagina 5 și paginile de la 8 până la sfârșit, în această ordine. Salvează rezultatul într-un PDF nou. Pentru a combina PDF-uri salvate, selectează cel puțin două și verifică ordinea și destinația.",
+    "help.pdf.batch": "Descărcarea cu acțiuni PDF pornește documentele în așteptare. Linkurile din casetă rămân acolo. PDF-urile originale se salvează integral și se păstrează. Un interval gol folosește PDF-ul integral la combinare. Rândurile excluse se descarcă în continuare. Un conflict de destinație oprește acțiunile.",
     "help.label": "Ajutor",
     "help.topics": "Subiecte",
     "help.home.title": "Primii pași",
