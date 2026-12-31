@@ -59,6 +59,7 @@ def test_count_labels_keep_the_number_separate_from_the_noun(language, count):
 def test_bundled_help_topics_and_cross_references(language):
     from scribd_dwlder.gui import help_topics
 
+    i18n.set_language(language)
     catalog = CATALOGS[language]
     assert help_topics.RELATED.keys() <= help_topics.TOPICS.keys()
     for topic, keys in help_topics.TOPICS.items():
@@ -66,7 +67,14 @@ def test_bundled_help_topics_and_cross_references(language):
         assert f"help.{topic}.title" in catalog
         assert set(help_topics.RELATED.get(topic, ())) <= help_topics.TOPICS.keys()
     assert set(help_topics.RELATED["reference"]) == set(help_topics.REFERENCE)
-    assert all(f"gui.{key}" in catalog for keys in help_topics.REFERENCE.values() for key in keys)
+    for topic, controls in help_topics.REFERENCE.items():
+        labels = help_topics.control_labels(topic)
+        for control, label in zip(controls, labels, strict=True):
+            assert help_topics.control_key(control) in catalog
+            assert label and not format_placeholders(label)
+    assert i18n.t("gui.undo_cleanup", count="…") in help_topics.control_labels("actions")
+    assert i18n.t("help.hide") in help_topics.control_labels("keys")
+    assert i18n.t("gui.transfer_review_use_imported") in help_topics.control_labels("transfer")
     for shortcut in ("Tab", "F2", "F10", "Ctrl+F" if language != "de" else "Strg+F"):
         assert shortcut in catalog["help.keys.body"]
     assert "1-3,5,8-" in catalog["help.pdf.saved"]

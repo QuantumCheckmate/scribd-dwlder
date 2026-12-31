@@ -5,6 +5,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Expanded the localized Help reference for conditional controls and corrected
+  its descriptions of queue shortcuts and browser settings. Help text scrolls
+  by keyboard, and F1 works inside text editors and on PDF results.
+
 ## [1.6.0] (candidate)
 
 ### Added

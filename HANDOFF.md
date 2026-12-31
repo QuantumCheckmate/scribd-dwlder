@@ -4,7 +4,7 @@
 
 Work is on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. The [plan](docs/GUI_HELP_PLAN.md), [inventory](docs/GUI_HELP_INVENTORY.md) and [tracker](docs/GUI_HELP_PROGRESS.md) describe the implementation and release checks. The 1.5.1 and 1.6.0 source checkpoints are unpublished.
 
-H16 updates displayed sizes, durations and percentages in the CLI, queue, Details and Activity. Ruff passed. Windows Python 3.12.10 passed 204 offline tests and 70 subtests with Tk required after rerunning outside the sandbox for the hard-link fixture. Continue with the H17 Help audit and H18 candidate preparation.
+H16 updates displayed numbers and binary size units. H17 extends the Help reference and keyboard support. The Windows Python 3.12.10 offline suite passed 792 tests and 185 subtests with Tk and Chromium required. Mypy passed on six modules. Continue with H18 candidate packaging and verification.
 
 ## Current state
 

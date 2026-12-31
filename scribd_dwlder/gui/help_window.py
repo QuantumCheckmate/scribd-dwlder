@@ -38,6 +38,9 @@ class HelpWindow(tk.Toplevel):
         self.heading_font.configure(weight="bold")
         self.text.tag_configure("heading", font=self.heading_font)
         bind_text_traversal(self.text)
+        for key, how in (("Up", (-1, "units")), ("Down", (1, "units")),
+                         ("Prior", (-1, "pages")), ("Next", (1, "pages"))):
+            self.text.bind(f"<{key}>", lambda _event, args=how: self._scroll(*args))
         self.close_button = ttk.Button(frame, command=self.close)
         self.close_button.grid(row=4, column=0, columnspan=2, sticky="e", pady=(8, 0))
         self.related = ttk.Combobox(frame, state="readonly")
@@ -55,6 +58,10 @@ class HelpWindow(tk.Toplevel):
         index = self.navigation.current()
         if index >= 0:
             self.show(tuple(help_topics.TOPICS)[index])
+
+    def _scroll(self, amount, units):
+        self.text.yview_scroll(amount, units)
+        return "break"
 
     def _select_related(self, _event):
         index = self.related.current()

@@ -1,6 +1,11 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "help.reader.body": "Choisissez une page dans Rubriques ou suivez un renvoi dans Rubriques associées. Placez le focus sur le texte avec Tab, puis faites défiler avec les flèches ou Page précédente et Page suivante. Fermer ou Échap ramène au contrôle précédent s’il est encore disponible. Masquer l’aide replie l’explication dans la boîte de dialogue.",
+    "help.editors.body": "Dans la boîte de dialogue du nom ou du lien, OK valide la saisie. Annuler abandonne la modification. Après correction d’un lien, le téléchargement reste en échec jusqu’à ce que vous le relanciez.",
+    "help.outcome.body": "Après un lot, Ouvrir le PDF liste les fichiers enregistrés. Afficher les dossiers liste leurs emplacements. Examiner les échecs ouvre les détails de l’élément choisi. Reprendre permet de lancer à nouveau les téléchargements en attente.",
+    "help.privacy.body": "L’effacement de l’historique enregistré nécessite une confirmation et un enregistrement réussi. Si la désactivation de la mémorisation de la file n’a pas pu être enregistrée, relancez l’enregistrement du réglage de confidentialité. La session en cours est conservée.",
+    "help.transfer.body": "L’exportation écrit toute la file, y compris les lignes masquées par les filtres, dans un fichier JSON avec les liens, les noms et les dossiers personnalisés. L’importation ouvre un aperçu. Ajouter à la file valide les nouvelles lignes. Annuler conserve la file telle quelle.",
     "gui.dialog_ok": "Valider",
     "cli.positive_integer": "Un entier positif est attendu. Valeur reçue : {value}.",
     "help.tip.pending": "Inclut tous les documents en attente et laisse les liens dans la zone de saisie.",
@@ -28,7 +33,7 @@ TRANSLATIONS = {
     "help.settings.title": "Paramètres et dépannage",
     "help.settings.body": "Le nombre de documents en parallèle limite les téléchargements simultanés. Les requêtes en parallèle concernent les pages et ressources par document. Les pages par passage du navigateur règlent la taille du lot de rendu. Les profils équilibré et mémoire réduite appliquent des valeurs prédéfinies. La réinitialisation aux valeurs enregistrées rétablit les trois valeurs du démarrage. Choisissez un navigateur ou utilisez la détection automatique et le test local. Le dépannage règle les fichiers temporaires, les tentatives et les délais de téléchargement et de rendu. Il dispose de sa propre réinitialisation.",
     "help.keys.title": "Raccourcis clavier",
-    "help.keys.body": "Tab et Maj+Tab changent de commande. Espace active les boutons et les cases. Ctrl+Entrée ajoute des liens. Ctrl+F recherche dans la file (Commande+F sur macOS). Dans le tableau, les flèches déplacent le focus, Espace sélectionne, Entrée ouvre, F2 renomme, Suppr retire et Ctrl+Z annule le retrait. Maj+F10 ou Menu ouvre le menu contextuel. Dans les actions PDF, Alt+Haut et Alt+Bas déplacent les sources. Échap ferme les fenêtres de dialogue ou efface la recherche lorsqu’elle a le focus.",
+    "help.keys.body": "Tab et Maj+Tab changent de commande. Espace active les boutons et les cases. Ctrl+Entrée ajoute des liens. Ctrl+F recherche dans la file (Commande+F sur macOS). Dans le tableau, les flèches déplacent le focus, Espace sélectionne, Entrée ouvre, F2 renomme, Suppr retire et Ctrl+Z annule le retrait. Maj+F10 ou Menu ouvre le menu contextuel. Dans les actions PDF, Alt+Haut et Alt+Bas déplacent les sources. Échap ferme les boîtes de dialogue. Dans le champ de recherche, cette touche efface la recherche et réinitialise le filtre d’état.",
     "help.system.title": "Fenêtres système",
     "help.system.body": "Les sélecteurs de fichiers et dossiers et les confirmations du système peuvent utiliser la langue du système. Les erreurs de démarrage peuvent suivre la langue du lanceur. L’aide fonctionne hors ligne et conserve vos fichiers et paramètres.",
     "help.related": "Rubriques associées",

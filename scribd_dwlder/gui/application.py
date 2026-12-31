@@ -1272,7 +1272,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self._pdf_result_dialog = PdfResultDialog(
             self.root, title, body, open_result=lambda: self._open_saved_path(target),
-            reveal_result=reveal,
+            reveal_result=reveal, help_handler=self._on_help_key,
         )
 
     def _open_saved_path(self, target: Path) -> None:

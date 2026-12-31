@@ -61,11 +61,15 @@ class PageRangeDialog(simpledialog.Dialog):
 
 
 class PdfResultDialog:
-    def __init__(self, parent, title, body, *, open_result, reveal_result):
+    def __init__(self, parent, title, body, *, open_result, reveal_result, help_handler=None):
         self.window = window = tk.Toplevel(parent)
         window.title(title)
         window.transient(parent)
         window.bind("<Escape>", lambda _event: self.close())
+        if help_handler is not None:
+            from .help_context import bind_window_help
+
+            bind_window_help(window, help_handler, "review")
         panel = ttk.Frame(window, padding=12)
         panel.pack(fill="both", expand=True)
         ttk.Label(panel, text=body, wraplength=420, justify="left").pack(anchor="w")

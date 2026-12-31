@@ -1,6 +1,11 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "help.reader.body": "Unter Themen lässt sich eine Seite wählen. Verwandte Themen führen zu weiteren Seiten. Mit Tab zum Text wechseln und mit den Pfeiltasten oder Bild auf und Bild ab scrollen. Schließen oder Esc setzt den Fokus zurück, sofern das vorherige Bedienelement noch verfügbar ist. Hilfe ausblenden klappt die Erklärung im Dialog ein.",
+    "help.editors.body": "Im Dialog für einen Dateinamen oder Link übernimmt OK den eingegebenen Wert. Abbrechen verwirft die Änderung. Nach der Korrektur eines Links bleibt der Download bis zum nächsten Versuch als fehlgeschlagen markiert.",
+    "help.outcome.body": "Nach einem Stapel listet PDF öffnen die gespeicherten Dateien auf. Ordner anzeigen listet ihre Speicherorte auf. Fehler prüfen öffnet die Details zum gewählten Eintrag. Fortsetzen gibt wartende Downloads wieder frei.",
+    "help.privacy.body": "Das Löschen des gespeicherten Verlaufs erfordert eine Bestätigung und erfolgreiches Speichern. Falls sich das Ausschalten der Warteschlangenspeicherung nicht speichern ließ, kann die Datenschutzeinstellung erneut gespeichert werden. Die laufende Sitzung bleibt erhalten.",
+    "help.transfer.body": "Der Export schreibt die gesamte Warteschlange mit Links, Namen und individuellen Ordnern in eine JSON-Datei. Das gilt auch für ausgefilterte Zeilen. Der Import öffnet eine Vorschau. Zur Warteschlange übernimmt die neuen Zeilen. Abbrechen lässt die Warteschlange unverändert.",
     "gui.dialog_ok": "OK",
     "cli.positive_integer": "Eine positive Ganzzahl ist erforderlich. Eingabe: {value}.",
     "help.tip.pending": "Erfasst alle wartenden Einträge. Links im Eingabefeld bleiben stehen.",
@@ -28,7 +33,7 @@ TRANSLATIONS = {
     "help.settings.title": "Einstellungen und Fehlerbehebung",
     "help.settings.body": "Parallele Dokumente begrenzen gleichzeitige Downloads. Parallele Anfragen betreffen Seiten und Ressourcen je Dokument. Seiten pro Browserdurchlauf bestimmen die Größe der Rendergruppe. Ausgewogen und geringer Speicherbedarf setzen Vorgaben. Auf gespeicherte Werte zurücksetzen stellt die drei Werte vom Start wieder her. Der Browser kann ausgewählt, automatisch erkannt und lokal getestet werden. Die Fehlerbehebung bietet Optionen für temporäre Dateien, Wiederholungen und Zeitlimits. Für diese Optionen gibt es eine eigene Rücksetzung.",
     "help.keys.title": "Tastenkürzel",
-    "help.keys.body": "Tab und Umschalt+Tab wechseln das Bedienelement. Die Leertaste aktiviert Schaltflächen und Kontrollkästchen. Strg+Enter fügt Links hinzu. Strg+F sucht in der Warteschlange (Befehl+F unter macOS). In der Tabelle bewegen Pfeiltasten den Fokus. Leertaste ändert die Auswahl, Enter öffnet, F2 benennt um, Entf entfernt und Strg+Z macht das Entfernen rückgängig. Umschalt+F10 oder Menü öffnet das Kontextmenü. Alt+Pfeil auf oder ab verschiebt Quellen in PDF-Aktionen. Esc schließt Dialoge oder leert eine fokussierte Suche.",
+    "help.keys.body": "Tab und Umschalt+Tab wechseln das Bedienelement. Die Leertaste aktiviert Schaltflächen und Kontrollkästchen. Strg+Enter fügt Links hinzu. Strg+F sucht in der Warteschlange (Befehl+F unter macOS). In der Tabelle bewegen Pfeiltasten den Fokus. Leertaste ändert die Auswahl, Enter öffnet, F2 benennt um, Entf entfernt und Strg+Z macht das Entfernen rückgängig. Umschalt+F10 oder Menü öffnet das Kontextmenü. Alt+Pfeil auf oder ab verschiebt Quellen in PDF-Aktionen. Esc schließt Dialoge. Im Suchfeld löscht Esc den Suchtext und setzt den Statusfilter zurück.",
     "help.system.title": "Systemdialoge",
     "help.system.body": "Datei- und Ordnerdialoge sowie Bestätigungen des Systems können die Systemsprache verwenden. Meldungen beim Start können die Sprache des Startprogramms verwenden. Die Hilfe funktioniert offline und lässt Dateien und Einstellungen unverändert.",
     "help.related": "Verwandte Themen",

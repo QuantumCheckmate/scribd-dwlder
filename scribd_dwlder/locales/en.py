@@ -1,6 +1,11 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "help.reader.body": "Use Topics to choose a page and Related topics to follow a link. Tab to the text and use the arrow keys or Page Up and Page Down to scroll. Close or Escape returns to the previous control when it is still available. Hide help folds the explanation inside a dialog.",
+    "help.editors.body": "In the filename or link editor, OK accepts the typed value and Cancel discards the edit. Changing a failed link leaves the row failed until you retry it.",
+    "help.outcome.body": "After a batch, Open PDF lists the saved files. Show folders lists their destinations. Review failures opens Details for the chosen failed row. Resume allows waiting downloads to start again.",
+    "help.privacy.body": "Clear saved history removes saved queue history after confirmation and a successful save. If turning off queue saving could not be saved, retry the privacy save; this leaves the current session intact.",
+    "help.transfer.body": "Export writes the whole queue, including rows hidden by filters, to a JSON file with links, names and folder overrides. Import opens a review. Add to queue accepts the new rows and Cancel leaves the queue unchanged.",
     "gui.dialog_ok": "OK",
     "cli.positive_integer": "Expected a positive integer, got {value}.",
     "help.tip.pending": "Includes all pending entries. Leaves the links in the editor in place.",
@@ -14,7 +19,7 @@ TRANSLATIONS = {
     "help.controls": "Controls on this screen",
     "help.reference.title": "Controls and shortcuts",
     "help.interface.title": "Interface and links",
-    "help.interface.body": "Language and theme change the interface. Settings expands preferences. Fold or pin Document links to manage space. Paste reads the clipboard on demand. Load links reads a text file. Clear input clears the draft only. Use links appends the startup suggestion. Dismiss leaves the draft unchanged.",
+    "help.interface.body": "Language and theme change the interface. Settings expands preferences. Use Add links to open or fold the editor. Keep open prevents it from folding after you add links. Paste reads the clipboard on demand. Load links reads a text file. Clear input clears the draft only. Use links appends the startup suggestion. Dismiss leaves the draft unchanged.",
     "help.names.title": "Folders and names",
     "help.names.body": "The shared folder applies to rows without an override. Select rows to set or reset their folder or name. Preview output names checks a pattern before applying it. The preview is an estimate because an existing filename can require a numbered suffix.",
     "help.actions.title": "Queue actions help",
@@ -26,9 +31,9 @@ TRANSLATIONS = {
     "help.activity.title": "Activity and notifications",
     "help.activity.body": "Expand Activity for the log and its filters. Drag the preview or use arrow keys on the Activity button to resize the panel. Filter by batch, errors or a single selected row. Follow latest returns to the end. Completion settings control sound, Windows taskbar flash, folder opening and summary dialogs. Quiet turns all of those off.",
     "help.settings.title": "Settings and troubleshooting",
-    "help.settings.body": "Parallel documents controls simultaneous documents. Page workers set the number of parallel page and asset requests per document. Pages per browser pass changes the rendering batch size. Balanced and Low memory set presets. Reset to saved restores the three values from launch. The browser chooser overrides detection. Detect and test check the browser with a local fixture. Troubleshooting controls temporary files, request attempts and the download and render time limits. Restore defaults resets these troubleshooting values.",
+    "help.settings.body": "Parallel documents controls simultaneous documents. Page workers set the number of parallel page and asset requests per document. Pages per browser pass changes the rendering batch size. Balanced and Low memory set presets. Reset to saved restores the three values from launch. The browser chooser overrides detection. Reset to automatic clears the override. Test local rendering checks the detected browser with an offline fixture. Troubleshooting controls temporary files, request attempts and the download and render time limits. Restore defaults resets these troubleshooting values.",
     "help.keys.title": "Keyboard shortcuts",
-    "help.keys.body": "Tab and Shift+Tab move between controls. Space activates buttons and toggles checkboxes. Ctrl+Enter adds links. Ctrl+F searches the queue (Command+F on macOS). In the table, use arrows to move, Space to toggle selection, Enter to activate, F2 to name, Delete to remove, and Ctrl+Z to undo. Shift+F10 or Menu opens the row menu. In PDF Actions, Alt+Up and Alt+Down reorder sources. Escape closes dialogs or clears the queue search when focused.",
+    "help.keys.body": "Tab and Shift+Tab move between controls. Space activates buttons and toggles checkboxes. Ctrl+Enter adds links. Ctrl+F searches the queue (Command+F on macOS). In the table, use arrows to move, Space to toggle selection, Enter to activate, F2 to name, Delete to remove, and Ctrl+Z to undo. Shift+F10 or Menu opens the row menu. In PDF Actions, Alt+Up and Alt+Down reorder sources. Escape closes dialogs. In the search field, it clears both the search and the status filter.",
     "help.system.title": "System dialogs",
     "help.system.body": "System-provided file, folder and confirmation controls can follow the operating system language. Startup errors may use the launcher language. Help works offline and does not change your files or settings.",
     "help.related": "Related topics",

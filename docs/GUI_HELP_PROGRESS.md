@@ -2,7 +2,7 @@
 
 [Development plan](GUI_HELP_PLAN.md) · [Localization review](LOCALIZATION_REVIEW.md) · [Release procedure](RELEASING.md)
 
-Planning began on December 31, 2026 on `main` at `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. The reviewed release baseline is 1.5.0. The localization report and handoff were already present as working-tree changes. The plan and this tracker are drafted. The implementation branch, inventory, baseline test rerun, commits and release checks are pending.
+Planning began on December 31, 2026 on `main` at `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. The reviewed release baseline is 1.5.0. The implementation is on `gui-clarity-help`.
 
 ## Implementation
 
@@ -25,16 +25,16 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H13 | Cross-language terminology | Verified locally | 0bb3ceb |
 | H14 | CLI validation and dialog buttons | Verified locally | 81a0ca5 |
 | H15 | Count agreement | Verified locally | `607f480` |
-| H16 | Localized numbers and size units | Verified locally | See branch history |
-| H17 | Audit localized Help against control behavior | Pending | Pending |
+| H16 | Localized numbers and size units | Verified locally | `f8373aa` |
+| H17 | Audit localized Help against control behavior | Verified locally | See branch history |
 | H18 | Prepare and verify 1.6.1 | Pending | Pending |
 
 ## Public checkpoints
 
 | Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
 | --- | --- | --- | --- |
-| 1.5.1 | Source prepared | Main CI and extracted Windows ZIP pending | Unpublished |
-| 1.6.0 | Source prepared | Main CI and extracted Windows ZIP pending | Unpublished |
+| 1.5.1 | Source prepared | `be018a4122aa278ad13fd5606d4a51d6ec0033b8` · Main CI and extracted Windows ZIP pending | Unpublished |
+| 1.6.0 | Source prepared | `fd49d34ec1012002a2635c3ed382f8b5486793c4` · Main CI and extracted Windows ZIP pending | Unpublished |
 | 1.6.1 | Planned | Pending | Pending |
 
 For each candidate, record both workflow links for the same main commit, local checks and skips, the result of the extracted Windows ZIP smoke test, and the workflow scenarios verified. Record candidate verification separately from publication. After an authorized publication, add the tag, date, release URL, tag workflow links, public SHA-256 and extracted public bundle results. Record pending or failed checks separately from successes.
@@ -58,3 +58,5 @@ For each candidate, record both workflow links for the same main commit, local c
 - H14 passed 77 tests and 68 subtests for catalog parity, localized argparse output and GUI workflows. The hard-link case passed in H13 on an unrestricted run. A separate real Tk fixture confirmed that both text dialog buttons render in each language and that confirm and cancel preserve their return values.
 - H15 uses count labels for Details, queue cleanup, font and image progress and CLI results. This avoids mechanical plurals and Romanian agreement problems. Catalog and Tk Details checks passed 69 tests, including counts at 0, 1, 2, 19, 20, 21 and 101.
 - H16 uses decimal commas in Romanian, French and German. Percent signs in these languages and units in fixed-point displays use spacing that keeps the quantity together. Binary sizes use MiB, or Mio in French, with 1,048,576 bytes per unit. Fixed-point fields are formatted individually so paths, links and other interpolated values keep their original text. Windows Python 3.12.10 passed 204 tests and 70 subtests across catalogs, CLI, presentation, page ranges, Activity and real Tk layouts. The successful rerun was outside the sandbox for the hard-link fixture.
+- H17 compared the grouped reference with the control inventory and handlers. The audit found missing conditional captions and explanations for Undo, queue import, batch menus, privacy retry and the text editors. In particular, queue export includes filtered-out rows, Escape in queue search clears both filters, and resetting the browser to automatic clears the override. The reference and F1 routes now document these behaviors. The term choices follow the localized PDF and desktop references in the plan.
+- The focused fixtures rendered every Help topic in all four languages, scrolled the reader by keyboard, opened Help while busy without touching the draft, and checked that F1 kept the text editor's focus, grab and input. The full Windows Python 3.12.10 run with Tk and Chromium required passed 792 tests and 185 subtests. The existing fixtures cover the actual queue, PDF, privacy and recovery actions. Linux and macOS desktop behavior, screen-reader output and independent native-speaker usability were not verified.

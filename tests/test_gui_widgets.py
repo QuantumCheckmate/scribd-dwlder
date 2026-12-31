@@ -182,13 +182,28 @@ def _check_localized_text_editor(_directory):
     dialog_class = gui.text_dialog.TextDialog
     original = dialog_class.buttonbox
     observed = []
+    errors = []
 
     def buttonbox(dialog):
         original(dialog)
+        buttons = [widget for frame in dialog.winfo_children() for widget in frame.winfo_children()
+                   if widget.winfo_class() == "TButton"]
 
         def exercise():
-            buttons = dialog.winfo_children()[-1].winfo_children()
             observed.append(tuple(button.cget("text") for button in buttons))
+            try:
+                dialog.entry.focus_force()
+                dialog.update()
+                assert dialog.grab_current() is dialog and dialog.focus_get() is dialog.entry
+                dialog.entry.event_generate("<F1>")
+                dialog.update_idletasks()
+                assert dialog.grab_current() is dialog and dialog.focus_get() is dialog.entry
+                assert dialog.entry.get() == "draft"
+                assert buttons[-1].cget("text") == i18n.t("help.hide")
+            except AssertionError as error:
+                errors.append(error)
+                dialog.cancel()
+                return
             if len(observed) % 2:
                 dialog.ok()
             else:
@@ -202,8 +217,10 @@ def _check_localized_text_editor(_directory):
                 i18n.set_language(language)
                 for expected in ("draft", None):
                     result = gui.text_dialog.ask_text("Fixture", "Fixture", initialvalue="draft", parent=root)
+                    if errors:
+                        raise errors[0]
                     assert result == expected
-                    assert observed[-1] == (i18n.t("gui.dialog_ok"), i18n.t("gui.dialog_cancel"))
+                    assert observed[-1] == (i18n.t("gui.dialog_ok"), i18n.t("gui.dialog_cancel"), i18n.t("help.label"))
     finally:
         root.destroy()
 
@@ -228,7 +245,7 @@ def _check_offline_help(directory):
         window = app._help_window
         assert window.winfo_viewable() and root.grab_current() is None
         tips = app._help_tips
-        from scribd_dwlder.gui.help_topics import TIPS
+        from scribd_dwlder.gui.help_topics import TIPS, TOPICS, control_labels, title
 
         app.pdf_actions_btn.event_generate("<Enter>")
         assert tips.target is app.pdf_actions_btn and tips.timer is not None
@@ -245,10 +262,23 @@ def _check_offline_help(directory):
         window.navigation.event_generate("<<ComboboxSelected>>")
         assert window.topic == "home"
         for language in i18n.LANGUAGES:
+            window.show("home")
             app.set_language(language)
             assert tips.timer is None and tips.window is None
             root.update()
             assert i18n.t("help.home") in window.text.get("1.0", "end")
+            for index, topic in enumerate(TOPICS):
+                window.navigation.current(index)
+                window.navigation.event_generate("<<ComboboxSelected>>")
+                body = window.text.get("1.0", "end")
+                assert window.topic == topic and body.startswith(title(topic))
+                assert all(label in body for label in control_labels(topic))
+        window.geometry("390x240")
+        window.show("settings")
+        window.text.focus_force()
+        root.update()
+        window.text.event_generate("<Next>")
+        assert window.text.yview()[0] > 0
         app.set_theme("light")
         assert window.text.cget("bg") == app._palette()["entry_bg"]
         app.help_btn.invoke()
@@ -259,14 +289,19 @@ def _check_offline_help(directory):
         assert not window.winfo_exists()
         assert root.focus_get() is app.help_btn
         for widget, topic in ((app.tree, "actions"), (app.advanced_toggle_btn, "settings"),
-                              (app.pdf_actions_btn, "review")):
+                              (app.pdf_actions_btn, "review"), (app.queue_transfer_btn, "transfer")):
             widget.focus_force()
             widget.event_generate("<F1>")
             root.update()
             assert app._help_window.topic == topic
             app._help_window.close()
+        app.links_text.insert("1.0", "123")
+        app._set_busy(True)
         app.help_btn.invoke()
         assert app._help_window is not window
+        assert app.busy and app.links_text.get("1.0", "end-1c") == "123"
+        assert root.grab_current() is None
+        app._set_busy(False)
     finally:
         root.destroy()
 

@@ -17,6 +17,8 @@ task guides or **Controls and shortcuts** in the selected language. Press **F1**
 for help with the focused control or panel. In review dialogs, Help expands
 inside the dialog and preserves your edits. Selected controls also offer short
 tips on hover or keyboard focus. The queue context menu keeps its row actions.
+In Help, Tab to the topic text and use the arrow keys or Page Up and Page Down
+to read longer pages.
 
 - Use Scribd links with `/doc/`, `/document/`, `/read/` or `/embeds/`, including
   regional links such as `https://ro.scribd.com/document/490121379/Title`.

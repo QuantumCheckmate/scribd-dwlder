@@ -20,6 +20,12 @@ def topic_for(widget):
     return "home"
 
 
+def bind_window_help(window, handler, topic):
+    """Use the main F1 binding from a separate modeless window."""
+    register(topic, window)
+    window.bind("<F1>", handler)
+
+
 def add_dialog_help(dialog, buttons, topic, *, grid_column=None, translate=t, key=None):
     """Add a disclosure to the dialog without changing its grab or focus."""
     panel = ttk.Frame(dialog, padding=(12, 3, 12, 8))

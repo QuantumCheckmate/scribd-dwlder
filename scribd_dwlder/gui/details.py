@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 from ..i18n import t
 from ..models import APP_NAME, DownloadError
 from . import text_dialog
+from .help_context import bind_window_help
 from .layout import bind_text_traversal
 from .presentation import document_label
 from .themes import FONT_FAMILY
@@ -22,8 +23,7 @@ class DetailsWindow:
         window.transient(app.root)
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.bind("<Escape>", self.close)
-        window.help_topic = "recovery"
-        window.bind("<F1>", app._on_help_key)
+        bind_window_help(window, app._on_help_key, "recovery")
         panel = ttk.Frame(window, padding=12)
         panel.pack(fill="both", expand=True)
         panel.columnconfigure(0, weight=1)

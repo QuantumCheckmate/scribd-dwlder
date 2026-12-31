@@ -26,6 +26,9 @@ class TextDialog(simpledialog.Dialog):
         ttk.Button(box, text=t("gui.dialog_cancel"), command=self.cancel).pack(side="left", padx=4)
         self.bind("<Return>", self.ok)
         self.bind("<Escape>", self.cancel)
+        from .help_context import add_dialog_help
+
+        add_dialog_help(self, box, "names", key="help.editors.body")
 
     def apply(self):
         self.result = self.entry.get()

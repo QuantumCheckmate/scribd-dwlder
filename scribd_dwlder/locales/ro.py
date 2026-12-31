@@ -1,6 +1,11 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "help.reader.body": "Alege o pagină din Subiecte sau urmează o trimitere din Subiecte conexe. Apasă Tab până la text și derulează cu săgețile sau cu Page Up și Page Down. Închide fereastra sau apasă Esc pentru a reveni la controlul anterior, dacă mai este disponibil. Ascunde ajutorul restrânge explicația din dialog.",
+    "help.editors.body": "În caseta pentru nume sau link, OK acceptă valoarea introdusă. Anulează renunță la modificare. După corectarea unui link, descărcarea rămâne marcată ca eșuată până când o reîncerci.",
+    "help.outcome.body": "După un lot, Deschide PDF afișează fișierele salvate. Arată dosarele listează destinațiile. Verifică eșecurile deschide detaliile pentru documentul ales. Reia permite pornirea descărcărilor care așteaptă.",
+    "help.privacy.body": "Ștergerea istoricului salvat necesită confirmare și salvare reușită. Dacă dezactivarea salvării cozii nu s-a putut salva, reîncearcă salvarea setării de confidențialitate. Sesiunea curentă rămâne intactă.",
+    "help.transfer.body": "Exportul scrie întreaga coadă, inclusiv rândurile ascunse de filtre, într-un fișier JSON cu linkuri, nume și dosare personalizate. Importul deschide o previzualizare. Adaugă în coadă acceptă rândurile noi. Anulează lasă coada neschimbată.",
     "gui.dialog_ok": "Confirmă",
     "cli.positive_integer": "Introdu un număr întreg pozitiv. Valoare primită: {value}.",
     "help.tip.pending": "Include toate documentele în așteptare și păstrează linkurile în casetă.",
@@ -28,7 +33,7 @@ TRANSLATIONS = {
     "help.settings.title": "Setări și depanare",
     "help.settings.body": "Documentele în paralel stabilesc câte documente se descarcă simultan. Cererile paralele controlează preluarea paginilor și resurselor fiecărui document. Paginile per trecere a browserului schimbă lotul de randare. Modurile echilibrat și memorie redusă aplică valori prestabilite. Resetarea la valorile salvate reface cele trei valori de la pornire. Poți alege browserul sau folosi detectarea automată și un test local. Depanarea controlează fișierele temporare, încercările de cereri și limitele de timp. Poți restabili valorile implicite pentru depanare.",
     "help.keys.title": "Scurtături de tastatură",
-    "help.keys.body": "Tab și Shift+Tab mută focalizarea. Spațiu activează butoane și bife. Ctrl+Enter adaugă linkuri. Ctrl+F caută în coadă (Command+F pe macOS). În tabel, folosește săgețile pentru deplasare, Spațiu pentru selectare, Enter pentru deschidere, F2 pentru nume, Delete pentru eliminare și Ctrl+Z pentru anulare. Shift+F10 sau Menu afișează meniul contextual. În acțiunile PDF, Alt+Sus și Alt+Jos reordonează sursele. Escape închide ferestrele de dialog sau golește căutarea dacă aceasta are focalizarea.",
+    "help.keys.body": "Tab și Shift+Tab mută focalizarea. Spațiu activează butoane și bife. Ctrl+Enter adaugă linkuri. Ctrl+F caută în coadă (Command+F pe macOS). În tabel, folosește săgețile pentru deplasare, Spațiu pentru selectare, Enter pentru deschidere, F2 pentru nume, Delete pentru eliminare și Ctrl+Z pentru anulare. Shift+F10 sau Menu afișează meniul contextual. În acțiunile PDF, Alt+Sus și Alt+Jos reordonează sursele. Esc închide dialogurile. În câmpul de căutare, șterge textul și resetează filtrul de stare.",
     "help.system.title": "Ferestre ale sistemului",
     "help.system.body": "Ferestrele de fișiere, dosare și confirmare oferite de sistem pot folosi limba acestuia. Erorile de pornire pot folosi limba programului de lansare. Ajutorul funcționează offline și păstrează fișierele și setările neschimbate.",
     "help.related": "Subiecte conexe",
