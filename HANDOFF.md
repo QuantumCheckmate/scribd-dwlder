@@ -6,10 +6,11 @@ The maintainer authorized public checkpoint publication on December 31, 2026. Th
 
 ## Current state
 
-The corrected Linux job passed the control bounds checks. With the persistent
-scope and file-preservation hints, Romanian at 96 DPI shows five complete rows at
-1000 by 688. The display fixture now accepts five complete rows at that size and
-continues to enforce selection visibility, focus, button bounds and label widths.
+The corrected Linux job passed the control bounds checks. With persistent scope
+and file-preservation hints, Romanian shows five complete rows and French shows
+four at 96 DPI and 1000 by 688. The fixture requires three complete rows in every
+tested size and scale and six in a tall 1000 by 1000 window at 96 DPI. Selection
+visibility, focus, button bounds and label widths remain enforced.
 
 This documentation refresh on `main` is based on `ded6c232c597577def6f8ea182825512a5a2b69d`. No application code, version, published assets or historical records changed.
 
