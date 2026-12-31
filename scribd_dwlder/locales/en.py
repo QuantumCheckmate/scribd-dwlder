@@ -213,12 +213,7 @@ TRANSLATIONS = {
         "https://ro.scribd.com/document/490121379/Title"
     ),
     "url.no_id": "Could not find a document id in that Scribd link.",
-    "browser.missing": (
-        "Microsoft Edge or Google Chrome is required to render text-based "
-        "documents, but neither was found.\n\n"
-        "Install Edge/Chrome, or point the SCRIBD_BROWSER environment variable "
-        "to the browser executable."
-    ),
+    "browser.missing": "Install Edge, Chrome, Chromium or Brave to render text-based documents. You can also set SCRIBD_BROWSER to the browser executable.",
     "browser.not_found": "Browser executable not found at:\n{path}",
     "fetch.challenge": "Scribd returned a bot challenge page.",
     "fetch.no_data": (
@@ -331,10 +326,7 @@ TRANSLATIONS = {
         "One or more Scribd document links (doc, document, read or embeds "
         "URL) or numeric ids. Multiple links are downloaded simultaneously."
     ),
-    "cli.output_help": (
-        "Output folder for documents without their own destination "
-        "(default: Downloads)"
-    ),
+    "cli.output_help": "Output folder for documents without a custom destination. The default is Downloads if available, then Documents, then your home folder.",
     "cli.dest_help": (
         "Destination folder for the URL at 1-based INDEX, e.g. "
         "--dest 2=\"D:\\Books\". May be given multiple times. URLs without "
@@ -348,7 +340,7 @@ TRANSLATIONS = {
         "the default."
     ),
     "cli.parallel_help": "Documents downloaded at the same time (default: 2)",
-    "cli.browser_help": "Path to Microsoft Edge / Google Chrome / Chromium executable",
+    "cli.browser_help": "Path to an Edge, Chrome, Chromium or Brave executable",
     "cli.workers_help": "Concurrent page/image downloads per document (default: 8)",
     "cli.batch_size_help": "Pages per headless-browser render pass (default: {count})",
     "cli.keep_temp_help": "Keep temporary downloaded files (for debugging)",
@@ -426,7 +418,7 @@ TRANSLATIONS = {
     "gui.advanced_workers": "Workers per document",
     "gui.advanced_batch": "Pages per browser pass",
     "gui.advanced_browser": "Browser path (optional)",
-    "gui.advanced_browser_title": "Choose msedge.exe or chrome.exe",
+    "gui.advanced_browser_title": "Choose a Chromium-based browser",
     "gui.advanced_keep_temp": "Keep temporary files",
     "gui.paste": "Paste",
     "gui.add_queue": "Add to queue",

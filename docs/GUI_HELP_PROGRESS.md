@@ -21,8 +21,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H09 | Control and shortcut reference | Verified locally | ebcf88b |
 | H10 | F1 and modal dialog help | Verified locally | 8735a8c |
 | H11 | Hover and keyboard tips | Verified locally | aa6a79a |
-| H12 | Prepare and verify 1.6.0 | Source prepared | See branch history |
-| H13 | Cross-language terminology | Pending | Pending |
+| H12 | Prepare and verify 1.6.0 | Source prepared | fd49d34 |
+| H13 | Cross-language terminology | Verified locally | See branch history |
 | H14 | CLI validation and dialog buttons | Pending | Pending |
 | H15 | Count agreement | Pending | Pending |
 | H16 | Localized numbers and size units | Pending | Pending |
@@ -54,3 +54,4 @@ For each candidate, record both workflow links for the same main commit, local c
 - H09 groups controls by surface and uses live catalog labels in the reference. All 41 catalog and Help checks passed. The final audit will compare individual controls with their handlers.
 - H10 passed the catalog, reference, keyboard, queue transfer and PDF checks. The PDF Actions fixture verified that F1 leaves the grab and focus in the review. The corrected fixture passed on rerun after using the review table as the keyboard target.
 - H11 passed the real Tk Help fixture with simulated hover, keyboard focus, Escape and language-change cancellation.
+- H13 uses the PDF terminology sources in the plan for merge and extraction controls. CLI help follows the local folder resolver and browser discovery, including Brave. The Windows catalog, CLI and presentation run passed 64 tests and 34 subtests.

@@ -212,12 +212,7 @@ TRANSLATIONS = {
         "https://ro.scribd.com/document/490121379/Title"
     ),
     "url.no_id": "Impossible de trouver l’identifiant du document dans ce lien Scribd.",
-    "browser.missing": (
-        "Microsoft Edge ou Google Chrome est nécessaire pour rendre les "
-        "documents textuels, mais aucun n’a été trouvé.\n\n"
-        "Installez Edge/Chrome ou indiquez le chemin de l’exécutable du "
-        "navigateur dans la variable d’environnement SCRIBD_BROWSER."
-    ),
+    "browser.missing": "Installez Edge, Chrome, Chromium ou Brave pour le rendu des documents texte. Vous pouvez aussi indiquer l’exécutable par SCRIBD_BROWSER.",
     "browser.not_found": "Exécutable du navigateur introuvable à :\n{path}",
     "fetch.challenge": "Scribd a renvoyé une page de vérification anti-robot.",
     "fetch.no_data": (
@@ -343,10 +338,7 @@ TRANSLATIONS = {
         "ou embeds) ou identifiants numériques. Plusieurs liens sont "
         "téléchargés simultanément."
     ),
-    "cli.output_help": (
-        "Dossier de sortie pour les documents sans destination propre "
-        "(par défaut : Téléchargements)"
-    ),
+    "cli.output_help": "Dossier de sortie des documents sans destination propre. Le dossier par défaut est Téléchargements s’il existe, puis Documents, puis le dossier personnel.",
     "cli.dest_help": (
         "Dossier de destination pour l’URL à l’INDEX (à partir de 1), p. ex. "
         "--dest 2=\"D:\\Books\". Peut être répété. Les URL sans --dest "
@@ -360,9 +352,7 @@ TRANSLATIONS = {
         "le nom par défaut."
     ),
     "cli.parallel_help": "Documents téléchargés en même temps (par défaut : 2)",
-    "cli.browser_help": (
-        "Chemin vers l’exécutable Microsoft Edge / Google Chrome / Chromium"
-    ),
+    "cli.browser_help": "Chemin de l’exécutable Edge, Chrome, Chromium ou Brave",
     "cli.workers_help": (
         "Téléchargements simultanés de pages/images par document (par défaut : 8)"
     ),
@@ -456,7 +446,7 @@ TRANSLATIONS = {
     "gui.advanced_workers": "Tâches par document",
     "gui.advanced_batch": "Pages par lot du navigateur",
     "gui.advanced_browser": "Chemin du navigateur (facultatif)",
-    "gui.advanced_browser_title": "Choisissez msedge.exe ou chrome.exe",
+    "gui.advanced_browser_title": "Choisir un navigateur basé sur Chromium",
     "gui.advanced_keep_temp": "Conserver les fichiers temporaires",
     "gui.paste": "Coller",
     "gui.add_queue": "Ajouter à la file",

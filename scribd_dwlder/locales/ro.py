@@ -98,7 +98,7 @@ TRANSLATIONS = {
     "gui.d07.target_required": "Alege o cale absolută către un fișier .pdf pentru {label}.",
     "gui.d07.target_conflict": "Destinația intră în conflict cu o sursă sau altă destinație: {path}",
     "gui.d07.invalid_range": "Introdu un interval de pagini valid pentru {label}, de exemplu 1-3,5,8-.",
-    "gui.d07.no_action": "Introdu un interval pentru export sau activează îmbinarea.",
+    "gui.d07.no_action": "Introdu un interval de pagini pentru extragere sau activează combinarea.",
     "gui.d07.review_ready": "Verifică ordinea și destinațiile înainte de confirmare. Fișierele vor fi verificate după descărcare.",
     "gui.d07.result_target_exists": "Destinația există deja: {path}",
     "gui.d07.result_target_overlap": "Destinația {path} intră în conflict cu calea rezervată {reserved}.",
@@ -116,7 +116,7 @@ TRANSLATIONS = {
     "gui.source_missing": "PDF-ul sursă lipsește. Deschide Detalii pentru a-l găsi sau descărca din nou.\n{path}",
     "gui.copy_failure": "Copiază mesajul de eroare",
     "gui.edit_link": "Editează linkul…",
-    "gui.repair_folder": "Schimbă folderul…",
+    "gui.repair_folder": "Schimbă dosarul…",
     "gui.retry_one": "Reîncearcă acest document",
     "gui.repair_duplicate": "Documentul {id} este deja în coadă.",
     "gui.retry_hint": "Modificările se aplică la următoarea încercare. Reîncearcă după încheierea descărcărilor.",
@@ -212,12 +212,7 @@ TRANSLATIONS = {
         "https://ro.scribd.com/document/490121379/Title"
     ),
     "url.no_id": "Nu s-a putut găsi ID-ul documentului în acel link Scribd.",
-    "browser.missing": (
-        "Pentru a reda documentele cu text este necesar Microsoft Edge sau "
-        "Google Chrome, dar niciunul nu a fost găsit.\n\n"
-        "Instalează Edge/Chrome sau indică variabila de mediu SCRIBD_BROWSER "
-        "către executabilul browserului."
-    ),
+    "browser.missing": "Instalează Edge, Chrome, Chromium sau Brave pentru randarea documentelor cu text. Poți indica executabilul browserului prin SCRIBD_BROWSER.",
     "browser.not_found": "Executabilul browserului nu a fost găsit la:\n{path}",
     "fetch.challenge": "Scribd a returnat o pagină de verificare anti-bot.",
     "fetch.no_data": (
@@ -343,10 +338,7 @@ TRANSLATIONS = {
         "read sau embeds) ori ID-uri numerice. Mai multe linkuri sunt "
         "descărcate simultan."
     ),
-    "cli.output_help": (
-        "Dosarul de salvare pentru documentele fără o destinație proprie "
-        "(implicit: Downloads)"
-    ),
+    "cli.output_help": "Dosarul de salvare pentru documentele fără destinație proprie. Se folosește dosarul Descărcări dacă există, apoi Documente, apoi dosarul personal.",
     "cli.dest_help": (
         "Dosarul destinație pentru URL-ul de la INDEX (numerotat de la 1), "
         "de ex. --dest 2=\"D:\\Books\". Poate fi dat de mai multe ori. "
@@ -360,9 +352,7 @@ TRANSLATIONS = {
         "documentului Scribd. O valoare goală selectează numele implicit."
     ),
     "cli.parallel_help": "Documente descărcate în același timp (implicit: 2)",
-    "cli.browser_help": (
-        "Calea către executabilul Microsoft Edge / Google Chrome / Chromium"
-    ),
+    "cli.browser_help": "Calea către executabilul Edge, Chrome, Chromium sau Brave",
     "cli.workers_help": (
         "Descărcări concurente de pagini/imagini per document (implicit: 8)"
     ),
@@ -454,7 +444,7 @@ TRANSLATIONS = {
     "gui.advanced_workers": "Fire de lucru per document",
     "gui.advanced_batch": "Pagini per trecere a browserului",
     "gui.advanced_browser": "Cale browser (opțional)",
-    "gui.advanced_browser_title": "Alege msedge.exe sau chrome.exe",
+    "gui.advanced_browser_title": "Alege un browser bazat pe Chromium",
     "gui.advanced_keep_temp": "Păstrează fișierele temporare",
     "gui.paste": "Lipește",
     "gui.add_queue": "Adaugă în coadă",
@@ -476,7 +466,7 @@ TRANSLATIONS = {
     "gui.cancel": "Anulează tot",
     "gui.open_pdf": "Deschide PDF",
     "gui.open_folder": "Deschide dosarul",
-    "gui.merge_selected": "Unește PDF-urile selectate…",
+    "gui.merge_selected": "Combină PDF-urile selectate…",
     "gui.merge_need_two": "Selectați cel puțin două PDF-uri finalizate pentru a le uni.",
     "gui.merge_default_name": "merged.pdf",
     "gui.merged_log": "Unite {count} PDF-uri în: {path}",

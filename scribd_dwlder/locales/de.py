@@ -48,11 +48,11 @@ TRANSLATIONS = {
     "help.home": "Einen Scribd-Link ins Eingabefeld einfügen und einen Speicherordner wählen. Links zur Prüfung in die Warteschlange aufnehmen oder beim Hinzufügen sofort herunterladen. Ein Doppelklick auf einen gespeicherten Eintrag öffnet die PDF-Datei.",
     "gui.activity_export_help": "Kopieren und Speichern umfassen alle vorhandenen Einträge. Die Maskierung verdeckt gängige Links und Pfade. Titel, IDs und vertrauliche Fehlerdetails können erhalten bleiben.",
     "gui.cleanup_before": "Gespeicherte PDFs bleiben auf dem Datenträger.",
-    "gui.stage_help": "Startet einmal nach einem erfolgreichen, nicht pausierten Durchlauf. Starte importierte Einträge manuell.",
+    "gui.stage_help": "Startet einmal nach einem erfolgreichen Durchlauf ohne Pause am Ende. Importierte Einträge manuell starten.",
     "gui.pause_help": "Die Pause hält neue Starts zurück. Laufende Downloads gehen weiter.",
     "gui.start_scope_filtered": "Aktionen für die gesamte Warteschlange gelten auch für passende Einträge, die der Filter ausblendet.",
     "gui.start_scope_draft": "Beim Hinzufügen und Herunterladen starten neue Links und wartende Dokumente. Beim Start nur aus der Warteschlange bleiben neue Links im Eingabefeld.",
-    "gui.start_blocked_busy": "Warte, bis der aktuelle Vorgang abgeschlossen ist.",
+    "gui.start_blocked_busy": "Bitte den Abschluss des laufenden Vorgangs abwarten.",
     "gui.start_blocked_draft": "Korrigiere oder leere das Eingabefeld. Wartende Dokumente kannst du separat herunterladen, sofern vorhanden.",
     "gui.start_blocked_empty": "Füge einen Scribd-Link hinzu oder wähle einen wartenden, fehlgeschlagenen oder abgebrochenen Eintrag aus.",
     "gui.start_blocked_selection": "Wähle zum Herunterladen einen wartenden, fehlgeschlagenen oder abgebrochenen Eintrag aus.",
@@ -136,7 +136,7 @@ TRANSLATIONS = {
     "gui.copy_error": "Kopieren fehlgeschlagen. {error}",
     "gui.file_stats": "{pages} Seiten · {size:.2f} MB",
     "gui.selected_count": "Auswahl ({count})",
-    "gui.merge_short": "Verbinden…",
+    "gui.merge_short": "Zusammenführen…",
     "gui.merge_checking": "Ausgewählte PDFs werden geprüft…",
     "gui.merge_order_hint": "Prüfen Sie vor dem Speichern die Reihenfolge und die Lesezeichen.",
     "gui.merge_source": "Quell-PDF",
@@ -212,12 +212,7 @@ TRANSLATIONS = {
         "https://ro.scribd.com/document/490121379/Title"
     ),
     "url.no_id": "In diesem Scribd-Link wurde keine Dokument-ID gefunden.",
-    "browser.missing": (
-        "Zum Rendern von Textdokumenten ist Microsoft Edge oder Google Chrome "
-        "erforderlich, aber keiner davon wurde gefunden.\n\n"
-        "Installiere Edge/Chrome oder setze die Umgebungsvariable "
-        "SCRIBD_BROWSER auf die Browser-Programmdatei."
-    ),
+    "browser.missing": "Für die Darstellung von Textdokumenten wird Edge, Chrome, Chromium oder Brave benötigt. Die Programmdatei kann auch über SCRIBD_BROWSER angegeben werden.",
     "browser.not_found": "Browser-Programmdatei nicht gefunden unter:\n{path}",
     "fetch.challenge": "Scribd hat eine Bot-Prüfseite zurückgegeben.",
     "fetch.no_data": (
@@ -344,10 +339,7 @@ TRANSLATIONS = {
         "embeds-URL) oder numerische IDs. Mehrere Links werden gleichzeitig "
         "heruntergeladen."
     ),
-    "cli.output_help": (
-        "Ausgabeordner für Dokumente ohne eigenes Ziel "
-        "(Standard: Downloads)"
-    ),
+    "cli.output_help": "Zielordner für Dokumente ohne eigenes Ziel. Standard ist der Ordner Downloads, falls vorhanden, sonst Dokumente oder der persönliche Ordner.",
     "cli.dest_help": (
         "Zielordner für die URL an der 1-basierten INDEX-Position, z. B. "
         "--dest 2=\"D:\\Books\". Kann mehrfach angegeben werden. URLs ohne "
@@ -361,9 +353,7 @@ TRANSLATIONS = {
         "Dokumenttitel von Scribd. Ein leerer Wert wählt den Standardnamen."
     ),
     "cli.parallel_help": "Gleichzeitig heruntergeladene Dokumente (Standard: 2)",
-    "cli.browser_help": (
-        "Pfad zur Programmdatei von Microsoft Edge / Google Chrome / Chromium"
-    ),
+    "cli.browser_help": "Pfad zur Programmdatei von Edge, Chrome, Chromium oder Brave",
     "cli.workers_help": (
         "Gleichzeitige Seiten-/Bilddownloads pro Dokument (Standard: 8)"
     ),
@@ -454,7 +444,7 @@ TRANSLATIONS = {
     "gui.advanced_workers": "Arbeitsthreads pro Dokument",
     "gui.advanced_batch": "Seiten pro Browser-Durchlauf",
     "gui.advanced_browser": "Browser-Pfad (optional)",
-    "gui.advanced_browser_title": "msedge.exe oder chrome.exe auswählen",
+    "gui.advanced_browser_title": "Chromium-basierten Browser auswählen",
     "gui.advanced_keep_temp": "Temporäre Dateien behalten",
     "gui.paste": "Einfügen",
     "gui.add_queue": "Zur Warteschlange",
