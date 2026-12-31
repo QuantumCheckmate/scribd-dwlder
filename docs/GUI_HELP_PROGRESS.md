@@ -15,29 +15,39 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H03 | Queue cleanup, pause and recovery | Verified locally | 4c51652 |
 | H04 | Activity masking, retention and history | Verified locally | 1791638 |
 | H05 | PDF Actions and output wording | Verified locally | 0139ee9 |
-| H06 | Prepare and verify 1.5.1 | Source prepared | be018a4 |
+| H06 | Prepare and verify 1.5.1 | Built and smoke-tested locally | `be018a4` |
 | H07 | Offline Help window and navigation | Verified locally | 5372303 |
 | H08 | Download, queue and PDF guides | Verified locally | b28ba9d |
 | H09 | Control and shortcut reference | Verified locally | ebcf88b |
 | H10 | F1 and modal dialog help | Verified locally | 8735a8c |
 | H11 | Hover and keyboard tips | Verified locally | aa6a79a |
-| H12 | Prepare and verify 1.6.0 | Source prepared | fd49d34 |
+| H12 | Prepare and verify 1.6.0 | Built and smoke-tested locally | `fd49d34` |
 | H13 | Cross-language terminology | Verified locally | 0bb3ceb |
 | H14 | CLI validation and dialog buttons | Verified locally | 81a0ca5 |
 | H15 | Count agreement | Verified locally | `607f480` |
 | H16 | Localized numbers and size units | Verified locally | `f8373aa` |
 | H17 | Audit localized Help against control behavior | Verified locally | `3111a46` |
-| H18 | Prepare and verify 1.6.1 | Source prepared | See branch history |
+| H18 | Prepare and verify 1.6.1 | Built and smoke-tested locally | `da5996d` |
 
 ## Public checkpoints
 
 | Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
 | --- | --- | --- | --- |
-| 1.5.1 | Source prepared | `be018a4122aa278ad13fd5606d4a51d6ec0033b8` · Main CI and extracted Windows ZIP pending | Unpublished |
-| 1.6.0 | Source prepared | `fd49d34ec1012002a2635c3ed382f8b5486793c4` · Main CI and extracted Windows ZIP pending | Unpublished |
-| 1.6.1 | Source prepared | Local candidate checks in progress · Main CI pending | Unpublished |
+| 1.5.1 | Local x64 ZIP validated and smoke-tested | `be018a4122aa278ad13fd5606d4a51d6ec0033b8` · Main CI pending | Unpublished |
+| 1.6.0 | Local x64 ZIP validated and smoke-tested | `fd49d34ec1012002a2635c3ed382f8b5486793c4` · Main CI pending | Unpublished |
+| 1.6.1 | Local x64 ZIP validated and smoke-tested | `da5996d5c4ac2ae5b55e9bb831bc46967d09db13` · Main CI pending | Unpublished |
 
 For each candidate, record both workflow links for the same main commit, local checks and skips, the result of the extracted Windows ZIP smoke test, and the workflow scenarios verified. Record candidate verification separately from publication. After an authorized publication, add the tag, date, release URL, tag workflow links, public SHA-256 and extracted public bundle results. Record pending or failed checks separately from successes.
+
+### Local package checks
+
+- Built all three Windows x64 packages with hash-pinned release dependencies. Ran `packaging/windows/validate_release.py` with each version tag and source revision to verify the archive and detached checksum. Ran `packaging/windows/smoke_test.py` in all three build folders and again against each extracted ZIP. All checks passed. The smoke test covered the frozen CLI, generated PDF output with offline Chromium, GUI startup and clean shutdown in both themes, settings migration, backup, and disabled queue retention.
+- In both extracted 1.6.x builds, tested English, Romanian, French and German on Windows with isolated settings. F1 opened the localized Help reader. Keyboard navigation switched to another topic and Escape closed the reader and returned focus. Checked the rendered topic after navigation and verified that each GUI executable bundles all four Help modules and all four locale catalogs. The OCR check could not confirm the initial Romanian heading. The 1.6.1 source Tk fixtures rendered every topic in all four languages.
+- Rehearsed upgrade and rollback with the saved 1.5.0 ZIP and the extracted 1.6.1 ZIP. Both opened and saved the disposable settings copy. The saved row, its PDF bytes, Romanian language, theme and next queue ID survived the round trip. An interrupted row was restored to Pending.
+- For 1.6.1, Ruff and mypy passed. The extracted source distribution passed 792 tests and 185 subtests with Tk and Chromium required. The wheel installed in isolation and passed the package import and both installed CLI entry-point checks.
+- On Windows with Python 3.12.10, ran `python -m pytest -q --tb=short` with `SCRIBD_REQUIRE_TK=1` and `SCRIBD_REQUIRED_BROWSER=1` from the archived checkpoint sources. The 1.5.1 restricted run encountered Edge process and profile-cleanup errors. The full unrestricted 1.5.1 rerun passed 753 tests and 149 subtests with no skips.
+- The unrestricted 1.6.0 full run passed 757 tests and 149 subtests. One check failed when the queue lost keyboard focus during the 120 DPI display fixture. A restricted retry saw focus losses at 96 and 120 DPI, at different points in the fixture. The unrestricted focused rerun passed all three display checks and the offline Help check. The earlier full run still records one failure.
+- Filtered downloads, cleanup and Undo, Activity masking, PDF review, Help while busy and modal F1 were exercised by source fixtures. Those workflows have not been repeated end to end inside the frozen packages. Screen-reader output and Linux and macOS desktop behavior remain unverified. Main workflow runs, tag workflow runs and public download verification also remain pending.
 
 ## Evidence and decisions
 

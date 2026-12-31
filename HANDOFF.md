@@ -2,11 +2,15 @@
 
 ## GUI clarity and Help implementation
 
-Work is on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. The [plan](docs/GUI_HELP_PLAN.md), [inventory](docs/GUI_HELP_INVENTORY.md) and [tracker](docs/GUI_HELP_PROGRESS.md) describe the implementation and release checks. The 1.5.1, 1.6.0 and 1.6.1 source checkpoints are unpublished.
+H01–H18 are implemented on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [plan](docs/GUI_HELP_PLAN.md), [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md) for the affected app, locale, Help, documentation and test changes. The three checkpoints are unpublished.
 
-H16 updates displayed numbers and binary size units. H17 extends the Help reference and keyboard support. The Windows Python 3.12.10 offline suite passed 792 tests and 185 subtests with Tk and Chromium required. Mypy passed on six modules. H18 updated the 1.6.1 version, changelog, README and Windows release documents. Local package verification and main CI remain open.
+The 1.5.1 checkpoint (`be018a4`) clarifies queue, privacy, recovery and PDF actions. The 1.6.0 checkpoint (`fd49d34`) adds offline Help, F1 and contextual tips. The 1.6.1 checkpoint (`da5996d`) improves terminology, number formatting and Help coverage. All three Windows x64 ZIPs were validated and smoke-tested. Both extracted 1.6.x GUIs passed the keyboard Help check in all four locales. The 1.5.0 to 1.6.1 upgrade and rollback passed on isolated settings.
 
-## Current state
+The Windows Python 3.12.10 suite and the extracted 1.6.1 source distribution each passed 792 tests and 185 subtests with Tk and Chromium required. Ruff, mypy and the installed wheel checks passed. The tracker distinguishes source fixtures from frozen package checks and records the remaining accessibility and platform gaps.
+
+Publication remains pending. When a checkpoint is reviewed on main, record the passing Tests and Windows package workflows for that exact commit. The [release guide](docs/RELEASING.md#publish-an-approved-tag) requires maintainer approval for the version and commit before tagging. Preserve the published 1.5.0 tag and assets and all local candidate builds.
+
+## Baseline documentation refresh
 
 This documentation refresh on `main` is based on `ded6c232c597577def6f8ea182825512a5a2b69d`. No application code, version, published assets or historical records changed.
 
@@ -26,12 +30,6 @@ This documentation refresh on `main` is based on `ded6c232c597577def6f8ea1828255
 - For this documentation pass, the offline Windows suite passed 753 tests and 149 subtests with Tk and Chromium required and no skips. The initial restricted run encountered Windows permissions errors. Ruff and both CLI version checks passed.
 - Checked Markdown links and headings, PowerShell syntax, test module coverage in the contributor guide, Windows document packaging and the saved 1.5.0 archives. No new release was published.
 - In a disposable copy, mypy 1.18.2 passed on all six configured modules. The extracted source distribution passed 753 tests and 149 subtests with Tk and Chromium required. Wheel installation, module locations and both installed CLI entry points passed.
-
-## Next step
-
-The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). H01 passed 43 focused checks. H02 passed 39 localization and queue filter checks. H03 covers recovery, cleanup, pause and staging. Continue with Activity and privacy in H04. No public release is authorized or published.
-
-The 1.5.1 and 1.6.0 source checkpoints are prepared. H07–H11 added modeless Help, translated guides, the control reference, contextual F1 and short tips. The Tk Help fixture passed. Continue with terminology and localization in H13. Main CI, extracted Windows bundle checks and publication remain pending.
 
 ## Localization review complete
 
