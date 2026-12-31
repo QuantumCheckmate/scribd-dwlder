@@ -67,6 +67,10 @@ For each candidate, record both workflow links for the same main commit, local c
 
 ## Help readability follow-up
 
+- Release CI exposed Help focus restoration on Linux and macOS. Closing Help now
+  explicitly focuses the originating visible control. Synthetic keyboard fixtures
+  process native focus events before Escape and F1, including PDF review Help.
+  Replacement main CI and a focused Windows rerun verify this follow-up.
 - On `gui-clarity-help` from `1126cd0f992606e5d11ed3035d1ffea1804d162c`, the Help reader uses the platform's proportional UI font at 12 points, with 15-point bold headings and extra space between wrapped lines. The Help text and main window are unchanged.
 - On Windows with Python 3.12.10, the focused offline Tk fixture passed. It checked the typography, topic navigation in English, Romanian, French and German, keyboard scrolling in a compact window in each language, theme switching and focus return.
 - The restricted full suite with Tk and Chromium required reported 782 passing tests, 181 passing subtests, nine failures and three skips. An unrestricted rerun covering the affected Chromium, Windows Script Host, hard-link and junction cases passed 60 tests and four subtests with no skips.

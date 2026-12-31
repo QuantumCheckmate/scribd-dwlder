@@ -287,7 +287,7 @@ def _check_confirmed_sequence(directory):
             assert dialog._scope.cget("text") == i18n.t("gui.d07.disclaimer")
             _select_source(dialog, beta.id)
             dialog._tree.focus_force()
-            dialog.update_idletasks()
+            dialog.update()
             focus = dialog.focus_get()
             dialog._tree.event_generate("<F1>")
             assert dialog.grab_current() is dialog

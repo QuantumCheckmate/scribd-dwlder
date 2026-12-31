@@ -8,6 +8,11 @@ GitHub was fetched successfully. The six readability files were the only initial
 
 ## Help readability follow-up
 
+The 1.6.0 main package passed. Linux and macOS CI exposed focus restoration after
+closing Help. The release follow-up explicitly restores focus and lets keyboard
+fixtures process native focus events before synthetic keys. These changes require
+an updated 1.6.1 build after the focused rerun.
+
 The Help reader on `gui-clarity-help` now uses the app's platform font at 12 points, 15-point bold headings and extra space between wrapped lines. This follow-up is based on `1126cd0f992606e5d11ed3035d1ffea1804d162c`. It updates the Help window, the offline Tk fixture, the README and the Unreleased changelog without changing the translations.
 
 The Windows Help fixture passed in all four languages and both themes. Tests affected by sandbox restrictions passed on an unrestricted rerun. See the [GUI Help tracker](docs/GUI_HELP_PROGRESS.md#help-readability-follow-up) for the test counts and limits. The changes are committed for 1.6.1. Earlier local Windows candidates predate this change and remain preserved. The new package must be verified against the final release revision.

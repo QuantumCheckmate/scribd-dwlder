@@ -94,5 +94,5 @@ class HelpWindow(tk.Toplevel):
         origin = self.origin
         self.destroy()
         if origin is not None and origin.winfo_exists() and origin.winfo_viewable():
-            origin.focus_set()
+            origin.focus_force()
         return "break"
