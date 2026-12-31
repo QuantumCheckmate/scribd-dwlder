@@ -51,9 +51,13 @@ def test_bundled_help_topics_and_cross_references(language):
     catalog = CATALOGS[language]
     assert help_topics.RELATED.keys() <= help_topics.TOPICS.keys()
     for topic, keys in help_topics.TOPICS.items():
-        assert keys and set(keys) <= catalog.keys()
+        assert set(keys) <= catalog.keys()
         assert f"help.{topic}.title" in catalog
         assert set(help_topics.RELATED.get(topic, ())) <= help_topics.TOPICS.keys()
+    assert set(help_topics.RELATED["reference"]) == set(help_topics.REFERENCE)
+    assert all(f"gui.{key}" in catalog for keys in help_topics.REFERENCE.values() for key in keys)
+    for shortcut in ("Tab", "F2", "F10", "Ctrl+F" if language != "de" else "Strg+F"):
+        assert shortcut in catalog["help.keys.body"]
     assert "1-3,5,8-" in catalog["help.pdf.saved"]
     assert "{index} - {title}" in catalog["help.queue.organize"]
 

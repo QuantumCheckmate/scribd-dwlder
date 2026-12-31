@@ -73,6 +73,10 @@ class HelpWindow(tk.Toplevel):
         self.text.delete("1.0", "end")
         self.text.insert("end", help_topics.title(topic) + "\n\n", "heading")
         self.text.insert("end", "\n\n".join(help_topics.paragraphs(topic)))
+        labels = help_topics.control_labels(topic)
+        if labels:
+            self.text.insert("end", "\n\n" + t("help.controls") + "\n", "heading")
+            self.text.insert("end", " · ".join(labels))
         self.text.configure(state="disabled")
         self.text.yview_moveto(0)
 
