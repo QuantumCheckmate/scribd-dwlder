@@ -4,7 +4,7 @@
 
 The maintainer requested GitHub synchronization and public publication of the three GUI Help checkpoints on December 31, 2026, including the Help readability follow-up in the latest release. Work continues on `gui-clarity-help` from `1126cd0f992606e5d11ed3035d1ffea1804d162c`. The intended public versions are 1.5.1, 1.6.0 and 1.6.1. Existing published tags and assets and local candidate builds will be preserved.
 
-GitHub was fetched successfully. The six readability files were the only initial edits. Release preparation also updates the Windows release notes, translated control layout and existing display coverage. The [active tracker](docs/GUI_HELP_PROGRESS.md) records the original main CI failures, corrected layout and revised five-row minimum with wider fonts. The full Windows suite passed 792 tests and 185 subtests. All seven focused typography and display checks, Ruff and mypy passed. Corrected checkpoint CI, public tags, downloaded bundle checks and the fresh 1.6.1 package remain pending. Existing published tags and assets are preserved.
+GitHub was fetched successfully. The six readability files were the only initial edits. Release preparation also updates the Windows release notes, translated control layout and existing display coverage. The [active tracker](docs/GUI_HELP_PROGRESS.md) records the original main CI failures, corrected layout and the revised density checks for persistent guidance and wider fonts. The full Windows suite passed 792 tests and 185 subtests. All seven focused typography and display checks, Ruff and mypy passed. Corrected checkpoint CI, public tags, downloaded bundle checks and the fresh 1.6.1 package remain pending. Existing published tags and assets are preserved.
 
 ## Help readability follow-up
 

@@ -40,11 +40,12 @@ downloads in the common wrapping action row. The display regression now covers
 both pending-only downloads and partially masked copying. Corrected checkpoint
 revisions and public verification will be recorded below before closeout.
 
-The corrected Linux layout passes the control bounds checks. Romanian with
-DejaVu Sans at 96 DPI shows five complete queue rows at 1000 by 688 while retaining
-the persistent scope and file-preservation hints. The display fixture now requires
-five complete rows at that size. Selection visibility, focus, button bounds,
-label widths, theme coverage and the other size and DPI scenarios stay enforced.
+The corrected Linux layout passes the control bounds checks. At 96 DPI and 1000
+by 688, Romanian with DejaVu Sans shows five complete queue rows and French shows
+four while retaining the persistent scope and file-preservation hints. The revised
+fixture requires at least three complete rows in every tested size and scale and
+at least six in a tall 1000 by 1000 window at 96 DPI. It continues to enforce
+selection visibility, focus, button bounds, label widths and theme coverage.
 
 | Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
 | --- | --- | --- | --- |

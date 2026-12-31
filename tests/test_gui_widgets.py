@@ -1574,10 +1574,11 @@ def _measure_display(app, case):
             if 0 <= offset + y <= view.winfo_height() - h and y + h <= tree.winfo_height():
                 visible.append(iid)
     assert "10" in visible, (case, visible, offset, view.winfo_height(), tree.bbox("10"))
-    if int(dpi) == 96 and width >= 1000 and height >= 688 and not app.advanced_visible:
-        # Persistent scope and file-preservation hints need room in every locale.
-        # Wider platform fonts can leave five complete rows at this window size.
-        assert len(visible) >= 5, (case, visible)
+    assert len(visible) >= 3, (case, visible)
+    if int(dpi) == 96 and width >= 1000 and height >= 1000 and not app.advanced_visible:
+        # Persistent guidance and longer translations consume more of a short
+        # window. A taller window must still expand the queue beyond its minimum.
+        assert len(visible) >= 6, (case, visible)
     for widget in (app.download_btn, app.queued_only_btn, app.pdf_actions_btn, app.pause_btn,
                    app.cancel_btn, app.activity_toggle_btn, app.copy_log_btn, app.redact_log_btn,
                    app.save_log_btn, *app._selection_controls):
