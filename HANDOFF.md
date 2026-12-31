@@ -6,6 +6,11 @@ The maintainer authorized public checkpoint publication on December 31, 2026. Th
 
 ## Current state
 
+The corrected Linux job passed the control bounds checks. With the persistent
+scope and file-preservation hints, Romanian at 96 DPI shows five complete rows at
+1000 by 688. The display fixture now accepts five complete rows at that size and
+continues to enforce selection visibility, focus, button bounds and label widths.
+
 This documentation refresh on `main` is based on `ded6c232c597577def6f8ea182825512a5a2b69d`. No application code, version, published assets or historical records changed.
 
 - Project documentation includes [agent guidance](AGENTS.md), the [user guide](README.md), [architecture](ARCHITECTURE.md), [contributor checks](CONTRIBUTING.md), the [changelog](CHANGELOG.md), this handoff and the [release guide](docs/RELEASING.md).
