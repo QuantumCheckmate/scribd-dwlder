@@ -1,5 +1,14 @@
 # Current handoff
 
+## Help focus portability follow-up
+
+The first 1.6.0 main package passed, while Linux and macOS fixtures exposed Help
+focus restoration after close. Closing Help now explicitly restores focus to its
+originating visible control. Keyboard fixtures process pending native focus
+events before sending synthetic Escape and F1, including PDF review F1. The
+focused Windows rerun and replacement main CI are pending. Existing public tags
+remain unchanged.
+
 ## Public 1.6.0 release preparation
 
 This checkpoint combines the offline Help implementation at `fd49d34ec1012002a2635c3ed382f8b5486793c4` with the corrected 1.5.1 release at `abb5e61e84b971e0ca64f35cd797e467b432e0fa`. The merge retains both Help coverage and the expanded layout checks. Release documentation now records the intended publication date. Prior Windows builds and upgrade checks are in the [tracker](docs/GUI_HELP_PROGRESS.md). The exact main Tests and Windows package runs remain pending before tagging.

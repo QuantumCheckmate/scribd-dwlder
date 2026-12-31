@@ -12,6 +12,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Offline Help in all four languages, with task guides and a control reference.
 - Contextual F1, inline help in review dialogs and tips on hover or keyboard focus.
 
+### Fixed
+
+- Closing Help explicitly returns keyboard focus to its originating control.
+
 ## [1.5.1] - 2026-12-31
 
 ### Changed
