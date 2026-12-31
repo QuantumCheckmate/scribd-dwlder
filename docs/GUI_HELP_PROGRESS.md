@@ -15,47 +15,87 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H03 | Queue cleanup, pause and recovery | Verified locally | 4c51652 |
 | H04 | Activity masking, retention and history | Verified locally | 1791638 |
 | H05 | PDF Actions and output wording | Verified locally | 0139ee9 |
-| H06 | Prepare and verify 1.5.1 | Built and smoke-tested locally | `be018a4` |
+| H06 | Prepare and verify 1.5.1 | Public and verified | `f8ec51e` |
 | H07 | Offline Help window and navigation | Verified locally | 5372303 |
 | H08 | Download, queue and PDF guides | Verified locally | b28ba9d |
 | H09 | Control and shortcut reference | Verified locally | ebcf88b |
 | H10 | F1 and modal dialog help | Verified locally | 8735a8c |
 | H11 | Hover and keyboard tips | Verified locally | aa6a79a |
-| H12 | Prepare and verify 1.6.0 | Built and smoke-tested locally | `fd49d34` |
+| H12 | Prepare and verify 1.6.0 | Public and verified | `70e6b3e` |
 | H13 | Cross-language terminology | Verified locally | 0bb3ceb |
 | H14 | CLI validation and dialog buttons | Verified locally | 81a0ca5 |
 | H15 | Count agreement | Verified locally | `607f480` |
 | H16 | Localized numbers and size units | Verified locally | `f8373aa` |
 | H17 | Audit localized Help against control behavior | Verified locally | `3111a46` |
-| H18 | Prepare and verify 1.6.1 | Built and smoke-tested locally | `da5996d` |
+| H18 | Prepare and verify 1.6.1 | Public and verified | `7faa28b` |
 
 ## Public checkpoints
 
-Publication was authorized on December 31, 2026. The original 1.5.1 main Windows
-package run [53035655998](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53035655998)
-passed. Its [Tests run](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53035656023)
-found translated Activity buttons outside the Linux window and too little queue
-space. The release follow-up wraps Activity export actions and places pending-only
-downloads in the common wrapping action row. The display regression now covers
-both pending-only downloads and partially masked copying. Corrected checkpoint
-revisions and public verification will be recorded below before closeout.
+All three checkpoints are public. Publication was authorized on December 31,
+2026. Dates in this record use UTC. The 1.6.1 tag includes all earlier checkpoint
+changes and the Help typography, responsive layout and focus fixes. Published
+tags and assets were preserved.
 
-The corrected Linux layout passes the control bounds checks. At 96 DPI and 1000
-by 688, Romanian with DejaVu Sans shows five complete queue rows and French shows
-four while retaining the persistent scope and file-preservation hints. The revised
-fixture requires at least three complete rows in every tested size and scale and
-at least six in a tall 1000 by 1000 window at 96 DPI. It continues to enforce
-selection visibility, focus, button bounds, label widths and theme coverage.
-
-| Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
+| Version | Release revision | Passing main workflows | Passing tag workflows |
 | --- | --- | --- | --- |
-| 1.5.1 | Local x64 ZIP validated and smoke-tested | `be018a4122aa278ad13fd5606d4a51d6ec0033b8` · Main CI pending | Unpublished |
-| 1.6.0 | Local x64 ZIP validated and smoke-tested | `fd49d34ec1012002a2635c3ed382f8b5486793c4` · Main CI pending | Unpublished |
-| 1.6.1 | Local x64 ZIP validated and smoke-tested | `da5996d5c4ac2ae5b55e9bb831bc46967d09db13` · Main CI pending | Unpublished |
+| [1.5.1](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.5.1) | `f8ec51e6362c7c24cd516ac6ebf5c6cdceec069a` | [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53038156796) · [Windows](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53038156800) | [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53039409336) · [Windows publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53039409326) |
+| [1.6.0](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.6.0) | `70e6b3e6a75677343b9e67ae30ca215fd6ad6f36` | [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53040019901) · [Windows](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53040020072) | [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53045223113) · [Windows publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53045223177) |
+| [1.6.1](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.6.1) | `7faa28bbdb7c0888cf74a529783d92d6ec7fbc3c` | [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53045235155) · [Windows](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53045235199) | [Tests](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53046548969) · [Windows publication](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53046549000) |
 
-For each candidate, record both workflow links for the same main commit, local checks and skips, the result of the extracted Windows ZIP smoke test, and the workflow scenarios verified. Record candidate verification separately from publication. After an authorized publication, add the tag, date, release URL, tag workflow links, public SHA-256 and extracted public bundle results. Record pending or failed checks separately from successes.
+All releases are public and non-prerelease, with the Windows x64 ZIP and its
+detached checksum. GitHub's Latest endpoint returned v1.6.1 after the older
+checkpoint publications finished. Public download verification passed for all
+three releases, including SHA-256, GitHub asset digests and sizes, ZIP CRC and
+layout, BUILD-INFO version and exact revision, and the frozen CLI version.
+Each extracted public bundle also passed the serial smoke test for offline CLI
+validation, generated scan and browser PDF output, both GUI themes, clean
+shutdown, settings migration, backup and disabled queue retention. The public
+1.6.1 executable additionally contains the proportional font configuration,
+12-point body, 15-point headings and extra wrapped-line spacing.
 
-### Local package checks
+| Version | Published at UTC | Public Windows ZIP SHA-256 |
+| --- | --- | --- |
+| 1.5.1 | 2026-12-31 21:21:46 | `8f9b0886b8ea208f68994287c9d9334f712aa3db5efe410bd9b58bb6043ddae6` |
+| 1.6.0 | 2026-12-31 22:07:38 | `4e5f5000c7e3d2c74aa3a6e9e0723286ec4d2d12d6a4f6bf5e252918a211ed8d` |
+| 1.6.1 | 2026-12-31 22:19:01 | `7ef507005b03eabbe865e7b6e51227e148f530acd9e1a1fcbf7596b62e41e47e` |
+
+### Final exact-source checks
+
+- Windows Python 3.12.10 at the exact 1.6.1 release revision passed 792 tests
+  and 185 subtests with Tk and Chromium required and no skips. Ruff, mypy for
+  all six configured modules and both CLI version checks passed.
+- The clean source distribution independently passed 792 tests and 185 subtests
+  with Tk and Chromium required and no skips. Wheel installation, installed
+  module locations and both installed CLI entry points passed.
+- A fresh local Windows build from that revision passed archive validation for
+  v1.6.1, plus the build-folder and extracted ZIP smoke tests. The separate
+  public download was verified and smoke-tested as recorded above.
+- Both main and tag Tests workflows passed all seven jobs for every checkpoint.
+  The first 1.6.0 main Tests attempt timed out in the Linux Chromium rendering
+  check. Retrying its failed job passed. No application change was needed for
+  that timeout, and no public assets were replaced.
+- Original 1.5.1 CI exposed translated Activity buttons outside the Linux window
+  and reduced queue space. The final layout wraps Activity export actions and
+  puts pending-only downloads in the common action row. At 96 DPI and 1000 by
+  688, Romanian with DejaVu Sans shows five complete rows and French shows four.
+  The fixture requires at least three rows in all tested sizes and scales and
+  six in a tall 1000 by 1000 window at 96 DPI. Selection visibility, focus,
+  button bounds, label widths and theme checks remain enforced.
+- Help focus restoration failed in earlier Linux and macOS candidates. The final
+  reader explicitly restores focus to its originating visible control, and the
+  keyboard fixtures process native focus events before synthetic keys. Final
+  main and tag runs passed on Windows, Linux and macOS.
+- Limits remain for screen-reader output, independent native-speaker usability,
+  separate visual typography review and manual Linux and macOS desktop checks.
+  Frozen-package smoke checks cover the scenarios listed above. The earlier
+  source-only queue and PDF journeys have not all been repeated end to end in
+  the frozen app. No live document downloads were used. Windows binaries remain
+  unsigned, as disclosed in the public release notes.
+
+### Original candidate checks
+
+These entries describe the preserved pre-publication candidates. The final
+revisions and public verification above supersede their pending release status.
 
 - Built all three Windows x64 packages with hash-pinned release dependencies. Ran `packaging/windows/validate_release.py` with each version tag and source revision to verify the archive and detached checksum. Ran `packaging/windows/smoke_test.py` in all three build folders and again against each extracted ZIP. All checks passed. The smoke test covered the frozen CLI, generated PDF output with offline Chromium, GUI startup and clean shutdown in both themes, settings migration, backup, and disabled queue retention.
 - In both extracted 1.6.x builds, tested English, Romanian, French and German on Windows with isolated settings. F1 opened the localized Help reader. Keyboard navigation switched to another topic and Escape closed the reader and returned focus. Checked the rendered topic after navigation and verified that each GUI executable bundles all four Help modules and all four locale catalogs. The OCR check could not confirm the initial Romanian heading. The 1.6.1 source Tk fixtures rendered every topic in all four languages.
@@ -63,9 +103,12 @@ For each candidate, record both workflow links for the same main commit, local c
 - For 1.6.1, Ruff and mypy passed. The extracted source distribution passed 792 tests and 185 subtests with Tk and Chromium required. The wheel installed in isolation and passed the package import and both installed CLI entry-point checks.
 - On Windows with Python 3.12.10, ran `python -m pytest -q --tb=short` with `SCRIBD_REQUIRE_TK=1` and `SCRIBD_REQUIRED_BROWSER=1` from the archived checkpoint sources. The 1.5.1 restricted run encountered Edge process and profile-cleanup errors. The full unrestricted 1.5.1 rerun passed 753 tests and 149 subtests with no skips.
 - The unrestricted 1.6.0 full run passed 757 tests and 149 subtests. One check failed when the queue lost keyboard focus during the 120 DPI display fixture. A restricted retry saw focus losses at 96 and 120 DPI, at different points in the fixture. The unrestricted focused rerun passed all three display checks and the offline Help check. The earlier full run still records one failure.
-- Filtered downloads, cleanup and Undo, Activity masking, PDF review, Help while busy and modal F1 were exercised by source fixtures. Those workflows have not been repeated end to end inside the frozen packages. Screen-reader output and Linux and macOS desktop behavior remain unverified. Main workflow runs, tag workflow runs and public download verification also remain pending.
+- Filtered downloads, cleanup and Undo, Activity masking, PDF review, Help while busy and modal F1 were exercised by source fixtures. Those workflows have not been repeated end to end inside the frozen packages. Screen-reader output and Linux and macOS desktop behavior remain unverified. Main workflow runs, tag workflow runs and public download verification were pending at that stage and are complete above.
 
 ## Help readability follow-up
+
+The entries below record development-stage checks. Final exact-source and public
+package verification is recorded under [Public checkpoints](#public-checkpoints).
 
 - Release CI exposed Help focus restoration on Linux and macOS. Closing Help now
   explicitly focuses the originating visible control. Synthetic keyboard fixtures
@@ -74,7 +117,7 @@ For each candidate, record both workflow links for the same main commit, local c
 - On `gui-clarity-help` from `1126cd0f992606e5d11ed3035d1ffea1804d162c`, the Help reader uses the platform's proportional UI font at 12 points, with 15-point bold headings and extra space between wrapped lines. The Help text and main window are unchanged.
 - On Windows with Python 3.12.10, the focused offline Tk fixture passed. It checked the typography, topic navigation in English, Romanian, French and German, keyboard scrolling in a compact window in each language, theme switching and focus return.
 - The restricted full suite with Tk and Chromium required reported 782 passing tests, 181 passing subtests, nine failures and three skips. An unrestricted rerun covering the affected Chromium, Windows Script Host, hard-link and junction cases passed 60 tests and four subtests with no skips.
-- Ruff, both CLI version checks and `git diff --check` passed. Mypy was unavailable in the active Python environment. No distribution rebuild, separate visual review or macOS and Linux desktop checks were performed for this follow-up. The existing Windows candidates remain unpublished and predate this change.
+- Ruff, both CLI version checks and `git diff --check` passed. Mypy was unavailable in the active Python environment. No distribution rebuild, separate visual review or macOS and Linux desktop checks were performed for this follow-up. Those original Windows candidates were unpublished and predated this change. The final public 1.6.1 build includes it.
 
 - During release preparation, the full Windows suite with Tk and Chromium required
   passed 792 tests and 185 subtests. Ruff and mypy passed. The layout corrections
