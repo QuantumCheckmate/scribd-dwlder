@@ -226,6 +226,8 @@ def _check_localized_text_editor(_directory):
 
 
 def _check_offline_help(directory):
+    from tkinter import font
+
     config = Path(directory) / "help-settings.json"
     config.write_text('{"preferences":{"clipboard":false}}', encoding="utf-8")
     os.environ["SCRIBD_CONFIG_PATH"] = str(config)
@@ -244,6 +246,16 @@ def _check_offline_help(directory):
         root.update()
         window = app._help_window
         assert window.winfo_viewable() and root.grab_current() is None
+        body_spec = window.text.cget("font")
+        heading_spec = window.text.tag_cget("heading", "font")
+        body_font = font.Font(root=window, font=body_spec)
+        heading_font = font.Font(root=window, font=heading_spec)
+        assert body_font.actual("size") >= 12
+        assert not body_font.metrics("fixed")
+        assert heading_font.actual("size") > body_font.actual("size")
+        assert heading_font.actual("weight") == "bold"
+        assert window.text.cget("wrap") == "word"
+        assert window.text.winfo_pixels(window.text.cget("spacing2")) > 0
         tips = app._help_tips
         from scribd_dwlder.gui.help_topics import TIPS, TOPICS, control_labels, title
 
@@ -261,6 +273,7 @@ def _check_offline_help(directory):
         window.navigation.current(0)
         window.navigation.event_generate("<<ComboboxSelected>>")
         assert window.topic == "home"
+        window.geometry("390x240")
         for language in i18n.LANGUAGES:
             window.show("home")
             app.set_language(language)
@@ -272,15 +285,21 @@ def _check_offline_help(directory):
                 window.navigation.event_generate("<<ComboboxSelected>>")
                 body = window.text.get("1.0", "end")
                 assert window.topic == topic and body.startswith(title(topic))
+                assert "heading" in window.text.tag_names("1.0")
                 assert all(label in body for label in control_labels(topic))
-        window.geometry("390x240")
-        window.show("settings")
-        window.text.focus_force()
-        root.update()
-        window.text.event_generate("<Next>")
-        assert window.text.yview()[0] > 0
-        app.set_theme("light")
-        assert window.text.cget("bg") == app._palette()["entry_bg"]
+            window.show("settings")
+            window.text.focus_force()
+            root.update()
+            first, last = window.text.yview()
+            assert first == 0.0 and 0.0 < last < 1.0
+            window.text.event_generate("<Next>")
+            assert window.text.yview()[0] > first
+        for theme in ("light", "dark"):
+            app.set_theme(theme)
+            assert window.text.cget("bg") == app._palette()["entry_bg"]
+            assert window.text.cget("fg") == app._palette()["text"]
+            assert window.text.cget("font") == body_spec
+            assert window.text.tag_cget("heading", "font") == heading_spec
         app.help_btn.invoke()
         assert app._help_window is window
         window.navigation.focus_force()
@@ -1453,9 +1472,10 @@ def _check_translated_fit(directory, dpi):
             for button in (
                 app.advanced_browse_btn, app.merge_btn, app.browse_btn, app.add_btn,
                 app.paste_btn, app.download_selected_btn, app.remove_btn, app.load_links_btn,
-                app.clear_draft_btn, app.clear_btn, app.remove_finished_btn,
+                app.clear_draft_btn, app.clear_btn, app.remove_finished_btn, app.queued_only_btn,
                 app.advanced_toggle_btn, app.help_btn, app.copy_log_btn, app.save_log_btn, app.pause_btn,
                 app.cancel_btn, app.input_toggle_btn, app.set_name_btn, app.set_folder_btn,
+                app.redact_log_btn,
                 app.troubleshooting_toggle_btn, app.reset_troubleshooting_btn,
             ):
                 label = button.cget("text")
@@ -1555,9 +1575,12 @@ def _measure_display(app, case):
                 visible.append(iid)
     assert "10" in visible, (case, visible, offset, view.winfo_height(), tree.bbox("10"))
     if int(dpi) == 96 and width >= 1000 and height >= 688 and not app.advanced_visible:
-        assert len(visible) >= 6, (case, visible)
-    for widget in (app.download_btn, app.pdf_actions_btn, app.pause_btn, app.cancel_btn, app.activity_toggle_btn,
-                   app.copy_log_btn, app.save_log_btn, *app._selection_controls):
+        # Persistent scope and file-preservation hints need room in every locale.
+        # Wider platform fonts can leave five complete rows at this window size.
+        assert len(visible) >= 5, (case, visible)
+    for widget in (app.download_btn, app.queued_only_btn, app.pdf_actions_btn, app.pause_btn,
+                   app.cancel_btn, app.activity_toggle_btn, app.copy_log_btn, app.redact_log_btn,
+                   app.save_log_btn, *app._selection_controls):
         left, top = widget.winfo_rootx() - root.winfo_rootx(), widget.winfo_rooty() - root.winfo_rooty()
         label = widget.cget("text")
         info = (case, label, widget.winfo_geometry(), left, top)

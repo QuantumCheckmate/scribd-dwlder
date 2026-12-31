@@ -1,5 +1,17 @@
 # Current handoff
 
+## Public checkpoint publication in progress
+
+The maintainer requested GitHub synchronization and public publication of the three GUI Help checkpoints on December 31, 2026, including the Help readability follow-up in the latest release. Work continues on `gui-clarity-help` from `1126cd0f992606e5d11ed3035d1ffea1804d162c`. The intended public versions are 1.5.1, 1.6.0 and 1.6.1. Existing published tags and assets and local candidate builds will be preserved.
+
+GitHub was fetched successfully. The six readability files were the only initial edits. Release preparation also updates the Windows release notes, translated control layout and existing display coverage. The [active tracker](docs/GUI_HELP_PROGRESS.md) records the original main CI failures, corrected layout and revised five-row minimum with wider fonts. The full Windows suite passed 792 tests and 185 subtests. All seven focused typography and display checks, Ruff and mypy passed. Corrected checkpoint CI, public tags, downloaded bundle checks and the fresh 1.6.1 package remain pending. Existing published tags and assets are preserved.
+
+## Help readability follow-up
+
+The Help reader on `gui-clarity-help` now uses the app's platform font at 12 points, 15-point bold headings and extra space between wrapped lines. This follow-up is based on `1126cd0f992606e5d11ed3035d1ffea1804d162c`. It updates the Help window, the offline Tk fixture, the README and the Unreleased changelog without changing the translations.
+
+The Windows Help fixture passed in all four languages and both themes. Tests affected by sandbox restrictions passed on an unrestricted rerun. See the [GUI Help tracker](docs/GUI_HELP_PROGRESS.md#help-readability-follow-up) for the test counts and limits. The changes remain in the working tree. The existing Windows candidates predate this change, so verify an updated package before including it in a release.
+
 ## GUI clarity and Help implementation
 
 H01–H18 are implemented on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [plan](docs/GUI_HELP_PLAN.md), [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md) for the affected app, locale, Help, documentation and test changes. The three checkpoints are unpublished.

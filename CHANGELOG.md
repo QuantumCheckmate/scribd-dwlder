@@ -5,9 +5,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [1.6.1] (candidate)
+## [1.6.1] - 2026-12-31
 
 ### Fixed
+
+- The Help window uses a larger proportional font, clearer headings and more
+  space between wrapped lines.
 
 - Aligned queue and PDF terminology across English, Romanian, French and
   German. Localized numeric option errors and the app's filename and link
@@ -26,14 +29,14 @@ Extract 1.6.1 separately. Existing settings, queues and PDFs need no conversion.
 To roll back, close 1.6.1 and restore the earlier settings copy before opening
 the previous version. Interrupted downloads start over when you restart them.
 
-## [1.6.0] (candidate)
+## [1.6.0] - 2026-12-31
 
 ### Added
 
 - Offline Help in all four languages, with task guides and a control reference.
 - Contextual F1, inline help in review dialogs and tips on hover or keyboard focus.
 
-## [1.5.1] (candidate)
+## [1.5.1] - 2026-12-31
 
 ### Changed
 
@@ -47,6 +50,8 @@ the previous version. Interrupted downloads start over when you restart them.
 
 ### Fixed
 
+- Translated Activity export buttons wrap inside narrow windows, and download
+  controls share available rows to preserve queue space.
 - Closing the queue import review now releases its child widgets on the Tk
   thread, preventing later cleanup on a background thread.
 - Closing PDF Actions now removes its Tcl variable callbacks before destroying

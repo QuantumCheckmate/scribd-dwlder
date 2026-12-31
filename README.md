@@ -7,21 +7,22 @@ Save public Scribd documents as PDFs from the [desktop app](#using-the-gui)
 or the [command line](#using-the-command-line). Only download documents you
 have the right to save.
 
-[Version 1.5.0](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.5.0)
-was released on December 30, 2026. It adds queue search and filters, filename
-previews, queue transfers and PDF actions you can set up before downloading.
-The 1.5.1 source checkpoint clarifies download scope, file preservation and privacy.
+[Version 1.6.1](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.6.1)
+includes clearer controls, offline Help and improved translations. Queue search
+and filters, filename previews, queue transfers and PDF actions help you prepare
+downloads. Version 1.5.1 clarified download scope, file preservation and privacy.
 
-The 1.6.0 source checkpoint adds offline **Help** beside **Settings**. Browse
+Version 1.6.0 added offline **Help** beside **Settings**. Browse
 task guides or **Controls and shortcuts** in the selected language. Press **F1**
 for help with the focused control or panel. In review dialogs, Help expands
 inside the dialog and preserves your edits. Selected controls also offer short
 tips on hover or keyboard focus. The queue context menu keeps its row actions.
-In Help, Tab to the topic text and use the arrow keys or Page Up and Page Down
+The Help window uses larger text, bold headings and extra space between wrapped
+lines. Tab to the topic text and use the arrow keys or Page Up and Page Down
 to read longer pages.
 
-The 1.6.1 source checkpoint expands the reference, aligns queue and PDF terms,
-and localizes display numbers and CLI errors in all four languages.
+Version 1.6.1 expands the reference, aligns queue and PDF terms, localizes
+display numbers and CLI errors in all four languages, and improves Help readability.
 
 - Use Scribd links with `/doc/`, `/document/`, `/read/` or `/embeds/`, including
   regional links such as `https://ro.scribd.com/document/490121379/Title`.

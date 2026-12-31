@@ -31,6 +31,21 @@ Record the verified commit and supporting evidence after each step. Use the same
 
 ## Public checkpoints
 
+Publication was authorized on December 31, 2026. The original 1.5.1 main Windows
+package run [53035655998](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53035655998)
+passed. Its [Tests run](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/53035656023)
+found translated Activity buttons outside the Linux window and too little queue
+space. The release follow-up wraps Activity export actions and places pending-only
+downloads in the common wrapping action row. The display regression now covers
+both pending-only downloads and partially masked copying. Corrected checkpoint
+revisions and public verification will be recorded below before closeout.
+
+The corrected Linux layout passes the control bounds checks. Romanian with
+DejaVu Sans at 96 DPI shows five complete queue rows at 1000 by 688 while retaining
+the persistent scope and file-preservation hints. The display fixture now requires
+five complete rows at that size. Selection visibility, focus, button bounds,
+label widths, theme coverage and the other size and DPI scenarios stay enforced.
+
 | Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
 | --- | --- | --- | --- |
 | 1.5.1 | Local x64 ZIP validated and smoke-tested | `be018a4122aa278ad13fd5606d4a51d6ec0033b8` · Main CI pending | Unpublished |
@@ -48,6 +63,20 @@ For each candidate, record both workflow links for the same main commit, local c
 - On Windows with Python 3.12.10, ran `python -m pytest -q --tb=short` with `SCRIBD_REQUIRE_TK=1` and `SCRIBD_REQUIRED_BROWSER=1` from the archived checkpoint sources. The 1.5.1 restricted run encountered Edge process and profile-cleanup errors. The full unrestricted 1.5.1 rerun passed 753 tests and 149 subtests with no skips.
 - The unrestricted 1.6.0 full run passed 757 tests and 149 subtests. One check failed when the queue lost keyboard focus during the 120 DPI display fixture. A restricted retry saw focus losses at 96 and 120 DPI, at different points in the fixture. The unrestricted focused rerun passed all three display checks and the offline Help check. The earlier full run still records one failure.
 - Filtered downloads, cleanup and Undo, Activity masking, PDF review, Help while busy and modal F1 were exercised by source fixtures. Those workflows have not been repeated end to end inside the frozen packages. Screen-reader output and Linux and macOS desktop behavior remain unverified. Main workflow runs, tag workflow runs and public download verification also remain pending.
+
+## Help readability follow-up
+
+- On `gui-clarity-help` from `1126cd0f992606e5d11ed3035d1ffea1804d162c`, the Help reader uses the platform's proportional UI font at 12 points, with 15-point bold headings and extra space between wrapped lines. The Help text and main window are unchanged.
+- On Windows with Python 3.12.10, the focused offline Tk fixture passed. It checked the typography, topic navigation in English, Romanian, French and German, keyboard scrolling in a compact window in each language, theme switching and focus return.
+- The restricted full suite with Tk and Chromium required reported 782 passing tests, 181 passing subtests, nine failures and three skips. An unrestricted rerun covering the affected Chromium, Windows Script Host, hard-link and junction cases passed 60 tests and four subtests with no skips.
+- Ruff, both CLI version checks and `git diff --check` passed. Mypy was unavailable in the active Python environment. No distribution rebuild, separate visual review or macOS and Linux desktop checks were performed for this follow-up. The existing Windows candidates remain unpublished and predate this change.
+
+- During release preparation, the full Windows suite with Tk and Chromium required
+  passed 792 tests and 185 subtests. Ruff and mypy passed. The layout corrections
+  identified by checkpoint CI receive a separate focused rerun after this suite.
+- The final typography and layout rerun passed all seven selected Tk tests on
+  Windows, covering every Help topic and locale, both themes and the existing
+  96, 120 and 144 DPI layout scenarios.
 
 ## Evidence and decisions
 

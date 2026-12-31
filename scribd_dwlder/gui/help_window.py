@@ -1,11 +1,12 @@
 """A modeless Tk reader for the bundled guide."""
 
 import tkinter as tk
-from tkinter import font, ttk
+from tkinter import ttk
 
 from ..i18n import t
 from . import help_topics
 from .layout import bind_text_traversal
+from .themes import FONT_FAMILY
 
 
 class HelpWindow(tk.Toplevel):
@@ -29,14 +30,15 @@ class HelpWindow(tk.Toplevel):
         self.navigation = ttk.Combobox(frame, state="readonly")
         self.navigation.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(2, 8))
         self.navigation.bind("<<ComboboxSelected>>", self._select)
-        self.text = tk.Text(frame, wrap="word", width=1, height=1, padx=10, pady=8, takefocus=True)
+        self.text = tk.Text(
+            frame, font=(FONT_FAMILY, 12), wrap="word", spacing2="3p",
+            width=1, height=1, padx=10, pady=8, takefocus=True,
+        )
+        self.text.tag_configure("heading", font=(FONT_FAMILY, 15, "bold"))
         self.text.grid(row=2, column=0, sticky="nsew")
         scroll = ttk.Scrollbar(frame, orient="vertical", command=self.text.yview)
         scroll.grid(row=2, column=1, sticky="ns")
         self.text.configure(yscrollcommand=scroll.set)
-        self.heading_font = font.Font(root=self, font="TkDefaultFont")
-        self.heading_font.configure(weight="bold")
-        self.text.tag_configure("heading", font=self.heading_font)
         bind_text_traversal(self.text)
         for key, how in (("Up", (-1, "units")), ("Down", (1, "units")),
                          ("Prior", (-1, "pages")), ("Next", (1, "pages"))):

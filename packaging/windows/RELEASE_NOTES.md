@@ -1,5 +1,6 @@
 ## v1.6.1 Clearer wording and offline Help
 
+- The Help reader uses larger proportional text, bold headings and extra space between wrapped lines.
 - Queue and PDF controls use more consistent terminology in English, Romanian, French and German.
 - Counts, sizes and percentages follow the selected language. CLI numeric errors and app-owned text editor buttons are translated. Page-range input and settings are unchanged.
 - The Help reference covers more conditional controls. Use the arrow or page keys to scroll, and press F1 inside filename and link editors or on PDF results.
