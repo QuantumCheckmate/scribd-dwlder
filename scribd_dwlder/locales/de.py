@@ -136,7 +136,7 @@ TRANSLATIONS = {
     "gui.reveal": "Im Ordner anzeigen",
     "gui.close_details": "Schließen",
     "gui.copy_error": "Kopieren fehlgeschlagen. {error}",
-    "gui.file_stats": "{pages} Seiten · {size:.2f} MB",
+    "gui.file_stats": "Seiten: {pages} · {size:.2f} MB",
     "gui.selected_count": "Auswahl ({count})",
     "gui.merge_short": "Zusammenführen…",
     "gui.merge_checking": "Ausgewählte PDFs werden geprüft…",
@@ -300,10 +300,8 @@ TRANSLATIONS = {
         "Seiten: {html} aus Text-/Bildebenen gerendert, {images} nur als Bild"
     ),
     "doc.fonts_progress": "Schriftarten werden heruntergeladen… ({count})",
-    "doc.fonts_log": "{count} eingebettete Schriftart(en) werden heruntergeladen…",
-    "doc.images_log": (
-        "{count} Seitenbild(er) werden in voller Qualität heruntergeladen…"
-    ),
+    "doc.fonts_log": "Eingebettete Schriftarten zum Herunterladen: {count}.",
+    "doc.images_log": "Seitenbilder zum Herunterladen in voller Qualität: {count}.",
     "doc.images_progress": "Bilder werden heruntergeladen… {done}/{total}",
     "doc.rendering_log": (
         "{pages} Seite(n) werden mit {browser} in {batches} Stapel(n) gerendert…"
@@ -316,9 +314,7 @@ TRANSLATIONS = {
     ),
     "doc.rendered_log": "{count} Seite(n) gerendert.",
     "doc.assembling_progress": "PDF wird zusammengesetzt…",
-    "doc.saved_log": (
-        "Gespeichert {name} - {pages} Seiten, {size:.1f} MB, {elapsed:.0f}s"
-    ),
+    "doc.saved_log": "{name} gespeichert (Seiten: {pages}, {size:.1f} MB, {elapsed:.0f}s)",
     "doc.kept_temp": "Temporäre Dateien aufbewahrt unter: {path}",
     "doc.locked_files": (
         "Hinweis: Einige gesperrte Browserdateien konnten nicht automatisch "
@@ -408,25 +404,20 @@ TRANSLATIONS = {
     ),
     "cli.job_name": "  [{index}] {url}  ->  {target}  [Dateiname: {name}]",
     "cli.job_default": "  [{index}] {url}  ->  {target}",
-    "cli.progress_doc_tty": (
-        "[{percent:5.1f}%] {count} Dokument(e) - Dokument {index} in Arbeit"
-    ),
-    "cli.progress_docs": "[{percent:5.1f}%] {count} Dokument(e)",
+    "cli.progress_doc_tty": "[{percent:5.1f}%] Dokumente: {count} · Dokument {index} wird verarbeitet",
+    "cli.progress_docs": "[{percent:5.1f}%] Dokumente: {count}",
     "cli.saved": "\nGespeichert: {path}",
     "cli.pages_line": (
         "Seiten: {pages} (Text/gerendert: {text}, nur Bild: {images})"
     ),
     "cli.size_line": "Größe:  {size:.1f} MB   Zeit: {elapsed:.1f}s",
     "cli.results_header": "\nErgebnisse ({saved}/{total} gespeichert):",
-    "cli.result_ok": (
-        "  [{index}] OK   {path}  ({pages} Seiten, {size:.1f} MB, "
-        "{elapsed:.1f}s)"
-    ),
+    "cli.result_ok": "  [{index}] OK   {path}  (Seiten: {pages}, {size:.1f} MB, {elapsed:.1f}s)",
     "cli.result_cancelled": "  [{index}] ABGEBROCHEN  {url}",
     "cli.result_failed": "  [{index}] FEHLGESCHLAGEN  {url}\n       {error}",
     "cli.total_time": "Gesamtzeit: {elapsed:.1f}s",
     "cli.unknown_error": "Unbekannter Fehler",
-    "cli.merged": "{count} PDF(s) zusammengeführt in: {path}",
+    "cli.merged": "Zusammengeführte PDFs: {count}. Gespeichert unter {path}",
     "cli.pages_saved": "Seiten {spec} gespeichert in: {path}",
     "gui.language": "Sprache:",
     "gui.import_summary": "Hinzugefügt: {added} · Duplikate: {duplicates} · Zeilen prüfen: {rejected}",
@@ -496,9 +487,7 @@ TRANSLATIONS = {
     "gui.save_log": "Protokoll speichern…",
     "gui.open_when_finished": "Ordner bei Abschluss öffnen",
     "gui.restart_cancelled": "Abgebrochene Downloads neu starten",
-    "gui.removed_finished_log": (
-        "{count} fertige Element(e) aus der Warteschlange entfernt."
-    ),
+    "gui.removed_finished_log": "Gespeicherte Einträge aus der Warteschlange entfernt: {count}.",
     "gui.log_copied": "Aktivitätsprotokoll in die Zwischenablage kopiert.",
     "gui.log_copy_error": (
         "Das Aktivitätsprotokoll konnte nicht in die Zwischenablage kopiert "
@@ -549,9 +538,9 @@ TRANSLATIONS = {
         "{count} Element(e) der Warteschlange aus der letzten Sitzung "
         "wiederhergestellt."
     ),
-    "gui.queue_count_status": "Warteschlange · {count} Dokumente",
-    "gui.removed_items": "{count} Element(e) aus der Warteschlange entfernt.",
-    "gui.cleared_items": "{count} Element(e) aus der Warteschlange gelöscht.",
+    "gui.queue_count_status": "Einträge in der Warteschlange: {count}",
+    "gui.removed_items": "Aus der Warteschlange entfernt: {count}.",
+    "gui.cleared_items": "Beim Leeren der Warteschlange entfernt: {count}.",
     "gui.queue_title": "Download-Warteschlange ({total})",
     "gui.queue_search": "Liste durchsuchen",
     "gui.open_shared_folder": "Gemeinsamen Ordner öffnen",
@@ -716,10 +705,7 @@ TRANSLATIONS = {
     "gui.advanced_render_timeout": "Render-Timeout (s)",
     "gui.troubleshooting_integer": "Positive Ganzzahl eingeben",
     "gui.troubleshooting_note": "Versuche gelten je Anfrageziel. Erneut versuchen startet das ganze Dokument neu. Zeitlimits sind in Sekunden angegeben. Das Render-Limit gilt pro Browser-Durchlauf.",
-    "gui.saved_log": (
-        "[{id}] Gespeichert: {path}  ({pages} Seiten, {size:.1f} MB, "
-        "{elapsed:.0f}s)"
-    ),
+    "gui.saved_log": "[{id}] Gespeichert: {path}  (Seiten: {pages}, {size:.1f} MB, {elapsed:.0f}s)",
     "gui.cancelled_log": "[{id}] Abgebrochen.",
     "gui.failed_log": "[{id}] Fehlgeschlagen: {error}",
     "gui.finished_status": "Fertig — {saved} von {total} gespeichert",

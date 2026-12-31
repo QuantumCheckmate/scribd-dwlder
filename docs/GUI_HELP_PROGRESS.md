@@ -23,8 +23,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H11 | Hover and keyboard tips | Verified locally | aa6a79a |
 | H12 | Prepare and verify 1.6.0 | Source prepared | fd49d34 |
 | H13 | Cross-language terminology | Verified locally | 0bb3ceb |
-| H14 | CLI validation and dialog buttons | Verified locally | See branch history |
-| H15 | Count agreement | Pending | Pending |
+| H14 | CLI validation and dialog buttons | Verified locally | 81a0ca5 |
+| H15 | Count agreement | Verified locally | See branch history |
 | H16 | Localized numbers and size units | Pending | Pending |
 | H17 | Audit localized Help against control behavior | Pending | Pending |
 | H18 | Prepare and verify 1.6.1 | Pending | Pending |
@@ -56,3 +56,4 @@ For each candidate, record both workflow links for the same main commit, local c
 - H11 passed the real Tk Help fixture with simulated hover, keyboard focus, Escape and language-change cancellation.
 - H13 uses the PDF terminology sources in the plan for merge and extraction controls. CLI help follows the local folder resolver and browser discovery, including Brave. The Windows catalog, CLI and presentation run passed 64 tests and 34 subtests.
 - H14 passed 77 tests and 68 subtests for catalog parity, localized argparse output and GUI workflows. The hard-link case passed in H13 on an unrestricted run. A separate real Tk fixture confirmed that both text dialog buttons render in each language and that confirm and cancel preserve their return values.
+- H15 uses count labels for Details, queue cleanup, font and image progress and CLI results. This avoids mechanical plurals and Romanian agreement problems. Catalog and Tk Details checks passed 69 tests, including counts at 0, 1, 2, 19, 20, 21 and 101.

@@ -45,6 +45,17 @@ def test_registered_languages_match_catalogs():
 
 
 @pytest.mark.parametrize("language", sorted(CATALOGS))
+@pytest.mark.parametrize("count", [0, 1, 2, 19, 20, 21, 101])
+def test_count_labels_keep_the_number_separate_from_the_noun(language, count):
+    i18n.set_language(language)
+    for key in ("doc.fonts_log", "doc.images_log", "gui.queue_count_status", "gui.removed_items"):
+        assert i18n.t(key, count=count).rstrip(".").endswith(f": {count}") or (
+            language == "fr" and i18n.t(key, count=count).rstrip(".").endswith(f" : {count}")
+        )
+    assert f": {count} · " in i18n.t("gui.file_stats", pages=count, size=1)
+
+
+@pytest.mark.parametrize("language", sorted(CATALOGS))
 def test_bundled_help_topics_and_cross_references(language):
     from scribd_dwlder.gui import help_topics
 

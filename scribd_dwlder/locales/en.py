@@ -136,7 +136,7 @@ TRANSLATIONS = {
     "gui.reveal": "Show in folder",
     "gui.close_details": "Close",
     "gui.copy_error": "Could not copy to clipboard. {error}",
-    "gui.file_stats": "{pages} pages · {size:.2f} MB",
+    "gui.file_stats": "Pages: {pages} · {size:.2f} MB",
     "gui.selected_count": "Selected ({count})",
     "gui.merge_short": "Merge…",
     "gui.merge_checking": "Checking the selected PDFs…",
@@ -291,8 +291,8 @@ TRANSLATIONS = {
         "Pages: {html} rendered from text/image layers, {images} image-only"
     ),
     "doc.fonts_progress": "Downloading fonts… ({count})",
-    "doc.fonts_log": "Downloading {count} embedded font(s)…",
-    "doc.images_log": "Downloading {count} page image(s) at full quality…",
+    "doc.fonts_log": "Embedded fonts to download: {count}.",
+    "doc.images_log": "Full-quality page images to download: {count}.",
     "doc.images_progress": "Downloading images… {done}/{total}",
     "doc.rendering_log": (
         "Rendering {pages} page(s) with {browser} in {batches} batch(es)…"
@@ -305,9 +305,7 @@ TRANSLATIONS = {
     ),
     "doc.rendered_log": "Rendered {count} page(s).",
     "doc.assembling_progress": "Assembling PDF…",
-    "doc.saved_log": (
-        "Saved {name} - {pages} pages, {size:.1f} MB, {elapsed:.0f}s"
-    ),
+    "doc.saved_log": "Saved {name} (pages: {pages}, {size:.1f} MB, {elapsed:.0f}s)",
     "doc.kept_temp": "Temporary files kept at: {path}",
     "doc.locked_files": (
         "Note: a few locked browser files could not be removed automatically: "
@@ -384,24 +382,20 @@ TRANSLATIONS = {
     ),
     "cli.job_name": "  [{index}] {url}  ->  {target}  [file name: {name}]",
     "cli.job_default": "  [{index}] {url}  ->  {target}",
-    "cli.progress_doc_tty": (
-        "[{percent:5.1f}%] {count} document(s) - doc {index} in progress"
-    ),
-    "cli.progress_docs": "[{percent:5.1f}%] {count} document(s)",
+    "cli.progress_doc_tty": "[{percent:5.1f}%] Documents: {count} · Processing document {index}",
+    "cli.progress_docs": "[{percent:5.1f}%] Documents: {count}",
     "cli.saved": "\nSaved: {path}",
     "cli.pages_line": (
         "Pages: {pages} (text/rendered: {text}, image-only: {images})"
     ),
     "cli.size_line": "Size:  {size:.1f} MB   Time: {elapsed:.1f}s",
     "cli.results_header": "\nResults ({saved}/{total} saved):",
-    "cli.result_ok": (
-        "  [{index}] OK   {path}  ({pages} pages, {size:.1f} MB, {elapsed:.1f}s)"
-    ),
+    "cli.result_ok": "  [{index}] OK   {path}  (pages: {pages}, {size:.1f} MB, {elapsed:.1f}s)",
     "cli.result_cancelled": "  [{index}] CANCELLED  {url}",
     "cli.result_failed": "  [{index}] FAILED  {url}\n       {error}",
     "cli.total_time": "Total time: {elapsed:.1f}s",
     "cli.unknown_error": "Unknown error",
-    "cli.merged": "Merged {count} PDF(s) into: {path}",
+    "cli.merged": "PDFs merged: {count}. Saved to {path}",
     "cli.pages_saved": "Saved pages {spec} to: {path}",
     # ---- GUI ----
     "gui.language": "Language:",
@@ -470,9 +464,7 @@ TRANSLATIONS = {
     "gui.save_log": "Save log…",
     "gui.open_when_finished": "Open folder when finished",
     "gui.restart_cancelled": "Restart cancelled downloads",
-    "gui.removed_finished_log": (
-        "Removed {count} finished item(s) from the queue."
-    ),
+    "gui.removed_finished_log": "Saved entries removed from the queue: {count}.",
     "gui.log_copied": "Activity log copied to the clipboard.",
     "gui.log_copy_error": (
         "Could not copy the activity log to the clipboard:\n{error}"
@@ -517,9 +509,9 @@ TRANSLATIONS = {
     "gui.restored_log": (
         "Restored {count} queue item(s) from the last session."
     ),
-    "gui.queue_count_status": "Queue · {count} items",
-    "gui.removed_items": "Removed {count} item(s) from the queue.",
-    "gui.cleared_items": "Cleared {count} item(s) from the queue.",
+    "gui.queue_count_status": "Queue entries: {count}",
+    "gui.removed_items": "Entries removed from the queue: {count}.",
+    "gui.cleared_items": "Entries cleared from the queue: {count}.",
     "gui.queue_title": "Download queue ({total})",
     "gui.queue_title_done": "Download queue ({total}, {finished} saved)",
     "gui.queue_search": "Search queue",
@@ -668,9 +660,7 @@ TRANSLATIONS = {
     "gui.advanced_render_timeout": "Render timeout (s)",
     "gui.troubleshooting_integer": "Enter a positive integer",
     "gui.troubleshooting_note": "Attempts apply to each request target. Retry failed starts the whole document again. Timeouts are in seconds. The render timeout applies to each browser pass.",
-    "gui.saved_log": (
-        "[{id}] Saved: {path}  ({pages} pages, {size:.1f} MB, {elapsed:.0f}s)"
-    ),
+    "gui.saved_log": "[{id}] Saved: {path}  (pages: {pages}, {size:.1f} MB, {elapsed:.0f}s)",
     "gui.cancelled_log": "[{id}] Cancelled.",
     "gui.failed_log": "[{id}] Failed: {error}",
     "gui.finished_status": "Finished — {saved} of {total} saved",

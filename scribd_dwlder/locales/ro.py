@@ -136,7 +136,7 @@ TRANSLATIONS = {
     "gui.reveal": "Arată în dosar",
     "gui.close_details": "Închide",
     "gui.copy_error": "Copierea în clipboard a eșuat. {error}",
-    "gui.file_stats": "{pages} pagini · {size:.2f} MB",
+    "gui.file_stats": "Pagini: {pages} · {size:.2f} MB",
     "gui.selected_count": "Selectate ({count})",
     "gui.merge_short": "Combină…",
     "gui.merge_checking": "Se verifică PDF-urile selectate…",
@@ -299,10 +299,8 @@ TRANSLATIONS = {
         "{images} doar cu imagine"
     ),
     "doc.fonts_progress": "Se descarcă fonturile… ({count})",
-    "doc.fonts_log": "Se descarcă {count} font(uri) încorporate…",
-    "doc.images_log": (
-        "Se descarcă {count} imagine(ini) de pagină la calitate maximă…"
-    ),
+    "doc.fonts_log": "Fonturi încorporate de descărcat: {count}.",
+    "doc.images_log": "Imagini de pagină de descărcat la calitate maximă: {count}.",
     "doc.images_progress": "Se descarcă imaginile… {done}/{total}",
     "doc.rendering_log": (
         "Se redau {pages} pagină/pagini cu {browser} în {batches} lot(uri)…"
@@ -315,9 +313,7 @@ TRANSLATIONS = {
     ),
     "doc.rendered_log": "S-au redat {count} pagină/pagini.",
     "doc.assembling_progress": "Se asamblează PDF-ul…",
-    "doc.saved_log": (
-        "Salvat {name} - {pages} pagini, {size:.1f} MB, {elapsed:.0f}s"
-    ),
+    "doc.saved_log": "S-a salvat {name} (pagini: {pages}, {size:.1f} MB, {elapsed:.0f}s)",
     "doc.kept_temp": "Fișierele temporare au fost păstrate la: {path}",
     "doc.locked_files": (
         "Notă: câteva fișiere blocate ale browserului nu au putut fi "
@@ -408,25 +404,20 @@ TRANSLATIONS = {
     ),
     "cli.job_name": "  [{index}] {url}  ->  {target}  [nume fișier: {name}]",
     "cli.job_default": "  [{index}] {url}  ->  {target}",
-    "cli.progress_doc_tty": (
-        "[{percent:5.1f}%] {count} document(e) - documentul {index} în curs"
-    ),
-    "cli.progress_docs": "[{percent:5.1f}%] {count} document(e)",
+    "cli.progress_doc_tty": "[{percent:5.1f}%] Documente: {count} · Se procesează documentul {index}",
+    "cli.progress_docs": "[{percent:5.1f}%] Documente: {count}",
     "cli.saved": "\nSalvat: {path}",
     "cli.pages_line": (
         "Pagini: {pages} (text/redate: {text}, doar imagine: {images})"
     ),
     "cli.size_line": "Mărime:  {size:.1f} MB   Timp: {elapsed:.1f}s",
     "cli.results_header": "\nRezultate ({saved}/{total} salvate):",
-    "cli.result_ok": (
-        "  [{index}] OK   {path}  ({pages} pagini, {size:.1f} MB, "
-        "{elapsed:.1f}s)"
-    ),
+    "cli.result_ok": "  [{index}] OK   {path}  (pagini: {pages}, {size:.1f} MB, {elapsed:.1f}s)",
     "cli.result_cancelled": "  [{index}] ANULAT  {url}",
     "cli.result_failed": "  [{index}] EȘUAT  {url}\n       {error}",
     "cli.total_time": "Timp total: {elapsed:.1f}s",
     "cli.unknown_error": "Eroare necunoscută",
-    "cli.merged": "Unite {count} PDF-uri în: {path}",
+    "cli.merged": "PDF-uri combinate: {count}. Rezultat salvat în {path}",
     "cli.pages_saved": "Pagini {spec} salvate în: {path}",
     "gui.language": "Limbă:",
     "gui.import_summary": "Adăugate: {added} · Duplicate: {duplicates} · Rânduri de verificat: {rejected}",
@@ -496,9 +487,7 @@ TRANSLATIONS = {
     "gui.save_log": "Salvează jurnalul…",
     "gui.open_when_finished": "Deschide dosarul la finalizare",
     "gui.restart_cancelled": "Repornește descărcările anulate",
-    "gui.removed_finished_log": (
-        "S-au eliminat {count} element(e) finalizate din coadă."
-    ),
+    "gui.removed_finished_log": "Intrări salvate eliminate din coadă: {count}.",
     "gui.log_copied": "Jurnalul de activitate a fost copiat în clipboard.",
     "gui.log_copy_error": (
         "Nu s-a putut copia jurnalul de activitate în clipboard:\n{error}"
@@ -546,9 +535,9 @@ TRANSLATIONS = {
     "gui.restored_log": (
         "Au fost restaurate {count} element(e) din coadă din sesiunea anterioară."
     ),
-    "gui.queue_count_status": "Coadă · {count} elemente",
-    "gui.removed_items": "S-au eliminat {count} element(e) din coadă.",
-    "gui.cleared_items": "S-au golit {count} element(e) din coadă.",
+    "gui.queue_count_status": "Intrări în coadă: {count}",
+    "gui.removed_items": "Intrări eliminate din coadă: {count}.",
+    "gui.cleared_items": "Intrări eliminate la golirea cozii: {count}.",
     "gui.queue_title": "Coadă de descărcare ({total})",
     "gui.queue_search": "Caută în coadă",
     "gui.open_shared_folder": "Deschide dosarul comun",
@@ -711,9 +700,7 @@ TRANSLATIONS = {
     "gui.advanced_render_timeout": "Limită randare (s)",
     "gui.troubleshooting_integer": "Introdu un număr întreg pozitiv",
     "gui.troubleshooting_note": "Încercările se aplică fiecărei destinații a cererii. Reîncearcă pornește din nou întregul document. Limitele sunt în secunde. Limita de randare se aplică fiecărei treceri în browser.",
-    "gui.saved_log": (
-        "[{id}] Salvat: {path}  ({pages} pagini, {size:.1f} MB, {elapsed:.0f}s)"
-    ),
+    "gui.saved_log": "[{id}] Salvat: {path}  (pagini: {pages}, {size:.1f} MB, {elapsed:.0f}s)",
     "gui.cancelled_log": "[{id}] Anulat.",
     "gui.failed_log": "[{id}] Eșuat: {error}",
     "gui.finished_status": "Finalizat — {saved} din {total} salvate",

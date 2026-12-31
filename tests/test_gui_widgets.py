@@ -1305,7 +1305,7 @@ def _check_details(directory):
             details = app.details
             content = details.text.get("1.0", "end-1c")
             for value in (first.url, str(first.result_path), "Document ID · 101",
-                          "Saved", "100%", "2 pages · 0.25 MB"):
+                          "Saved", "100%", "Pages: 2 · 0.25 MB"):
                 assert value in content, content
             assert str(details.text.cget("state")) == "disabled"
             details.text.tag_add("sel", "3.0", "3.end")

@@ -136,7 +136,7 @@ TRANSLATIONS = {
     "gui.reveal": "Afficher dans le dossier",
     "gui.close_details": "Fermer",
     "gui.copy_error": "Échec de la copie. {error}",
-    "gui.file_stats": "{pages} pages · {size:.2f} Mo",
+    "gui.file_stats": "Pages : {pages} · {size:.2f} Mo",
     "gui.selected_count": "Sélection ({count})",
     "gui.merge_short": "Fusionner…",
     "gui.merge_checking": "Vérification des PDF sélectionnés…",
@@ -299,10 +299,8 @@ TRANSLATIONS = {
         "{images} image seule"
     ),
     "doc.fonts_progress": "Téléchargement des polices… ({count})",
-    "doc.fonts_log": "Téléchargement de {count} police(s) intégrée(s)…",
-    "doc.images_log": (
-        "Téléchargement de {count} image(s) de page en pleine qualité…"
-    ),
+    "doc.fonts_log": "Polices intégrées à télécharger : {count}.",
+    "doc.images_log": "Images de page à télécharger en qualité maximale : {count}.",
     "doc.images_progress": "Téléchargement des images… {done}/{total}",
     "doc.rendering_log": (
         "Rendu de {pages} page(s) avec {browser} en {batches} lot(s)…"
@@ -315,9 +313,7 @@ TRANSLATIONS = {
     ),
     "doc.rendered_log": "{count} page(s) rendue(s).",
     "doc.assembling_progress": "Assemblage du PDF…",
-    "doc.saved_log": (
-        "Enregistré {name} - {pages} pages, {size:.1f} Mo, {elapsed:.0f}s"
-    ),
+    "doc.saved_log": "{name} enregistré (pages : {pages}, {size:.1f} Mo, {elapsed:.0f}s)",
     "doc.kept_temp": "Fichiers temporaires conservés dans : {path}",
     "doc.locked_files": (
         "Remarque : quelques fichiers verrouillés du navigateur n’ont pas "
@@ -408,25 +404,20 @@ TRANSLATIONS = {
     ),
     "cli.job_name": "  [{index}] {url}  ->  {target}  [nom du fichier : {name}]",
     "cli.job_default": "  [{index}] {url}  ->  {target}",
-    "cli.progress_doc_tty": (
-        "[{percent:5.1f}%] {count} document(s) - document {index} en cours"
-    ),
-    "cli.progress_docs": "[{percent:5.1f}%] {count} document(s)",
+    "cli.progress_doc_tty": "[{percent:5.1f}%] Documents : {count} · Traitement du document {index}",
+    "cli.progress_docs": "[{percent:5.1f}%] Documents : {count}",
     "cli.saved": "\nEnregistré : {path}",
     "cli.pages_line": (
         "Pages : {pages} (texte/rendues : {text}, image seule : {images})"
     ),
     "cli.size_line": "Taille :  {size:.1f} Mo   Durée : {elapsed:.1f}s",
     "cli.results_header": "\nRésultats ({saved}/{total} enregistrés) :",
-    "cli.result_ok": (
-        "  [{index}] OK   {path}  ({pages} pages, {size:.1f} Mo, "
-        "{elapsed:.1f}s)"
-    ),
+    "cli.result_ok": "  [{index}] OK   {path}  (pages : {pages}, {size:.1f} Mo, {elapsed:.1f}s)",
     "cli.result_cancelled": "  [{index}] ANNULÉ  {url}",
     "cli.result_failed": "  [{index}] ÉCHEC  {url}\n       {error}",
     "cli.total_time": "Durée totale : {elapsed:.1f}s",
     "cli.unknown_error": "Erreur inconnue",
-    "cli.merged": "{count} PDF fusionnés dans : {path}",
+    "cli.merged": "PDF fusionnés : {count}. Résultat enregistré dans {path}",
     "cli.pages_saved": "Pages {spec} enregistrées dans : {path}",
     "gui.language": "Langue :",
     "gui.import_summary": "Ajouts : {added} · Doublons : {duplicates} · Lignes à vérifier : {rejected}",
@@ -498,9 +489,7 @@ TRANSLATIONS = {
     "gui.save_log": "Enregistrer le journal…",
     "gui.open_when_finished": "Ouvrir le dossier à la fin",
     "gui.restart_cancelled": "Relancer les téléchargements annulés",
-    "gui.removed_finished_log": (
-        "{count} élément(s) terminé(s) retiré(s) de la file."
-    ),
+    "gui.removed_finished_log": "Entrées enregistrées retirées de la file : {count}.",
     "gui.log_copied": "Journal d’activité copié dans le presse-papiers.",
     "gui.log_copy_error": (
         "Impossible de copier le journal d’activité dans le presse-papiers :\n"
@@ -549,9 +538,9 @@ TRANSLATIONS = {
     "gui.restored_log": (
         "{count} élément(s) de la file restauré(s) depuis la session précédente."
     ),
-    "gui.queue_count_status": "File · {count} éléments",
-    "gui.removed_items": "{count} élément(s) retiré(s) de la file.",
-    "gui.cleared_items": "{count} élément(s) effacé(s) de la file.",
+    "gui.queue_count_status": "Entrées dans la file : {count}",
+    "gui.removed_items": "Entrées retirées de la file : {count}.",
+    "gui.cleared_items": "Entrées retirées en vidant la file : {count}.",
     "gui.queue_title": "File de téléchargement ({total})",
     "gui.queue_search": "Rechercher dans la file",
     "gui.open_shared_folder": "Ouvrir le dossier commun",
@@ -713,10 +702,7 @@ TRANSLATIONS = {
     "gui.advanced_render_timeout": "Délai de rendu (s)",
     "gui.troubleshooting_integer": "Saisir un entier positif",
     "gui.troubleshooting_note": "Les tentatives s’appliquent à chaque cible de requête. Réessayer relance tout le document. Les délais sont en secondes. Le délai de rendu vaut pour chaque passe.",
-    "gui.saved_log": (
-        "[{id}] Enregistré : {path}  ({pages} pages, {size:.1f} Mo, "
-        "{elapsed:.0f}s)"
-    ),
+    "gui.saved_log": "[{id}] Enregistré : {path}  (pages : {pages}, {size:.1f} Mo, {elapsed:.0f}s)",
     "gui.cancelled_log": "[{id}] Annulé.",
     "gui.failed_log": "[{id}] Échec : {error}",
     "gui.finished_status": "Terminé — {saved} sur {total} enregistrés",
