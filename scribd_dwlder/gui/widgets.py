@@ -709,9 +709,8 @@ class WidgetMixin:
         self.percent_label.grid(row=0, column=1, sticky="e", padx=(10, 0))
 
         self.queued_only_btn = ttk.Button(
-            transfer, command=lambda: commands.start_download(queued_only=True)
+            action_row, command=lambda: commands.start_download(queued_only=True)
         )
-        self.queued_only_btn.grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.progress = ttk.Progressbar(
             meter, mode="determinate", maximum=100.0, value=0.0
         )
@@ -779,13 +778,10 @@ class WidgetMixin:
         self.copy_log_btn = ttk.Button(
             log_btns, text=t("gui.copy_log"), command=commands._copy_log
         )
-        self.copy_log_btn.pack(side="left")
         self.redact_log_btn = ttk.Button(log_btns, command=lambda: commands._copy_log(redacted=True))
-        self.redact_log_btn.pack(side="left", padx=(6, 0))
         self.save_log_btn = ttk.Button(
             log_btns, text=t("gui.save_log"), command=commands._save_log
         )
-        self.save_log_btn.pack(side="left", padx=(6, 0))
         self.activity_filters = self._card_frame(activity)
         self.activity_filters.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         self.activity_run_combo = ttk.Combobox(self.activity_filters, state="readonly", width=16)
@@ -898,6 +894,17 @@ class WidgetMixin:
             width = view.winfo_width()
             if width <= 1:
                 return
+            # Measure the dock independently from the scrollable workspace.
+            # Longer translations can require a second row for log actions.
+            log_controls = (self.copy_log_btn, self.redact_log_btn, self.save_log_btn)
+            log_width = sum(button.winfo_reqwidth() for button in log_controls) + 16
+            dock_width = max(1, self.root.winfo_width() - 44)
+            stacked = self.activity_toggle_btn.winfo_reqwidth() + log_width + 24 > dock_width
+            log_btns.grid_configure(row=int(stacked), column=0 if stacked else 2,
+                                    columnspan=3 if stacked else 1, sticky="ew")
+            available = min(dock_width, log_width)
+            log_btns.configure(width=available)
+            flow_controls(log_btns, log_controls, available)
             body_width = width - 46  # Outer padding and the two card edges.
             stack_if_needed(self.title_label, controls, width - 24)
             stack_if_needed(self.queue_label, queue_cleanup, body_width)
@@ -936,7 +943,8 @@ class WidgetMixin:
                 sideways.grid()
             else:
                 sideways.grid_remove()
-            flow_controls(action_row, (self.download_btn, self.pdf_actions_btn, self.cancel_btn, self.pause_btn),
+            flow_controls(action_row, (self.download_btn, self.queued_only_btn, self.pdf_actions_btn,
+                                       self.cancel_btn, self.pause_btn),
                           width - 26)
             if self.tasks:
                 self._queue_resized(_event)

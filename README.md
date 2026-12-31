@@ -10,9 +10,10 @@ have the right to save.
 [Version 1.5.0](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.5.0)
 was released on December 30, 2026. It adds queue search and filters, filename
 previews, queue transfers and PDF actions you can set up before downloading.
-The 1.5.1 source checkpoint clarifies download scope, file preservation and privacy.
+Version 1.5.1 clarifies download scope, file preservation and privacy. Translated
+Activity controls wrap inside the window, and download buttons share available rows.
 
-The 1.6.0 source checkpoint adds offline **Help** beside **Settings**. Browse
+Version 1.6.0 adds offline **Help** beside **Settings**. Browse
 task guides or **Controls and shortcuts** in the selected language. Press **F1**
 for help with the focused control or panel. In review dialogs, Help expands
 inside the dialog and preserves your edits. Selected controls also offer short
