@@ -5,6 +5,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.5.1] (candidate)
+
 ### Changed
 
 - Download buttons explain their scope, including entries hidden by filters.
@@ -22,6 +24,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Closing PDF Actions now removes its Tcl variable callbacks before destroying
   the controls and releases the remaining widget and variable references on
   the Tk thread.
+
+### Upgrade and rollback
+
+Close the app and back up its settings before upgrading from 1.5.0. Keep the
+previous installation and extract the new bundle separately. To roll back,
+close the app and restore the earlier settings copy before opening 1.5.0.
 
 ## [1.5.0] - 2026-12-30
 

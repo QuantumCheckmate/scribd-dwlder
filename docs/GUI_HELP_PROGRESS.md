@@ -14,8 +14,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H02 | Download scope and unavailable-action hints | Verified locally | `7e9a43c` |
 | H03 | Queue cleanup, pause and recovery | Verified locally | 4c51652 |
 | H04 | Activity masking, retention and history | Verified locally | 1791638 |
-| H05 | PDF Actions and output wording | Verified locally | See branch history |
-| H06 | Prepare and verify 1.5.1 | Pending | Pending |
+| H05 | PDF Actions and output wording | Verified locally | 0139ee9 |
+| H06 | Prepare and verify 1.5.1 | Source prepared | See branch history |
 | H07 | Offline Help window and navigation | Pending | Pending |
 | H08 | Download, queue and PDF guides | Pending | Pending |
 | H09 | Control and shortcut reference | Pending | Pending |
@@ -33,7 +33,7 @@ Record the verified commit and supporting evidence after each step. Use the same
 
 | Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
 | --- | --- | --- | --- |
-| 1.5.1 | Planned | Pending | Pending |
+| 1.5.1 | Source prepared | Main CI and extracted Windows ZIP pending | Unpublished |
 | 1.6.0 | Planned | Pending | Pending |
 | 1.6.1 | Planned | Pending | Pending |
 

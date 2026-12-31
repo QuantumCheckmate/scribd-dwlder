@@ -25,7 +25,7 @@ This documentation refresh on `main` is based on `ded6c232c597577def6f8ea1828255
 
 The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). H01 passed 43 focused checks. H02 passed 39 localization and queue filter checks. H03 covers recovery, cleanup, pause and staging. Continue with Activity and privacy in H04. No public release is authorized or published.
 
-H03 is committed at 4c51652 and H04 at 1791638. H05 passed 111 catalog, real Tk and PDF sequence tests. The [tracker](docs/GUI_HELP_PROGRESS.md) records the fixtures. Continue with the 1.5.1 checkpoint in H06.
+H03 is committed at 4c51652, H04 at 1791638 and H05 at 0139ee9. H05 passed 111 catalog, real Tk and PDF sequence tests. The 1.5.1 version and packaging notes are prepared in source. Main CI, the extracted Windows bundle and publication remain pending. Continue with the offline Help window in H07.
 
 ## Localization review complete
 

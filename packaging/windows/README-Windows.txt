@@ -17,8 +17,8 @@ First download
 --------------
 Paste links into Document links, choose a shared save folder and select Add
 to queue. Download pending starts all pending rows, including any hidden by a
-filter. Use Download Selected for specific rows. Open a saved PDF by
-double-clicking the row. For queue transfer, recovery and PDF actions, see
+filter. Use Download selected for specific rows. Queue cleanup leaves saved
+PDFs on disk. Double-click a saved row to open its PDF. For transfer, recovery and PDF actions, see
 README.md in this folder.
 
 Command line

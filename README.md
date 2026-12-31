@@ -10,6 +10,7 @@ have the right to save.
 [Version 1.5.0](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.5.0)
 was released on December 30, 2026. It adds queue search and filters, filename
 previews, queue transfers and PDF actions you can set up before downloading.
+The 1.5.1 source checkpoint clarifies download scope, file preservation and privacy.
 
 - Use Scribd links with `/doc/`, `/document/`, `/read/` or `/embeds/`, including
   regional links such as `https://ro.scribd.com/document/490121379/Title`.
