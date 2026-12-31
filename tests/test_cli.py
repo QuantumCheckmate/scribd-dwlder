@@ -461,7 +461,7 @@ class CliTests(unittest.TestCase):
             return_code, stdout, stderr = self.run_main(["url", "--quiet"])
 
         self.assertEqual(return_code, 0)
-        self.assertIn("0.0 MB", stdout)
+        self.assertIn("0.0 MiB", stdout)
         self.assertEqual(stderr, "")
 
 

@@ -70,7 +70,7 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
         )
         shared = i18n.t("gui.shared_short")
         assert app.tree.item("1", "values") == (
-            "1", i18n.t("gui.document_id", id="123"), "123", shared, i18n.t("gui.queued"), "0%"
+            "1", i18n.t("gui.document_id", id="123"), "123", shared, i18n.t("gui.queued"), "0\u00a0%"
         )
         with mock.patch.object(gui.filedialog, "askdirectory", return_value=str(tmp_path / "Lab")), \
                 mock.patch.object(gui.text_dialog, "ask_text", return_value="Notes"):
@@ -1305,7 +1305,7 @@ def _check_details(directory):
             details = app.details
             content = details.text.get("1.0", "end-1c")
             for value in (first.url, str(first.result_path), "Document ID · 101",
-                          "Saved", "100%", "Pages: 2 · 0.25 MB"):
+                          "Saved", "100%", "Pages: 2 · 0.25 MiB"):
                 assert value in content, content
             assert str(details.text.cget("state")) == "disabled"
             details.text.tag_add("sel", "3.0", "3.end")
@@ -1796,7 +1796,7 @@ def _check_run_counts(app):
     assert app.status_label.cget("text") == i18n.t(
         "gui.run_counts", active=0, waiting=0, saved=0, failed=2, cancelled=1
     )
-    assert app.percent_label.cget("text") == i18n.t("gui.processed", percent=100)
+    assert app.percent_label.cget("text") == i18n.t("gui.processed", percent=i18n.format_percent(100))
     app.cancel_download()
     app._handle_batch_progress(100)
     assert app.status_label.cget("text").startswith(i18n.t("gui.cancelling"))

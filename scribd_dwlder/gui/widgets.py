@@ -8,7 +8,7 @@ from collections import Counter
 from tkinter import ttk
 
 from ..gui_state import QueueTask
-from ..i18n import LANGUAGES, t
+from ..i18n import LANGUAGES, format_percent, t
 from ..models import APP_NAME
 from ..settings import SUMMARY_MODES
 from .activity import ActivityEntry, ActivityFilter
@@ -702,7 +702,7 @@ class WidgetMixin:
         meter.grid_columnconfigure(0, weight=1)
         self.percent_label = self._make_label(
             meter,
-            t("gui.processed", percent=0),
+            t("gui.processed", percent=format_percent(0)),
             "card_percent",
             font=(FONT_FAMILY, 10, "bold"),
         )
@@ -1301,7 +1301,7 @@ class WidgetMixin:
     def _show_processed(self, percent: float) -> None:
         percent = max(0.0, min(100.0, float(percent)))
         self.progress["value"] = percent
-        self.percent_label.configure(text=t("gui.processed", percent=round(percent)))
+        self.percent_label.configure(text=t("gui.processed", percent=format_percent(percent)))
 
     def _set_progress(self, percent: float, message: str) -> None:
         self._show_processed(percent)

@@ -28,6 +28,7 @@ from .filesystem import _reject_source_aliases
 from .i18n import (
     DEFAULT_LANGUAGE,
     LANGUAGES,
+    format_percent,
     normalize_language,
     set_language,
     t,
@@ -98,13 +99,13 @@ class _ProgressPrinter:
             now = time.time()
             rounded = int(percent)
             if self.tty:
-                line = f"[{percent:5.1f}%] {message}"
+                line = f"[{format_percent(percent, precision=1, width=5)}] {message}"
                 sys.stdout.write("\r" + line[:110].ljust(110))
                 sys.stdout.flush()
             elif rounded != self.last_percent and (
                 rounded - self.last_percent >= 1 or now - self.last_time > 2.0
             ):
-                print(f"[{percent:5.1f}%] {message}", flush=True)
+                print(f"[{format_percent(percent, precision=1, width=5)}] {message}", flush=True)
             self.last_percent = rounded
             self.last_message = message
             self.last_time = now
@@ -500,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
                     printer.last_time = now
                     line = t(
                         "cli.progress_doc_tty",
-                        percent=percent,
+                        percent=format_percent(percent, precision=1, width=5),
                         count=count,
                         index=index,
                     )
@@ -512,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
                     printer.last_percent = rounded
                     printer.last_time = now
                     print(
-                        t("cli.progress_docs", percent=percent, count=count),
+                        t("cli.progress_docs", percent=format_percent(percent, precision=1, width=5), count=count),
                         flush=True,
                     )
 

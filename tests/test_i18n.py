@@ -95,14 +95,32 @@ def test_every_catalog_entry_formats_through_translation_consumer(language):
     for key, text in CATALOGS[language].items():
         placeholders = format_placeholders(text)
         values = {
-            field: 1 if format_spec.endswith("d") else 1.5
+            field: 1 if format_spec.endswith("d") else 1.5 if format_spec.endswith("f") else "fixture"
             for field, format_spec, _conversion in placeholders
             if not field.isdigit()
         }
         rendered = i18n.t(key, **values)
         assert rendered and rendered != key
         if values:
-            assert rendered == text.format(**values)
+            expected = text.format(**values)
+            if language != "en":
+                for field, spec, _ in placeholders:
+                    if spec.endswith("f"):
+                        number = format(values[field], spec)
+                        expected = expected.replace(number, number.replace(".", ","))
+            assert rendered == expected
+
+
+@pytest.mark.parametrize("language", sorted(CATALOGS))
+def test_display_sizes_times_and_percentages(language):
+    i18n.set_language(language)
+    decimal = "." if language == "en" else ","
+    space = " " if language == "en" else " "
+    unit = "Mio" if language == "fr" else "MiB"
+    size = 1_310_720 / (1024 * 1024)
+    assert f"1{decimal}25{space}{unit}" in i18n.t("gui.file_stats", pages=1, size=size)
+    assert f"1{decimal}5{space}s" in i18n.t("cli.size_line", size=size, elapsed=1.5)
+    assert i18n.format_percent(12.5, precision=1) == f"12{decimal}5{' ' if language != 'en' else ''}%"
 
 
 @pytest.mark.parametrize("language", sorted(CATALOGS))

@@ -92,7 +92,8 @@ def test_short_stages_do_not_depend_on_worker_text_or_colors():
             task.status = "Running"
             for percent, key in RUNNING_STAGES:
                 task.progress = percent
-                assert view.values(task)[-2:] == (t(key), f"{percent}%")
+                suffix = "%" if language == "en" else "\u00a0%"
+                assert view.values(task)[-2:] == (t(key), f"{percent}{suffix}")
                 assert view.values(task, cancelling=True)[-2] == t("gui.cancelling")
             task.progress = 100
             assert view.values(task)[-2] != t("gui.status_done")

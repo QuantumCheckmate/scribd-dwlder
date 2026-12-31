@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
 
 from ..gui_state import RUNNABLE_STATUSES, QueueTask
-from ..i18n import t
+from ..i18n import format_percent, t
 from ..models import DownloadError
 from ..parsing import normalize_scribd_url
 
@@ -117,5 +117,5 @@ class QueueView:
         return (
             task.id, shorten(name, self.name_limit), number,
             shorten(folder_label(task), self.folder_limit), stage,
-            "—" if task.status == "Missing" else f"{progress:.0f}%",
+            "—" if task.status == "Missing" else format_percent(progress),
         )

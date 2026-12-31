@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from string import Formatter
 
 from .locales import de, en, fr, ro
 
@@ -38,6 +39,22 @@ _current = DEFAULT_LANGUAGE
 _lock = threading.Lock()
 
 
+class _CommaDecimalFormatter(Formatter):
+    def format_field(self, value, format_spec):
+        result = super().format_field(value, format_spec)
+        return result.replace(".", ",") if format_spec.endswith("f") else result
+
+
+_comma_formatter = _CommaDecimalFormatter()
+
+
+def format_percent(value: float, *, precision: int = 0, width: int = 0) -> str:
+    """Format a display value already expressed on a 0–100 scale."""
+    language = _current
+    number = format(value, f"{width}.{precision}f")
+    return number + "%" if language == "en" else number.replace(".", ",") + " %"
+
+
 def normalize_language(value: str | None) -> str:
     key = (value or "").strip().lower()
     if key in _LANGUAGE_CODES:
@@ -64,12 +81,16 @@ def language_name(code: str | None = None) -> str:
 
 def t(key: str, **kwargs) -> str:
     """Translate ``key`` in the current language and format parameters."""
-    catalog = _CATALOGS.get(_current, _CATALOGS[DEFAULT_LANGUAGE])
+    language = _current
+    catalog = _CATALOGS.get(language, _CATALOGS[DEFAULT_LANGUAGE])
     text = catalog.get(key)
     if text is None:
         text = _CATALOGS[DEFAULT_LANGUAGE].get(key, key)
+        language = DEFAULT_LANGUAGE
     if kwargs:
         try:
+            if language != DEFAULT_LANGUAGE:
+                return _comma_formatter.vformat(text, (), kwargs)
             return text.format(**kwargs)
         except (KeyError, IndexError, ValueError):
             return text

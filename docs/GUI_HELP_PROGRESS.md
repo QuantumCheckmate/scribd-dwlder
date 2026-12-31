@@ -24,8 +24,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H12 | Prepare and verify 1.6.0 | Source prepared | fd49d34 |
 | H13 | Cross-language terminology | Verified locally | 0bb3ceb |
 | H14 | CLI validation and dialog buttons | Verified locally | 81a0ca5 |
-| H15 | Count agreement | Verified locally | See branch history |
-| H16 | Localized numbers and size units | Pending | Pending |
+| H15 | Count agreement | Verified locally | `607f480` |
+| H16 | Localized numbers and size units | Verified locally | See branch history |
 | H17 | Audit localized Help against control behavior | Pending | Pending |
 | H18 | Prepare and verify 1.6.1 | Pending | Pending |
 
@@ -57,3 +57,4 @@ For each candidate, record both workflow links for the same main commit, local c
 - H13 uses the PDF terminology sources in the plan for merge and extraction controls. CLI help follows the local folder resolver and browser discovery, including Brave. The Windows catalog, CLI and presentation run passed 64 tests and 34 subtests.
 - H14 passed 77 tests and 68 subtests for catalog parity, localized argparse output and GUI workflows. The hard-link case passed in H13 on an unrestricted run. A separate real Tk fixture confirmed that both text dialog buttons render in each language and that confirm and cancel preserve their return values.
 - H15 uses count labels for Details, queue cleanup, font and image progress and CLI results. This avoids mechanical plurals and Romanian agreement problems. Catalog and Tk Details checks passed 69 tests, including counts at 0, 1, 2, 19, 20, 21 and 101.
+- H16 uses decimal commas in Romanian, French and German. Percent signs in these languages and units in fixed-point displays use spacing that keeps the quantity together. Binary sizes use MiB, or Mio in French, with 1,048,576 bytes per unit. Fixed-point fields are formatted individually so paths, links and other interpolated values keep their original text. Windows Python 3.12.10 passed 204 tests and 70 subtests across catalogs, CLI, presentation, page ranges, Activity and real Tk layouts. The successful rerun was outside the sandbox for the hard-link fixture.

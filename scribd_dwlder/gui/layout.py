@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tkinter import font
 
-from ..i18n import t
+from ..i18n import format_percent, t
 from .presentation import RUNNING_STAGES
 
 
@@ -32,7 +32,7 @@ def fit_table(tree, style):
     ))
     samples = {
         "num": "8888", "document_id": "8888888888", "link": "M" * 8,
-        "folder": "M" * 6, "status": max(stages, key=body.measure), "progress": "100%",
+        "folder": "M" * 6, "status": max(stages, key=body.measure), "progress": format_percent(100),
     }
     widths = {
         key: max(heading.measure(tree.heading(key, "text")) + 20, body.measure(sample) + 12)
