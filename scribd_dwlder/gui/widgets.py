@@ -96,6 +96,8 @@ class WidgetMixin:
             text=t("gui.resume") if self.paused else t("gui.pause")
         )
         self.remove_finished_btn.configure(text=t("gui.remove_finished"))
+        self.cleanup_help_label.configure(text=t("gui.cleanup_before"))
+        self.stage_help_label.configure(text=t("gui.stage_help"))
         self.copy_log_btn.configure(text=t("gui.copy_log"))
         self.save_log_btn.configure(text=t("gui.save_log"))
         self.redact_log_btn.configure(text=t("gui.activity_redacted_copy"))
@@ -431,6 +433,11 @@ class WidgetMixin:
         )
         self.clear_btn.pack(side="left", padx=(6, 0))
         self.undo_cleanup_btn = ttk.Button(queue_cleanup, command=commands._undo_removal)
+        self.cleanup_help_label = self._make_label(
+            queue_header, t("gui.cleanup_before"), "card_muted", justify="left", anchor="w",
+            font=(FONT_FAMILY, 9),
+        )
+        self.cleanup_help_label.grid(row=2, column=0, columnspan=2, sticky="w")
 
         maintenance_tools = self.maintenance_tools = self._card_frame(queue_body)
         maintenance_tools.grid(row=1, column=0, sticky="ew", pady=5)
@@ -446,11 +453,18 @@ class WidgetMixin:
         )
         stage_frame = self.stage_frame = self._card_frame(queue_body)
         stage_frame.grid(row=4, column=0, sticky="ew", pady=(0, 4))
-        self.stage_count_label = self._make_label(stage_frame, "", "card_muted")
+        stage_controls = self._card_frame(stage_frame)
+        stage_controls.pack(fill="x")
+        self.stage_count_label = self._make_label(stage_controls, "", "card_muted")
         self.stage_auto_start_var = tk.BooleanVar(value=False)
         self.stage_auto_start_check = ttk.Checkbutton(
-            stage_frame, variable=self.stage_auto_start_var, command=commands._set_stage_auto_start,
+            stage_controls, variable=self.stage_auto_start_var, command=commands._set_stage_auto_start,
         )
+        self.stage_help_label = self._make_label(
+            stage_frame, t("gui.stage_help"), "card_muted", anchor="w", justify="left",
+            font=(FONT_FAMILY, 9),
+        )
+        self.stage_help_label.pack(fill="x")
         stage_frame.grid_remove()
 
         self.advanced_frame = self._card_frame(queue_body)
@@ -641,7 +655,6 @@ class WidgetMixin:
         transfer.grid_columnconfigure(0, weight=1)
         action_row = self._card_frame(transfer)
         action_row.grid(row=0, column=0, sticky="ew")
-        action_row.grid_columnconfigure(4, weight=1)
         self.download_btn = tk.Button(
             action_row,
             text=t("gui.download_pending"),
@@ -869,7 +882,9 @@ class WidgetMixin:
             stack_if_needed(self.title_label, controls, width - 24)
             stack_if_needed(self.queue_label, queue_cleanup, body_width)
             flow_controls(maintenance_tools, (self.retry_failed_btn, self.restart_cancelled_btn), body_width)
-            flow_controls(stage_frame, (self.stage_count_label, self.stage_auto_start_check), body_width)
+            flow_controls(stage_controls, (self.stage_count_label, self.stage_auto_start_check), body_width)
+            self.stage_help_label.configure(wraplength=max(200, body_width - 8))
+            self.cleanup_help_label.configure(wraplength=max(200, body_width - 8))
             flow_controls(queue_filter_bar, queue_filter_controls, body_width, gap=8)
             flow_controls(adv_top, performance_groups, body_width, gap=12)
             self.performance_note.configure(wraplength=max(200, body_width - 10))
@@ -900,11 +915,8 @@ class WidgetMixin:
                 sideways.grid()
             else:
                 sideways.grid_remove()
-            buttons = (self.download_btn, self.pdf_actions_btn, self.cancel_btn, self.pause_btn)
-            wrap = sum(b.winfo_reqwidth() for b in buttons) + 90 > width
-            for i, button in enumerate(buttons[1:]):
-                if int(button.grid_info()["row"]) != int(wrap):
-                    button.grid_configure(row=int(wrap), column=i if wrap else i + 1)
+            flow_controls(action_row, (self.download_btn, self.pdf_actions_btn, self.cancel_btn, self.pause_btn),
+                          width - 26)
             if self.tasks:
                 self._queue_resized(_event)
 
@@ -1464,7 +1476,9 @@ class WidgetMixin:
         else:
             self.queued_only_btn.grid_remove()
         help_keys = []
-        if not idle:
+        if self.busy and not self._destination_launch and not self.cancel_event.is_set():
+            help_keys.append("gui.pause_help")
+        elif not idle:
             help_keys.append("gui.start_blocked_busy")
         elif not valid:
             help_keys.append("gui.performance_invalid")

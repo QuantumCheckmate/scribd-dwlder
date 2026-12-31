@@ -23,7 +23,7 @@ This documentation refresh on `main` is based on `ded6c232c597577def6f8ea1828255
 
 ## Next step
 
-The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). The baseline passed 43 focused checks. Start the wording changes with H02. No public release is authorized or published.
+The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). H01 passed 43 focused checks. H02 passed 39 localization and queue filter checks. H03 covers recovery, cleanup, pause and staging. Continue with Activity and privacy in H04. No public release is authorized or published.
 
 ## Localization review complete
 

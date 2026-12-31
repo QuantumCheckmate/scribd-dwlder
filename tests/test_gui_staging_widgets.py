@@ -243,6 +243,8 @@ def _check_stage_and_edit(directory):
         assert all(marker in app.tree.set(str(row.id), "status") for row in staged)
         assert all(marker not in app.tree.set(str(task_id), "status") for task_id in active_ids)
         count = i18n.t("gui.stage_count", count=2)
+        assert app.stage_help_label.winfo_viewable()
+        assert app.stage_help_label.cget("text") == i18n.t("gui.stage_help")
         assert any(
             widget.winfo_viewable() and widget.cget("text") == count
             for widget in _widgets(root) if "text" in widget.keys()
@@ -273,6 +275,7 @@ def _check_no_auto_start(directory, outcome):
         if outcome == "paused":
             app.pause_btn.invoke()
             assert app.paused and run[3].is_set()
+            assert i18n.t("gui.pause_help") in app.start_help_label.cget("text")
         if outcome == "cancelled":
             app.cancel_btn.invoke()
             assert run[2].is_set()

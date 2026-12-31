@@ -10,9 +10,9 @@ Record the verified commit and supporting evidence after each step. Use the same
 
 | Step | Deliverable | State | Verified commit |
 | --- | --- | --- | --- |
-| H01 | Baseline, plan and [control inventory](GUI_HELP_INVENTORY.md) | Verified locally | See evidence |
-| H02 | Download scope and unavailable-action hints | Pending | Pending |
-| H03 | Queue cleanup, pause and recovery | Pending | Pending |
+| H01 | Baseline, plan and [control inventory](GUI_HELP_INVENTORY.md) | Verified locally | `d09844f` |
+| H02 | Download scope and unavailable-action hints | Verified locally | `7e9a43c` |
+| H03 | Queue cleanup, pause and recovery | Implemented | See branch history |
 | H04 | Activity masking, retention and history | Pending | Pending |
 | H05 | PDF Actions and output wording | Pending | Pending |
 | H06 | Prepare and verify 1.5.1 | Pending | Pending |

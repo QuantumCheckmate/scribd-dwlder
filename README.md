@@ -152,7 +152,7 @@ identifies the interpreter and gives the matching `python -m pip` command.
    from the queue. In the link editor,
    **Enter** inserts a line break and **Tab** or **Shift+Tab** leaves the field.
 5. Select a single row and choose **Details** to inspect its full link, destination,
-   status and any error. Copy the link or saved path, reveal the file or open the
+   status and any error. Copy the link or saved path, select **Show in folder**, or open the
    PDF. Details stays on that document as you select other rows. Press Escape to close.
    With several rows selected, the action bar shows eligible counts. For example,
    two saved files and three queued rows offer **Merge… (2)** and
@@ -162,12 +162,12 @@ identifies the interpreter and gives the matching `python -m pip` command.
 
 1. Double-click a failed row to read its last error. The saved queue retains
    the error across restarts.
-   **Copy error**, **Edit link…** and **Change folder…** apply to the document
+   **Copy error message**, **Edit link…** and **Change folder…** apply to the document
    shown in Details. Correcting a link keeps its name and position. You can
    edit a failed row while other documents finish. Choose **Retry this item**
    once the queue is idle. Edits alone never start a download.
 2. A **Missing** row retains the last saved path. Double-click it and choose
-   **Locate PDF…** to link a moved file. The app checks that the file opens as
+   **Choose existing PDF…** to link a moved file. The app checks that the file opens as
    a PDF without a password and updates the page count and size. Check the
    contents yourself before exporting or merging. When idle, **Download again**
    starts a new copy using the row's folder and name settings. Ordinary and
@@ -176,8 +176,8 @@ identifies the interpreter and gives the matching `python -m pip` command.
 
 If a document fails, other downloads continue. Each row shows its stage
 and progress. Check **Details** for the full message. Errors also
-appear in **Activity** and the batch summary. **Retry failed** retries every
-failed row. **Restart cancelled** runs only cancelled rows. To retry a subset
+appear in **Activity** and the batch summary. **Retry failed downloads** retries every
+failed row. **Restart cancelled downloads** runs only cancelled rows. To retry a subset
 of either group, select the rows and choose **Download selected**.
 
 ### Search and organize the queue
@@ -223,7 +223,7 @@ files can hold up to 10,000 rows and 4 MiB. If **Remember queue** is on,
 the resulting settings must also fit within 4 MiB. Start imported rows manually,
 even when **Start next batch automatically** is on.
 
-**Remove selected** affects just the selection. **Remove finished** clears all
+**Remove selected** affects just the selection. **Remove saved entries** clears all
 saved rows and **Clear queue** removes every row. Saved files stay on disk.
 Choose **Undo** beside Clear queue or press Ctrl+Z with the queue focused to
 restore the most recent removal, including Delete. This also restores selection,
@@ -261,14 +261,14 @@ the merge, or the last completed export if there is no merge. Activity lists
 the other outputs and any failures.
 
 To combine PDFs you already downloaded, select two or more
-**Done** rows and click **Merge…** (or **Merge selected PDFs…** in the row
+**Saved** rows and click **Merge…** (or **Merge selected PDFs…** in the row
 menu) to review the source files. The review starts in queue order, lists skipped
 rows with reasons and shows the bookmark name for each included PDF. Use
 **Move up** and **Move down** to set the output order, then choose a destination
 and click **Save merged PDF**. Each source keeps its existing table of contents
 nested below its own bookmark.
 
-To export pages, select a single **Done** row and choose **Export pages…**
+To export pages, select a single **Saved** row and choose **Export pages…**
 below the queue or in the row menu.
 The preview shows the source filename, its actual page count and how many pages
 will be exported. Enter a range such as `1-3,5,8-`, then choose a destination.
@@ -276,7 +276,7 @@ Open-ended ranges are inclusive. The export keeps the order and repetitions
 you enter. If a parent bookmark is removed, retained child bookmarks move up.
 For standalone exports and merges, choose a new filename if you want to keep
 an existing destination. A successful save can replace it. The app protects
-the source PDFs. Use **Open result** or **Reveal result** to find the
+the source PDFs. Use **Open result** or **Show in folder** to find the
 new PDF independently of the selected queue rows.
 
 ### Notifications and Activity

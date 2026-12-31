@@ -921,6 +921,8 @@ def _check_undo(directory):
             app.set_language(lang)
             root.update_idletasks()
             assert undo.cget("text") == i18n.t("gui.undo_cleanup", count=3)
+            assert app.cleanup_help_label.cget("text") == i18n.t("gui.cleanup_before")
+            assert app.cleanup_help_label.winfo_ismapped()
             assert undo.winfo_width() >= undo.winfo_reqwidth()
             assert undo.winfo_rootx() + undo.winfo_width() <= root.winfo_rootx() + root.winfo_width()
         undo.invoke()
@@ -934,6 +936,9 @@ def _check_undo(directory):
             assert app._last_removal and len(app.tasks) < 5
             if button == app.clear_btn:
                 assert not app._collect_settings()["queue"]
+            if button == app.remove_finished_btn:
+                assert all(row.status != "Done" for row in app.tasks)
+            assert pdf.read_bytes() == b"untouched fixture"
             app._set_busy(True)
             undo.invoke()
             assert app._last_removal
@@ -1170,7 +1175,7 @@ def _check_details(directory):
         tree.selection_set(*tree.get_children())
         root.update()
         assert app.merge_btn.cget("text") == "Merge… (2)"
-        assert app.download_selected_btn.cget("text") == "Download Selected (3)"
+        assert app.download_selected_btn.cget("text") == "Download selected (3)"
         for button in (app.merge_btn, app.download_selected_btn, app.remove_btn):
             assert button.winfo_ismapped() and button.instate(["!disabled"])
             assert button.winfo_rootx() + button.winfo_width() <= root.winfo_rootx() + 840
@@ -1189,7 +1194,7 @@ def _check_details(directory):
             details = app.details
             content = details.text.get("1.0", "end-1c")
             for value in (first.url, str(first.result_path), "Document ID · 101",
-                          "Done", "100%", "2 pages · 0.25 MB"):
+                          "Saved", "100%", "2 pages · 0.25 MB"):
                 assert value in content, content
             assert str(details.text.cget("state")) == "disabled"
             details.text.tag_add("sel", "3.0", "3.end")

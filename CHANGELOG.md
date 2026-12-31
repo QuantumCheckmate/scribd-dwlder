@@ -5,6 +5,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Download buttons explain their scope, including entries hidden by filters.
+- Queue cleanup says which entries it removes and that saved PDFs stay on disk.
+  File recovery, retries, pause and the one-time next-batch start use clearer labels and hints.
+
 ### Fixed
 
 - Closing the queue import review now releases its child widgets on the Tk
