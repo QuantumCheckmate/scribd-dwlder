@@ -5,11 +5,26 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.6.1] (candidate)
+
 ### Fixed
 
+- Aligned queue and PDF terminology across English, Romanian, French and
+  German. Localized numeric option errors and the app's filename and link
+  editor buttons.
+- Improved count labels and localized decimal and percent displays. Binary
+  file sizes use MiB, or Mio in French. Input formats and stored values are
+  unchanged.
 - Expanded the localized Help reference for conditional controls and corrected
   its descriptions of queue shortcuts and browser settings. Help text scrolls
   by keyboard, and F1 works inside text editors and on PDF results.
+
+### Upgrade and rollback
+
+Close the app, back up its settings, and keep the previous installation.
+Extract 1.6.1 separately. Existing settings, queues and PDFs need no conversion.
+To roll back, close 1.6.1 and restore the earlier settings copy before opening
+the previous version. Interrupted downloads start over when you restart them.
 
 ## [1.6.0] (candidate)
 

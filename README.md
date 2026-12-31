@@ -20,6 +20,9 @@ tips on hover or keyboard focus. The queue context menu keeps its row actions.
 In Help, Tab to the topic text and use the arrow keys or Page Up and Page Down
 to read longer pages.
 
+The 1.6.1 source checkpoint expands the reference, aligns queue and PDF terms,
+and localizes display numbers and CLI errors in all four languages.
+
 - Use Scribd links with `/doc/`, `/document/`, `/read/` or `/embeds/`, including
   regional links such as `https://ro.scribd.com/document/490121379/Title`.
   Bare document IDs must contain at least three digits.
@@ -50,12 +53,12 @@ from [GitHub Releases](https://github.com/QuantumCheckmate/scribd-dwlder/release
 The executables are unsigned, so Windows may show an unknown-publisher warning.
 
 1. In PowerShell, open the download folder and compare the hash with the first
-   value in the checksum file. For version 1.5.0, run these commands and proceed
-   only if the hashes match.
+   value in the checksum file. Use the filename of the ZIP you downloaded.
+   For example, a 1.6.1 bundle uses these filenames. Proceed only if the hashes match.
 
    ```powershell
-   (Get-FileHash -Algorithm SHA256 .\ScribdPDFDownloader-v1.5.0-Windows-x64.zip).Hash
-   Get-Content .\ScribdPDFDownloader-v1.5.0-Windows-x64.zip.sha256
+   (Get-FileHash -Algorithm SHA256 .\ScribdPDFDownloader-v1.6.1-Windows-x64.zip).Hash
+   Get-Content .\ScribdPDFDownloader-v1.6.1-Windows-x64.zip.sha256
    ```
 
 2. Extract the **entire ZIP** into a new folder. Keep `_internal` and all other

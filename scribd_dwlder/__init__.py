@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import importlib
 
-__version__ = "1.6.0"
+__version__ = "1.6.1"
 
 _EXPORTS = {
     "APP_NAME": ".core",
