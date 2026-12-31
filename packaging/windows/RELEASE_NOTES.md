@@ -1,5 +1,6 @@
 ## v1.5.1 Clearer queue and PDF controls
 
+- Translated Activity export buttons wrap inside narrow windows. Download controls share available rows to preserve queue space.
 - Visible hints explain which queue entries are affected and what happens to saved PDFs.
 - PDF Actions explains pending downloads, page extraction, merge inputs and file preservation before you start.
 - Activity warns that partial masking can leave titles, IDs and sensitive error details in copied logs.

@@ -1311,9 +1311,10 @@ def _check_translated_fit(directory, dpi):
             for button in (
                 app.advanced_browse_btn, app.merge_btn, app.browse_btn, app.add_btn,
                 app.paste_btn, app.download_selected_btn, app.remove_btn, app.load_links_btn,
-                app.clear_draft_btn, app.clear_btn, app.remove_finished_btn,
+                app.clear_draft_btn, app.clear_btn, app.remove_finished_btn, app.queued_only_btn,
                 app.advanced_toggle_btn, app.copy_log_btn, app.save_log_btn, app.pause_btn,
                 app.cancel_btn, app.input_toggle_btn, app.set_name_btn, app.set_folder_btn,
+                app.redact_log_btn,
                 app.troubleshooting_toggle_btn, app.reset_troubleshooting_btn,
             ):
                 label = button.cget("text")
@@ -1414,8 +1415,9 @@ def _measure_display(app, case):
     assert "10" in visible, (case, visible, offset, view.winfo_height(), tree.bbox("10"))
     if int(dpi) == 96 and width >= 1000 and height >= 688 and not app.advanced_visible:
         assert len(visible) >= 6, (case, visible)
-    for widget in (app.download_btn, app.pdf_actions_btn, app.pause_btn, app.cancel_btn, app.activity_toggle_btn,
-                   app.copy_log_btn, app.save_log_btn, *app._selection_controls):
+    for widget in (app.download_btn, app.queued_only_btn, app.pdf_actions_btn, app.pause_btn,
+                   app.cancel_btn, app.activity_toggle_btn, app.copy_log_btn, app.redact_log_btn,
+                   app.save_log_btn, *app._selection_controls):
         left, top = widget.winfo_rootx() - root.winfo_rootx(), widget.winfo_rooty() - root.winfo_rooty()
         label = widget.cget("text")
         info = (case, label, widget.winfo_geometry(), left, top)

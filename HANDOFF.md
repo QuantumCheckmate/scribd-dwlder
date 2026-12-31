@@ -1,5 +1,9 @@
 # Current handoff
 
+## Public 1.5.1 release preparation
+
+The maintainer authorized public checkpoint publication on December 31, 2026. This release follows the original 1.5.1 checkpoint at `be018a4122aa278ad13fd5606d4a51d6ec0033b8`. The first main Windows package workflow passed, but Linux CI found overflowing translated Activity actions and insufficient queue space. Download controls now share a wrapping row, Activity export actions wrap or move below the header, and the existing display regressions include the pending-only and partially masked copy controls. Release documentation is updated. See the [active tracker](docs/GUI_HELP_PROGRESS.md) for publication evidence. Full prior Windows candidate checks passed. All six corrected Windows display checks, Ruff and mypy passed. Exact main CI remains pending before tagging. Existing published tags and assets are preserved.
+
 ## Current state
 
 This documentation refresh on `main` is based on `ded6c232c597577def6f8ea182825512a5a2b69d`. No application code, version, published assets or historical records changed.
