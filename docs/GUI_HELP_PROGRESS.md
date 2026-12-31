@@ -1,0 +1,48 @@
+# GUI clarity and help progress
+
+[Development plan](GUI_HELP_PLAN.md) · [Localization review](LOCALIZATION_REVIEW.md) · [Release procedure](RELEASING.md)
+
+Planning began on December 31, 2026 on `main` at `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. The reviewed release baseline is 1.5.0. The localization report and handoff were already present as working-tree changes. The plan and this tracker are drafted. The implementation branch, inventory, baseline test rerun, commits and release checks are pending.
+
+## Implementation
+
+Record the verified commit and supporting evidence after each step. Use the same ID as the plan and note any follow-up commit separately.
+
+| Step | Deliverable | State | Verified commit |
+| --- | --- | --- | --- |
+| H01 | Baseline, plan and [control inventory](GUI_HELP_INVENTORY.md) | Verified locally | See evidence |
+| H02 | Download scope and unavailable-action hints | Pending | Pending |
+| H03 | Queue cleanup, pause and recovery | Pending | Pending |
+| H04 | Activity masking, retention and history | Pending | Pending |
+| H05 | PDF Actions and output wording | Pending | Pending |
+| H06 | Prepare and verify 1.5.1 | Pending | Pending |
+| H07 | Offline Help window and navigation | Pending | Pending |
+| H08 | Download, queue and PDF guides | Pending | Pending |
+| H09 | Control and shortcut reference | Pending | Pending |
+| H10 | F1 and modal dialog help | Pending | Pending |
+| H11 | Hover and keyboard tips | Pending | Pending |
+| H12 | Prepare and verify 1.6.0 | Pending | Pending |
+| H13 | Cross-language terminology | Pending | Pending |
+| H14 | CLI validation and dialog buttons | Pending | Pending |
+| H15 | Count agreement | Pending | Pending |
+| H16 | Localized numbers and size units | Pending | Pending |
+| H17 | Audit localized Help against control behavior | Pending | Pending |
+| H18 | Prepare and verify 1.6.1 | Pending | Pending |
+
+## Public checkpoints
+
+| Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
+| --- | --- | --- | --- |
+| 1.5.1 | Planned | Pending | Pending |
+| 1.6.0 | Planned | Pending | Pending |
+| 1.6.1 | Planned | Pending | Pending |
+
+For each candidate, record both workflow links for the same main commit, local checks and skips, the result of the extracted Windows ZIP smoke test, and the workflow scenarios verified. Record candidate verification separately from publication. After an authorized publication, add the tag, date, release URL, tag workflow links, public SHA-256 and extracted public bundle results. Record pending or failed checks separately from successes.
+
+## Evidence and decisions
+
+- The [localization review](LOCALIZATION_REVIEW.md#verification-and-limits) contains the earlier catalog, CLI and Tk evidence. It predates these changes and does not verify the proposed help features.
+- Record new test results with commit, command, OS and Python version. For fixture checks, record the locale, state, wording shown, expected behavior and observed result. Record unavailable platforms and assistive technology separately. Use synthetic inputs and omit personal links and paths.
+- The plan revision replaces participant sessions and feedback collection with [terminology research](GUI_HELP_PLAN.md#terminology-research) and [workflow checks](GUI_HELP_PLAN.md#workflow-acceptance-checks). The first terminology decisions are supported by Adobe, PDF24 and Microsoft documentation. Use Unicode CLDR for plural and number formatting work. Record any additional sources and chosen wording per locale and key.
+- No application change, test rerun or public release was performed during planning.
+- H01 baseline on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. Python 3.12.10 on Windows passed 43 tests across localization, queue presentation and real Tk queue filtering. The three proposed release tags were absent locally. No remote release action was taken.

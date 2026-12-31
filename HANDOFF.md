@@ -23,4 +23,18 @@ This documentation refresh on `main` is based on `ded6c232c597577def6f8ea1828255
 
 ## Next step
 
-No GUI plan or release task is pending. Start future work from the actual branch and working tree using [AGENTS.md](AGENTS.md).
+The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). The baseline passed 43 focused checks. Start the wording changes with H02. No public release is authorized or published.
+
+## Localization review complete
+
+The [localization review](docs/LOCALIZATION_REVIEW.md) is on `main`, based on `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. It audits all four catalogs, GUI workflows, CLI and launcher messages. The audit changed the report and this handoff. No code, version, tag or published assets changed.
+
+The focused offline run passed 132 tests and 32 subtests. A hard-link setup and two Windows Script Host subtests failed in the sandbox. The two affected tests passed on the unrestricted rerun, with four passing subtests. A separate non-GUI run passed 71 tests and 36 subtests. Verified CLI help and representative parser errors in every language. The report records the limits of the Tk, startup and editorial checks. No live downloads, browser integration or native-speaker sessions were performed.
+
+The review recommends starting with queue scope, cleanup, privacy and PDF review. It also covers terminology, the mixed-language CLI error, dialog labels and numeric formatting. The report contains examples and acceptance checks.
+
+## GUI clarity and help plan drafted
+
+Planning is on `main` at `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. The localization report and its handoff changes were preserved. The plan proposes 1.5.1 for clearer controls, 1.6.0 for bundled Help and 1.6.1 for localization and final verification. Versions are provisional. No application code, catalog, test, tag or published asset changed.
+
+The plan and tracker now use terminology research, editorial checks and offline fixtures without requiring reader recruitment or feedback collection. Candidate verification can proceed independently of public publication under the existing release procedure. Checked source references, repository paths, anchors, tracker step IDs and whitespace. Application tests and release workflows remain pending for implementation.
