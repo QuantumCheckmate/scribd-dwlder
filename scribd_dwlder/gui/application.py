@@ -250,6 +250,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self._configure_window()
         self._build_ui(commands=self)
+        self.root.bind("<F1>", self._on_help_key, add="+")
         for name, *_limits in BATCH_FIELDS.values():
             getattr(self, name).trace_add("write", self._performance_changed)
         self.browser_var.trace_add("write", self._browser_edited)
@@ -304,6 +305,15 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         window.deiconify()
         window.lift()
         window.navigation.focus_set()
+
+    def _on_help_key(self, event):
+        from .help_context import topic_for
+
+        origin = event.widget
+        grab = self.root.grab_current()
+        if grab is None or grab is self.root:
+            self._open_help(topic_for(origin), origin)
+        return "break"
 
     def _shared_folder_text(self) -> str:
         return self.shared_folder_var.get().strip() or default_download_dir()

@@ -12,6 +12,7 @@ from ..i18n import LANGUAGES, t
 from ..models import APP_NAME
 from ..settings import SUMMARY_MODES
 from .activity import ActivityEntry, ActivityFilter
+from .help_context import register
 from .layout import bind_text_traversal, fit_table, flow_controls, stack_if_needed, wrap_controls
 from .presentation import QUEUE_FILTERS, matches_queue_filter
 from .themes import FONT_FAMILY, MONO_FONT
@@ -880,6 +881,16 @@ class WidgetMixin:
         self._selection_controls = ()
         footer.bind("<Configure>", self._arrange_selection)
         self._fixed_controls = (activity_header, transfer_card, footer)
+        register("interface", controls)
+        register("downloads", source)
+        register("names", out_row, self.set_name_btn, self.set_folder_btn)
+        register("actions", queue_body)
+        register("settings", self.advanced_toggle_btn, self.advanced_frame)
+        register("activity", activity, completion_opts, privacy)
+        register("runs", transfer, self.download_selected_btn, self.cancel_selected_btn)
+        register("review", self.pdf_actions_btn, self.export_pages_btn, self.merge_btn)
+        register("recovery", self.details_btn, self.open_pdf_btn, self.open_folder_btn)
+        register("home", self.help_btn)
         self._layout_activity()
 
         def arrange(_event=None):

@@ -38,6 +38,9 @@ class PageRangeDialog(simpledialog.Dialog):
         self.bind("<Return>", self.ok)
         self.bind("<Escape>", self.cancel)
         self.spec.trace_add("write", self.validate)
+        from .help_context import add_dialog_help
+
+        add_dialog_help(self, box, "pdf")
         self.validate()
 
     def validate(self, *_args):
@@ -140,6 +143,9 @@ class MergeDialog(simpledialog.Dialog):
         box.pack()
         self.bind("<Escape>", self.cancel)
         self.browse.state(["!disabled" if len(self.sources) >= 2 else "disabled"])
+        from .help_context import add_dialog_help
+
+        add_dialog_help(self, box, "review", key="gui.merge_order_hint")
         self._update_destination()
 
     def _selected_index(self):

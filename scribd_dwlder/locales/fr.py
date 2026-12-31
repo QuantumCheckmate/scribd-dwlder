@@ -1,6 +1,9 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "help.hide": "Masquer l’aide",
+    "help.transfer.title": "Transfert de la file",
+    "help.f1": "F1 ouvre l’aide de la commande ou du panneau qui a le focus. Dans une fenêtre de vérification, l’aide s’affiche dans cette même fenêtre.",
     "help.reference.body": "Choisissez un écran ou une tâche dans Rubriques associées. Chaque page explique les commandes disponibles.",
     "help.controls": "Commandes de cet écran",
     "help.reference.title": "Commandes et raccourcis",

@@ -206,6 +206,13 @@ def _check_offline_help(directory):
         root.update()
         assert not window.winfo_exists()
         assert root.focus_get() is app.help_btn
+        for widget, topic in ((app.tree, "actions"), (app.advanced_toggle_btn, "settings"),
+                              (app.pdf_actions_btn, "review")):
+            widget.focus_force()
+            widget.event_generate("<F1>")
+            root.update()
+            assert app._help_window.topic == topic
+            app._help_window.close()
         app.help_btn.invoke()
         assert app._help_window is not window
     finally:

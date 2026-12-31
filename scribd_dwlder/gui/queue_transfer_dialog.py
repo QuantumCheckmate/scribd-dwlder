@@ -147,6 +147,9 @@ class QueueTransferDialog(simpledialog.Dialog):
         self.confirm.bind("<Return>", self._confirm_from_keyboard)
         cancel.bind("<Return>", self.cancel)
         self.bind("<Escape>", self.cancel)
+        from .help_context import add_dialog_help
+
+        add_dialog_help(self, box, "transfer", grid_column=3)
 
     def _readonly(self, parent: ttk.Frame, row: int, key: str, value: str = "") -> tk.StringVar:
         ttk.Label(parent, text=t(key)).grid(row=row, column=0, sticky="w", padx=(0, 8))

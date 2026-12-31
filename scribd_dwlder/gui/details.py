@@ -21,6 +21,8 @@ class DetailsWindow:
         window.transient(app.root)
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.bind("<Escape>", self.close)
+        window.help_topic = "recovery"
+        window.bind("<F1>", app._on_help_key)
         panel = ttk.Frame(window, padding=12)
         panel.pack(fill="both", expand=True)
         panel.columnconfigure(0, weight=1)

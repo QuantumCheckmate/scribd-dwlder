@@ -17,6 +17,7 @@ class HelpWindow(tk.Toplevel):
         self.topic = "home"
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Escape>", self.close)
+        self.bind("<F1>", lambda _event: "break")
         self.geometry(f"{min(700, self.winfo_screenwidth() - 32)}x"
                       f"{min(510, self.winfo_screenheight() - 72)}")
         frame = ttk.Frame(self, padding=12)

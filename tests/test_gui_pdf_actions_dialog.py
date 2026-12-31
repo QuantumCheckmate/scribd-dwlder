@@ -196,6 +196,9 @@ def test_destroy_removes_traces_and_releases_dialog_controls(monkeypatch):
     widget_types = ("Button", "Checkbutton", "Entry", "Frame", "Label", "LabelFrame", "Radiobutton",
                     "Scrollbar", "Treeview")
     monkeypatch.setattr(dialog, "ttk", SimpleNamespace(**dict.fromkeys(widget_types, make_widget)))
+    from scribd_dwlder.gui import help_context
+
+    monkeypatch.setattr(help_context, "ttk", dialog.ttk)
     monkeypatch.setattr(dialog.tk, "BooleanVar", make_variable)
     monkeypatch.setattr(dialog.tk, "StringVar", make_variable)
     monkeypatch.setattr(dialog.simpledialog.Dialog, "__init__", lambda *_args: None)

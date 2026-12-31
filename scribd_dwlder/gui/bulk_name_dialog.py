@@ -95,6 +95,9 @@ class BulkNameDialog(simpledialog.Dialog):
         # Enter in the editor only leaves the live preview on screen.
         self.confirm.bind("<Return>", self._confirm_from_keyboard)
         self.bind("<Escape>", self.cancel)
+        from .help_context import add_dialog_help
+
+        add_dialog_help(self, box, "names")
         self._pattern_trace = self.pattern.trace_add("write", self._refresh_preview)
         self._refresh_preview()
 

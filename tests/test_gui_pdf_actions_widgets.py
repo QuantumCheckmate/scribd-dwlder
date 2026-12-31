@@ -285,6 +285,14 @@ def _check_confirmed_sequence(directory):
 
         def cancel_setup(dialog):
             assert dialog._scope.cget("text") == i18n.t("gui.d07.disclaimer")
+            _select_source(dialog, beta.id)
+            dialog._tree.focus_force()
+            dialog.update_idletasks()
+            focus = dialog.focus_get()
+            dialog._tree.event_generate("<F1>")
+            assert dialog.grab_current() is dialog
+            assert dialog.focus_get() is focus
+            assert _invoke_control(dialog, i18n.t("help.hide"))
             assert dialog._tree.get_children() == ("40", "12", "29")
             assert dialog._confirm.instate(["disabled"])
             assert dialog._policy.get() == PartialOutputPolicy.STOP.value

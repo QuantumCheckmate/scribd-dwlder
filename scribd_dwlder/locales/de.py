@@ -1,6 +1,9 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "help.hide": "Hilfe ausblenden",
+    "help.transfer.title": "Warteschlange übertragen",
+    "help.f1": "F1 öffnet die Hilfe zum fokussierten Bedienelement oder Bereich. In einem Prüfdialog erscheint die Hilfe im selben Fenster.",
     "help.reference.body": "Unter Verwandte Themen kann ein Bereich oder eine Aufgabe ausgewählt werden. Jede Seite erklärt die verfügbaren Bedienelemente.",
     "help.controls": "Bedienelemente in diesem Bereich",
     "help.reference.title": "Bedienelemente und Tastenkürzel",

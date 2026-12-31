@@ -1,6 +1,9 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "help.hide": "Ascunde ajutorul",
+    "help.transfer.title": "Transferul cozii",
+    "help.f1": "F1 deschide ajutorul pentru comanda sau panoul cu focalizare. Într-o fereastră de verificare, ajutorul apare în aceeași fereastră.",
     "help.reference.body": "Alege un ecran sau o sarcină din Subiecte conexe. Fiecare pagină explică comenzile disponibile.",
     "help.controls": "Comenzi pe acest ecran",
     "help.reference.title": "Comenzi și scurtături",

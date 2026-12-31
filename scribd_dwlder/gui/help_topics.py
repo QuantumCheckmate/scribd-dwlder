@@ -16,8 +16,9 @@ TOPICS = {
     "review": ("help.review.body", "gui.d07.range_hint", "gui.d07.policy_hint"),
     "activity": ("help.activity.body", "gui.activity_export_help", "gui.privacy_help"),
     "settings": ("help.settings.body", "gui.performance_note", "gui.troubleshooting_note"),
-    "keys": ("help.keys.body",),
+    "keys": ("help.keys.body", "help.f1"),
     "system": ("help.system.body",),
+    "transfer": ("gui.transfer_review_hint", "gui.transfer_review_path_warning"),
 }
 
 REFERENCE = {
@@ -56,7 +57,7 @@ RELATED = {
     "recovery": ("downloads", "queue"),
     "pdf": ("downloads", "recovery"),
     "reference": tuple(REFERENCE),
-    "actions": ("queue", "runs", "recovery", "keys"),
+    "actions": ("queue", "runs", "recovery", "transfer", "keys"),
     "review": ("pdf", "runs"),
     "settings": ("activity", "system"),
 }

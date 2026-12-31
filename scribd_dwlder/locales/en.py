@@ -1,6 +1,9 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "help.hide": "Hide help",
+    "help.transfer.title": "Queue transfer",
+    "help.f1": "F1 opens Help for the focused control or panel. In a review dialog, F1 shows help inside that dialog.",
     "help.reference.body": "Choose a screen or task under Related topics. Each page explains the controls you can use there.",
     "help.controls": "Controls on this screen",
     "help.reference.title": "Controls and shortcuts",

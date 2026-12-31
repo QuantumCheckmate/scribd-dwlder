@@ -311,6 +311,9 @@ class PdfActionsDialog(simpledialog.Dialog):
         self._confirm.bind("<Return>", lambda _event: self._confirm.invoke())
         cancel.bind("<Return>", self.cancel)
         self.bind("<Escape>", self.cancel)
+        from .help_context import add_dialog_help
+
+        add_dialog_help(self, box, "review", translate=self._translate, key="gui.d07.range_hint")
         self._refresh()
 
     def _target_controls(self, parent: tk.Misc, row: int, variable: tk.StringVar):
