@@ -25,7 +25,7 @@ This documentation refresh on `main` is based on `ded6c232c597577def6f8ea1828255
 
 The [GUI clarity and help plan](docs/GUI_HELP_PLAN.md) is in implementation on `gui-clarity-help` from `bb0cff49dd2fa95b93e5b81d3c89fd44d3c3ffff`. See the [control inventory](docs/GUI_HELP_INVENTORY.md) and [progress tracker](docs/GUI_HELP_PROGRESS.md). H01 passed 43 focused checks. H02 passed 39 localization and queue filter checks. H03 covers recovery, cleanup, pause and staging. Continue with Activity and privacy in H04. No public release is authorized or published.
 
-The 1.5.1 source checkpoint is be018a4. Main CI, the extracted Windows bundle and publication remain pending. H07–H11 added modeless Help, translated guides, the control reference, contextual F1 and short tips. The Tk Help fixture passed. Continue with the 1.6.0 source checkpoint.
+The 1.5.1 and 1.6.0 source checkpoints are prepared. H07–H11 added modeless Help, translated guides, the control reference, contextual F1 and short tips. The Tk Help fixture passed. Continue with terminology and localization in H13. Main CI, extracted Windows bundle checks and publication remain pending.
 
 ## Localization review complete
 

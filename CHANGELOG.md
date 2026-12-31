@@ -5,6 +5,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.6.0] (candidate)
+
+### Added
+
+- Offline Help in all four languages, with task guides and a control reference.
+- Contextual F1, inline help in review dialogs and tips on hover or keyboard focus.
+
 ## [1.5.1] (candidate)
 
 ### Changed

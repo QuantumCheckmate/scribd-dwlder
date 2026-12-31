@@ -21,6 +21,11 @@ filter. Use Download selected for specific rows. Queue cleanup leaves saved
 PDFs on disk. Double-click a saved row to open its PDF. For transfer, recovery and PDF actions, see
 README.md in this folder.
 
+Help
+----
+Open Help beside Settings for offline guides and the control reference.
+Press F1 for the focused control. Review dialogs show help in place.
+
 Command line
 ------------
 Open PowerShell in the extracted folder to check the version and options.

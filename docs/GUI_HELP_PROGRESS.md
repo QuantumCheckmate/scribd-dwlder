@@ -20,8 +20,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H08 | Download, queue and PDF guides | Verified locally | b28ba9d |
 | H09 | Control and shortcut reference | Verified locally | ebcf88b |
 | H10 | F1 and modal dialog help | Verified locally | 8735a8c |
-| H11 | Hover and keyboard tips | Verified locally | See branch history |
-| H12 | Prepare and verify 1.6.0 | Pending | Pending |
+| H11 | Hover and keyboard tips | Verified locally | aa6a79a |
+| H12 | Prepare and verify 1.6.0 | Source prepared | See branch history |
 | H13 | Cross-language terminology | Pending | Pending |
 | H14 | CLI validation and dialog buttons | Pending | Pending |
 | H15 | Count agreement | Pending | Pending |
@@ -34,7 +34,7 @@ Record the verified commit and supporting evidence after each step. Use the same
 | Proposed version | Candidate status | Candidate SHA and workflows | Public download and verification |
 | --- | --- | --- | --- |
 | 1.5.1 | Source prepared | Main CI and extracted Windows ZIP pending | Unpublished |
-| 1.6.0 | Planned | Pending | Pending |
+| 1.6.0 | Source prepared | Main CI and extracted Windows ZIP pending | Unpublished |
 | 1.6.1 | Planned | Pending | Pending |
 
 For each candidate, record both workflow links for the same main commit, local checks and skips, the result of the extracted Windows ZIP smoke test, and the workflow scenarios verified. Record candidate verification separately from publication. After an authorized publication, add the tag, date, release URL, tag workflow links, public SHA-256 and extracted public bundle results. Record pending or failed checks separately from successes.

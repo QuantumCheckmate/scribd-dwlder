@@ -1,4 +1,6 @@
-## v1.5.1 Clearer queue and PDF controls
+## v1.6.0 Offline Help
+
+- Help beside Settings includes offline guides and a control reference. Press F1 for contextual Help, including inside review dialogs.
 
 - Visible hints explain which queue entries are affected and what happens to saved PDFs.
 - PDF Actions explains pending downloads, page extraction, merge inputs and file preservation before you start.
@@ -15,13 +17,13 @@
 
 1. Close the app. Back up your settings and keep the previous installation.
 2. Extract the full ZIP into a new folder or update the source checkout. Existing queues and PDFs need no conversion.
-3. To roll back, restore the pre-upgrade settings copy before opening 1.5.0. Keep a separate copy of the current settings if you plan to return to 1.5.1. A restored queue starts interrupted downloads from the beginning when you request them.
+3. To roll back, restore the pre-upgrade settings copy before opening your previous version. Keep a separate copy of the current settings if you plan to return to 1.6.0. A restored queue starts interrupted downloads from the beginning when you request them.
 
 See the changelog in the source archive for details.
 
 ## Windows installation
 
-1. Download the **Windows-x64 ZIP** and its **SHA-256** file below. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\ScribdPDFDownloader-v1.5.1-Windows-x64.zip` and compare the result with the first value in the checksum file. Stop if they differ.
+1. Download the **Windows-x64 ZIP** and its **SHA-256** file below. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\ScribdPDFDownloader-v1.6.0-Windows-x64.zip` and compare the result with the first value in the checksum file. Stop if they differ.
 2. Extract the entire archive to a permanent folder.
 3. Run **ScribdPDFDownloader.exe**. Keep the `_internal` folder beside it.
 

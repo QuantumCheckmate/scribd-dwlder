@@ -20,6 +20,7 @@ The launcher `run.py` and the VBScript live at the repository root. Short module
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
 | `gui/__main__.py` and `gui/application.py` | `python -m scribd_dwlder.gui`, window lifetime, preferences, dialogs, the single polling timer and final close. |
 | `gui/widgets.py`, `gui/themes.py` and `gui/layout.py` | Responsive controls, keyboard navigation, palettes and measurements using the active fonts and translated labels. |
+| `gui/help_topics.py`, `gui/help_window.py`, `gui/help_context.py` and `gui/help_tips.py` | Bundled Help topics, a modeless reader, modal disclosures and tips. Widgets and timers stay on the Tk thread. |
 | `gui_state.py` and `gui/controller.py` | Canonical queue, stable row IDs, typed events, worker adapters, run cancellation and final reconciliation. |
 | `gui/presentation.py` and `gui/details.py` | Queue labels, filters, eligibility and a modeless inspector bound to one row ID. |
 | `gui/queue_actions.py` and `gui/bulk_name_dialog.py` | Priority changes, filename expansion and review of estimated output paths. |
