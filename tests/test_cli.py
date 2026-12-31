@@ -204,6 +204,24 @@ class CliTests(unittest.TestCase):
                     self.assertEqual(raised.exception.code, 2)
                     self.assertIn(option, stderr.getvalue())
 
+    def test_numeric_validation_uses_display_language(self) -> None:
+        from scribd_dwlder import i18n
+
+        previous = i18n.get_language()
+        try:
+            for language in i18n.LANGUAGES:
+                i18n.set_language(language)
+                for option in ("--parallel", "--workers", "--batch-size"):
+                    for value in ("0", "-1", "invalid"):
+                        with self.subTest(language=language, option=option, value=value):
+                            stderr = io.StringIO()
+                            with redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                                cli._parse_args(["123", option, value])
+                            self.assertEqual(raised.exception.code, 2)
+                            self.assertIn(i18n.t("cli.positive_integer", value=repr(value)), stderr.getvalue())
+        finally:
+            i18n.set_language(previous)
+
     def test_positive_numeric_options_retain_their_values(self) -> None:
         args = cli.build_parser().parse_args(
             [

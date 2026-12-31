@@ -1,6 +1,8 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "gui.dialog_ok": "OK",
+    "cli.positive_integer": "Expected a positive integer, got {value}.",
     "help.tip.pending": "Includes all pending entries. Leaves the links in the editor in place.",
     "help.tip.pdf": "Review page ranges and merge order before starting the pending downloads.",
     "help.tip.masking": "Common links and paths are masked. Check the copied text before sharing.",

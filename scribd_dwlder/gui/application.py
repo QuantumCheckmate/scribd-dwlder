@@ -10,7 +10,7 @@ import threading
 import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox
 
 from .. import settings as settings_store
 from ..browser import find_browser
@@ -45,6 +45,7 @@ from ..i18n import (
 from ..i18n import set_language as set_ui_language
 from ..models import APP_NAME, DownloadError, DownloadOptions
 from ..parsing import extract_scribd_links, review_links
+from . import text_dialog
 from .activity import ActivityHistory, redact_activity
 from .bulk_name_dialog import BulkNameDialog
 from .controller import DestinationLaunch, QueueController
@@ -1028,7 +1029,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         else:
             initial = ""
             prompt = t("gui.name_prompt_many", count=len(selected))
-        entered = simpledialog.askstring(
+        entered = text_dialog.ask_text(
             t("gui.name_dialog_title"),
             prompt,
             initialvalue=initial,

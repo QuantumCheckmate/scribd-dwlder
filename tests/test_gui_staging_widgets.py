@@ -254,7 +254,7 @@ def _check_stage_and_edit(directory):
         app.tree.selection_set(str(active_ids[-1]), str(staged[-1].id))
         app._on_tree_select()
         assert app.set_name_btn.instate(["!disabled"])
-        with mock.patch.object(gui.simpledialog, "askstring", return_value="Next name"):
+        with mock.patch.object(gui.text_dialog, "ask_text", return_value="Next name"):
             app.name_menu.invoke(0)
         assert staged[-1].custom_name == "Next name"
         assert all(app.task_by_id[task_id].custom_name is None for task_id in active_ids)

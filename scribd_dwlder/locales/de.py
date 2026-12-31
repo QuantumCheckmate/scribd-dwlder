@@ -1,6 +1,8 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "gui.dialog_ok": "OK",
+    "cli.positive_integer": "Eine positive Ganzzahl ist erforderlich. Eingabe: {value}.",
     "help.tip.pending": "Erfasst alle wartenden Einträge. Links im Eingabefeld bleiben stehen.",
     "help.tip.pdf": "Seitenbereiche und Reihenfolge vor dem Start ausstehender Downloads prüfen.",
     "help.tip.masking": "Gängige Links und Pfade werden maskiert. Den kopierten Text vor dem Teilen prüfen.",

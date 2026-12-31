@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from ..i18n import t
 from ..models import APP_NAME, DownloadError
+from . import text_dialog
 from .layout import bind_text_traversal
 from .presentation import document_label
 from .themes import FONT_FAMILY
@@ -73,7 +74,7 @@ class DetailsWindow:
     def _edit_link(self):
         if not self._can_repair():
             return
-        value = simpledialog.askstring(
+        value = text_dialog.ask_text(
             t("gui.edit_link"), t("gui.repair_prompt"), initialvalue=self.task.url, parent=self.window,
         )
         if value is None or not self._can_repair():

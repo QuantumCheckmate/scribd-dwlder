@@ -377,7 +377,7 @@ def _recover_run(directory):
         assert app.details.task is failed
         # Preserve inspector focus across repair. The visible ID changes.
         app.queue_search_var.set("")
-        with mock.patch.object(gui.simpledialog, "askstring", return_value="82011"):
+        with mock.patch.object(gui.text_dialog, "ask_text", return_value="82011"):
             app.details.buttons["edit_link"].invoke()
         assert failed.url.endswith("/82011") and failed.error == FAILURE
         app.details.buttons["retry_one"].invoke()

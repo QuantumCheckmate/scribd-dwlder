@@ -1,6 +1,8 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "gui.dialog_ok": "Valider",
+    "cli.positive_integer": "Un entier positif est attendu. Valeur reçue : {value}.",
     "help.tip.pending": "Inclut tous les documents en attente et laisse les liens dans la zone de saisie.",
     "help.tip.pdf": "Vérifiez les plages et l’ordre de fusion avant de lancer les téléchargements en attente.",
     "help.tip.masking": "Les liens et chemins courants sont masqués. Vérifiez le texte copié avant de le partager.",

@@ -126,11 +126,7 @@ def _positive_int(value: str) -> int:
     except ValueError:
         number = 0
     if number <= 0:
-        message = t("ap.invalid_type") % {
-            "type": "positive integer",
-            "value": value,
-        }
-        raise argparse.ArgumentTypeError(message)
+        raise argparse.ArgumentTypeError(t("cli.positive_integer", value=repr(value)))
     return number
 
 

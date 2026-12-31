@@ -73,7 +73,7 @@ def test_queue_theme_language_and_save_with_real_widgets(tmp_path, monkeypatch):
             "1", i18n.t("gui.document_id", id="123"), "123", shared, i18n.t("gui.queued"), "0%"
         )
         with mock.patch.object(gui.filedialog, "askdirectory", return_value=str(tmp_path / "Lab")), \
-                mock.patch.object(gui.simpledialog, "askstring", return_value="Notes"):
+                mock.patch.object(gui.text_dialog, "ask_text", return_value="Notes"):
             app._set_selected_folder()
             app._set_selected_name()
         assert app.tree.item("1", "values")[1:4] == ("Notes.pdf", "123", "Lab")
@@ -166,6 +166,46 @@ def test_activity_history_and_view(tmp_path):
 
 def test_offline_help_window(tmp_path):
     _run_tk_case("_check_offline_help", tmp_path)
+
+
+def test_localized_text_editor(tmp_path):
+    _run_tk_case("_check_localized_text_editor", tmp_path)
+
+
+def _check_localized_text_editor(_directory):
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    dialog_class = gui.text_dialog.TextDialog
+    original = dialog_class.buttonbox
+    observed = []
+
+    def buttonbox(dialog):
+        original(dialog)
+
+        def exercise():
+            buttons = dialog.winfo_children()[-1].winfo_children()
+            observed.append(tuple(button.cget("text") for button in buttons))
+            if len(observed) % 2:
+                dialog.ok()
+            else:
+                dialog.cancel()
+
+        dialog.after(50, exercise)
+
+    try:
+        with mock.patch.object(dialog_class, "buttonbox", buttonbox):
+            for language in i18n.LANGUAGES:
+                i18n.set_language(language)
+                for expected in ("draft", None):
+                    result = gui.text_dialog.ask_text("Fixture", "Fixture", initialvalue="draft", parent=root)
+                    assert result == expected
+                    assert observed[-1] == (i18n.t("gui.dialog_ok"), i18n.t("gui.dialog_cancel"))
+    finally:
+        root.destroy()
 
 
 def _check_offline_help(directory):
@@ -812,7 +852,7 @@ def _check_keyboard(directory):
         assert editor.get("1.0", "end-1c") == "101\n102"
         key(editor, "<Control-Return>")
         assert len(app.tasks) == 2 and tree.focus() == "1"
-        with mock.patch.object(gui.simpledialog, "askstring", return_value="Lecture"):
+        with mock.patch.object(gui.text_dialog, "ask_text", return_value="Lecture"):
             key(tree, "<F2>")
         assert app.tasks[0].custom_name == "Lecture"
         with mock.patch.object(gui.filedialog, "askdirectory", return_value="") as dialog:
@@ -1177,7 +1217,7 @@ def _check_repair(directory):
             details.buttons["copy_failure"].invoke()
             error.assert_called_once()
         before = app.queue_state.to_records()
-        with mock.patch.object(gui.simpledialog, "askstring", side_effect=[
+        with mock.patch.object(gui.text_dialog, "ask_text", side_effect=[
             "not a link", "https://fr.scribd.com/doc/102", None,
         ]), mock.patch.object(gui.messagebox, "showerror") as error:
             for _ in range(3):
@@ -1188,7 +1228,7 @@ def _check_repair(directory):
         app.run_task_ids = [19, 27]
         app._set_busy(True)
         target = Path(directory) / "other"
-        with mock.patch.object(gui.simpledialog, "askstring", return_value="303"), mock.patch.object(
+        with mock.patch.object(gui.text_dialog, "ask_text", return_value="303"), mock.patch.object(
             gui.filedialog, "askdirectory", return_value=str(target)
         ), mock.patch.object(app, "_start_tasks") as start:
             details.buttons["edit_link"].invoke()

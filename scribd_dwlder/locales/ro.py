@@ -1,6 +1,8 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "gui.dialog_ok": "Confirmă",
+    "cli.positive_integer": "Introdu un număr întreg pozitiv. Valoare primită: {value}.",
     "help.tip.pending": "Include toate documentele în așteptare și păstrează linkurile în casetă.",
     "help.tip.pdf": "Verifică intervalele și ordinea combinării înainte de a porni descărcările în așteptare.",
     "help.tip.masking": "Linkurile și căile uzuale sunt mascate. Verifică textul copiat înainte de a-l partaja.",
