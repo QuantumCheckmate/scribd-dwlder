@@ -135,6 +135,9 @@ class ThemeMixin:
             self.theme_name = name
             self._apply_theme()
             self._refresh_details()
+            window = getattr(self, "_help_window", None)
+            if window is not None and window.winfo_exists():
+                window.apply_theme(self._palette())
 
     def _style_download_button(self) -> None:
         palette = self._palette()

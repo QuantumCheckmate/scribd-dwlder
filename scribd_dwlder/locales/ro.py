@@ -1,6 +1,10 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "help.label": "Ajutor",
+    "help.topics": "Subiecte",
+    "help.home.title": "Primii pași",
+    "help.home": "Lipește un link Scribd în caseta pentru linkuri și alege unde să salvezi PDF-ul. Adaugă linkurile în coadă pentru a le verifica sau adaugă-le și pornește imediat descărcarea. Deschide un PDF salvat cu dublu clic pe rândul său.",
     "gui.activity_export_help": "Copierea și salvarea includ toate mesajele păstrate. Mascarea parțială ascunde linkurile și căile uzuale. Titlurile, ID-urile și datele sensibile din erori pot rămâne.",
     "gui.cleanup_before": "PDF-urile salvate rămân pe disc.",
     "gui.stage_help": "Pornește o singură dată după un lot încheiat cu succes și fără pauză la final. Pornește manual intrările importate.",

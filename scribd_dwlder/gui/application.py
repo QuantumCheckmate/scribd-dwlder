@@ -277,6 +277,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         self.language = set_ui_language(code)
         self.language_var.set(LANGUAGES[self.language])
         self._retranslate()
+        window = getattr(self, "_help_window", None)
+        if window is not None and window.winfo_exists():
+            window.show(window.topic)
         if changed:
             self._append_log_key(
                 "gui.language_changed_log",
@@ -288,7 +291,19 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         code = self._language_codes.get(self.language_var.get())
         if code is not None:
             self.set_language(code)
-        return "break"
+
+    def _open_help(self, topic="home", origin=None):
+        from .help_window import HelpWindow
+
+        window = getattr(self, "_help_window", None)
+        if window is None or not window.winfo_exists():
+            window = self._help_window = HelpWindow(self.root, origin or self.help_btn, self._palette())
+        elif origin is not None:
+            window.origin = origin
+        window.show(topic)
+        window.deiconify()
+        window.lift()
+        window.navigation.focus_set()
 
     def _shared_folder_text(self) -> str:
         return self.shared_folder_var.get().strip() or default_download_dir()

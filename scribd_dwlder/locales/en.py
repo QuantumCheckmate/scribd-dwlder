@@ -1,6 +1,10 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "help.label": "Help",
+    "help.topics": "Topics",
+    "help.home.title": "Getting started",
+    "help.home": "Paste a Scribd link in Document links and choose where to save the PDF. Add links to the queue to review them first, or add links and download to start immediately. Double-click a saved row to open its PDF.",
     "gui.activity_export_help": "Copy and save use all retained entries. Partial masking hides common links and paths. Titles, IDs and sensitive error details may remain.",
     "gui.cleanup_before": "Saved PDFs stay on disk.",
     "gui.stage_help": "Starts once after a successful, unpaused batch. Start imported entries manually.",

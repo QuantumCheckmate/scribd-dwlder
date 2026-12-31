@@ -1,6 +1,10 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "help.label": "Aide",
+    "help.topics": "Rubriques",
+    "help.home.title": "Premiers pas",
+    "help.home": "Collez un lien Scribd dans la zone de saisie et choisissez où enregistrer le PDF. Ajoutez les liens à la file pour les vérifier ou ajoutez-les et lancez le téléchargement immédiatement. Double-cliquez sur une ligne enregistrée pour ouvrir son PDF.",
     "gui.activity_export_help": "La copie et l’enregistrement incluent toutes les entrées conservées. Le masquage partiel masque les liens et chemins courants. Les titres, identifiants et détails sensibles des erreurs peuvent subsister.",
     "gui.cleanup_before": "Les PDF enregistrés restent sur le disque.",
     "gui.stage_help": "Démarrage unique après un lot réussi et non suspendu. Lancez manuellement les téléchargements importés.",

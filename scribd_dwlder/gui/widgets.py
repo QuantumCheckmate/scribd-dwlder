@@ -123,6 +123,7 @@ class WidgetMixin:
         self._translate_summary_preference()
         self._update_clipboard_suggestion()
         self.advanced_toggle_btn.configure(text=self._advanced_toggle_text())
+        self.help_btn.configure(text=t("help.label"))
         self.advanced_parallel_label.configure(text=t("gui.advanced_parallel"))
         self.advanced_workers_label.configure(text=t("gui.advanced_workers"))
         self.advanced_batch_label.configure(text=t("gui.advanced_batch"))
@@ -257,6 +258,8 @@ class WidgetMixin:
             controls, text=self._advanced_toggle_text(), command=commands._toggle_advanced,
         )
         self.advanced_toggle_btn.pack(side="left")
+        self.help_btn = ttk.Button(controls, text=t("help.label"), command=commands._open_help)
+        self.help_btn.pack(side="left", padx=(6, 0))
 
         # The destination stays visible when the editor is folded away.
         source_card, source = self._make_card(outer, padding=(10, 6))

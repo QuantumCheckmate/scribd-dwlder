@@ -1,6 +1,10 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "help.label": "Hilfe",
+    "help.topics": "Themen",
+    "help.home.title": "Erste Schritte",
+    "help.home": "Einen Scribd-Link ins Eingabefeld einfügen und einen Speicherordner wählen. Links zur Prüfung in die Warteschlange aufnehmen oder beim Hinzufügen sofort herunterladen. Ein Doppelklick auf einen gespeicherten Eintrag öffnet die PDF-Datei.",
     "gui.activity_export_help": "Kopieren und Speichern umfassen alle vorhandenen Einträge. Die Maskierung verdeckt gängige Links und Pfade. Titel, IDs und vertrauliche Fehlerdetails können erhalten bleiben.",
     "gui.cleanup_before": "Gespeicherte PDFs bleiben auf dem Datenträger.",
     "gui.stage_help": "Startet einmal nach einem erfolgreichen, nicht pausierten Durchlauf. Starte importierte Einträge manuell.",

@@ -164,6 +164,48 @@ def test_activity_history_and_view(tmp_path):
     _run_tk_case("_check_activity_history", tmp_path)
 
 
+def test_offline_help_window(tmp_path):
+    _run_tk_case("_check_offline_help", tmp_path)
+
+
+def _check_offline_help(directory):
+    config = Path(directory) / "help-settings.json"
+    config.write_text('{"preferences":{"clipboard":false}}', encoding="utf-8")
+    os.environ["SCRIBD_CONFIG_PATH"] = str(config)
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        if sys.platform == "win32" or os.getenv("SCRIBD_REQUIRE_TK"):
+            raise
+        sys.exit(77)
+    try:
+        app = gui.ScribdDownloaderGUI(root)
+        root.geometry("840x560+0+0")
+        root.update()
+        app.help_btn.focus_force()
+        app.help_btn.invoke()
+        root.update()
+        window = app._help_window
+        assert window.winfo_viewable() and root.grab_current() is None
+        for language in i18n.LANGUAGES:
+            app.set_language(language)
+            root.update()
+            assert i18n.t("help.home") in window.text.get("1.0", "end")
+        app.set_theme("light")
+        assert window.text.cget("bg") == app._palette()["entry_bg"]
+        app.help_btn.invoke()
+        assert app._help_window is window
+        window.navigation.focus_force()
+        window.navigation.event_generate("<Escape>")
+        root.update()
+        assert not window.winfo_exists()
+        assert root.focus_get() is app.help_btn
+        app.help_btn.invoke()
+        assert app._help_window is not window
+    finally:
+        root.destroy()
+
+
 def _check_activity_history(directory):
     from scribd_dwlder.gui import activity
 
@@ -1312,7 +1354,7 @@ def _check_translated_fit(directory, dpi):
                 app.advanced_browse_btn, app.merge_btn, app.browse_btn, app.add_btn,
                 app.paste_btn, app.download_selected_btn, app.remove_btn, app.load_links_btn,
                 app.clear_draft_btn, app.clear_btn, app.remove_finished_btn,
-                app.advanced_toggle_btn, app.copy_log_btn, app.save_log_btn, app.pause_btn,
+                app.advanced_toggle_btn, app.help_btn, app.copy_log_btn, app.save_log_btn, app.pause_btn,
                 app.cancel_btn, app.input_toggle_btn, app.set_name_btn, app.set_folder_btn,
                 app.troubleshooting_toggle_btn, app.reset_troubleshooting_btn,
             ):

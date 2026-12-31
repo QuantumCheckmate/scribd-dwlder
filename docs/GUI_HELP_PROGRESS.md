@@ -15,8 +15,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H03 | Queue cleanup, pause and recovery | Verified locally | 4c51652 |
 | H04 | Activity masking, retention and history | Verified locally | 1791638 |
 | H05 | PDF Actions and output wording | Verified locally | 0139ee9 |
-| H06 | Prepare and verify 1.5.1 | Source prepared | See branch history |
-| H07 | Offline Help window and navigation | Pending | Pending |
+| H06 | Prepare and verify 1.5.1 | Source prepared | be018a4 |
+| H07 | Offline Help window and navigation | Verified locally | See branch history |
 | H08 | Download, queue and PDF guides | Pending | Pending |
 | H09 | Control and shortcut reference | Pending | Pending |
 | H10 | F1 and modal dialog help | Pending | Pending |
@@ -49,3 +49,4 @@ For each candidate, record both workflow links for the same main commit, local c
 - H03 Windows Tk and localization checks passed after correcting the download control wrap at 144 DPI and updating two expected captions. The cleanup and staging fixtures checked file preservation and translated hints.
 - H04 Windows Python 3.12 passed 94 tests across localization, Activity, autosave and real Tk widgets. Three display matrix checks were deferred to the checkpoint. The filtered log fixture verified both clipboard paths and saved text. The privacy fixture checked both the settings file and backup.
 - H05 Windows Python 3.12 passed 111 catalog, Tk and PDF sequence tests. The confirmed review covered hidden pending rows, draft text, ranges, excluded rows, order and preserved originals. The unrestricted run included the hard-link destination conflict test.
+- H06 both CLI entry points reported 1.5.1. All three DPI display matrix checks passed across the four languages and both themes. H07 passed four Tk checks, including translated header fit, modeless navigation, Escape and focus return.
