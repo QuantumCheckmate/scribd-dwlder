@@ -5,7 +5,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [1.5.0]
+### Fixed
+
+- Closing the queue import review now releases its child widgets on the Tk
+  thread, preventing later cleanup on a background thread.
+- Closing PDF Actions now removes its Tcl variable callbacks before destroying
+  the controls and releases the remaining widget and variable references on
+  the Tk thread.
+
+## [1.5.0] - 2026-12-30
 
 ### Added
 

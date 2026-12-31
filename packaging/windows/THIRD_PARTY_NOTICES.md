@@ -1,6 +1,13 @@
 # Third-party notices
 
-The Windows distribution includes unmodified third-party runtime components. Python distribution license texts are collected into `licenses/` during the build. Versioned native-component notices and their upstream provenance are in `licenses/native/`; `native-inventory.json` records the hash of every bundled executable, DLL, and Python extension. The respective projects retain their own copyrights.
+The Windows distribution includes unmodified third-party runtime components. The respective projects retain their own copyrights.
+
+## Finding the records for this build
+
+- `BUILD-INFO.json` identifies the application revision, Python version and SHA-256 hashes of the dependency lock and native notice manifest.
+- `licenses/` contains collected distribution license texts, including optional dependencies present in the build environment. A license directory alone does not establish that a component runs in the application.
+- `licenses/native/` contains versioned native notices. Its `sources.json` records the upstream sources and SHA-256 values of the reviewed files.
+- `native-inventory.json` lists each bundled `.exe`, `.dll` and `.pyd` by relative path, component, size and SHA-256 hash.
 
 ## Python and application dependencies
 
@@ -27,8 +34,6 @@ Optional transitive distribution notices are included when those distributions a
 - BoringSSL at curl-impersonate 2.4.2's recorded commit — see `licenses/native/boringssl-156c7b75/`.
 - zlib 1.4, Brotli 1.2.1, zstd 1.6.0, c-ares 1.34.9, nghttp2 1.63.0, ngtcp2 1.20.0, and nghttp3 1.15.0 — see their versioned directories under `licenses/native/`.
 - Brotli Python binding — MIT; see the Brotli distribution notice when its extension is bundled.
-
-Upstream URLs and SHA-256 values for these texts are recorded in `licenses/native/sources.json`.
 
 ## Interpreter and other native components
 

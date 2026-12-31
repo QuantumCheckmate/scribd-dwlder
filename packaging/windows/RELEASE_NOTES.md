@@ -1,9 +1,9 @@
 ## v1.5.0 Batch workflows and PDF actions
 
-- Search and filter the queue, reorder pending documents, and preview filenames before applying changes.
+- Search and filter the queue, reorder pending documents, and preview filenames before applying changes. Queue-wide commands include hidden rows. Use **Download Selected** to restrict a run to the selection.
 - Add links for the next batch while downloads run. Automatic start is optional and applies once. Imported lists always require a manual start.
 - Queue changes save during the session. **Queue transfer** copies links, folders and names to a file you can review before importing. Transfers can contain private links and paths.
-- Preview page ranges and merge order for saved PDFs. **PDF Actions** can schedule exports and a merge after a download batch. Full originals are kept.
+- Preview page ranges and merge order for saved PDFs. **PDF Actions** can schedule exports and a merge after a download batch. Choose fresh output paths. A conflict stops the sequence and preserves the originals and any completed exports.
 - Folder checks run in the background. The CLI and Python API keep their existing defaults.
 
 ### Upgrade and rollback
@@ -16,7 +16,7 @@ See the changelog in the source archive for details.
 
 ## Windows installation
 
-1. Download the **Windows-x64 ZIP** and its **SHA-256** file below.
+1. Download the **Windows-x64 ZIP** and its **SHA-256** file below. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\ScribdPDFDownloader-v1.5.0-Windows-x64.zip` and compare the result with the first value in the checksum file. Stop if they differ.
 2. Extract the entire archive to a permanent folder.
 3. Run **ScribdPDFDownloader.exe**. Keep the `_internal` folder beside it.
 

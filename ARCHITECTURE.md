@@ -4,9 +4,13 @@
 
 Scribd PDF Downloader is a local Python application with Tkinter GUI and command-line interfaces. It downloads publicly viewable Scribd page assets, renders text layers with an installed Chromium-based browser, and assembles image and text pages into a PDF. It also supports batches, queue persistence, PDF merging, and page-range export.
 
-The application has no server, account database, telemetry service, or background web API. Normal operation stores data only in user-selected PDF destinations, the application settings file, temporary work directories, and a dedicated browser cache profile.
+The application runs locally. It has no account database, server or telemetry service. The GUI keeps preferences, queue history and a backup in the user's settings directory. Users can also export queue lists and Activity logs. Those files may contain document links and local paths. Downloads use temporary workspaces, browser profiles and the chosen PDF destinations.
+
+This guide follows the source tree. The 1.5.0 release introduced the batch and PDF workflows described here. The dialog teardown fixes on `main` came after the published tag. See the [user guide](README.md) for controls and the [test map](CONTRIBUTING.md#test-map) for regression coverage.
 
 ## Entry points and components
+
+The launcher `run.py` and the VBScript live at the repository root. Short module paths such as `gui/controller.py` and `batch.py` are relative to `scribd_dwlder/`.
 
 | Component | Role |
 | --- | --- |
@@ -14,20 +18,25 @@ The application has no server, account database, telemetry service, or backgroun
 | `run.py` | GUI bootstrap, Python-version checks, dependency/Tkinter diagnostics, and startup error display. |
 | `scribd_dwlder/__main__.py` | Runs the CLI through `python -m scribd_dwlder`. |
 | `scribd_dwlder/cli.py` | Argument validation, localized terminal output, batch invocation, exit codes, and post-download PDF actions. |
-| gui/application.py | Window lifetime, preferences, dialogs, polling timer and final close. |
-| gui/widgets.py and gui/themes.py | Responsive layout, commands, palettes, platform fonts and translated labels. |
-| gui/layout.py | Measures translated table headings, stages and row heights using the active Tk fonts. Groups controls by their requested widths. |
-| gui/details.py | One modeless inspector bound to a task and its stable queue ID. Failed rows can be corrected after their worker result arrives. The last error and failed state remain until explicit retry. Dialogs recheck identity after nested event loops. |
-| gui/presentation.py | Pure queue labels, shortening and download eligibility in model order. Shared rows use a translated label so typing a destination never repaints the queue. |
-| Queue keyboard actions | Bound to the table so text fields keep editing keys. Enter and double-click share one action. Focus can move independently of selection after removal. |
-| gui/controller.py and gui_state.py | Queue actions, typed worker events, saved records and terminal reconciliation. Workers load the download and PDF libraries on demand. |
+| `gui/__main__.py` and `gui/application.py` | `python -m scribd_dwlder.gui`, window lifetime, preferences, dialogs, the single polling timer and final close. |
+| `gui/widgets.py`, `gui/themes.py` and `gui/layout.py` | Responsive controls, keyboard navigation, palettes and measurements using the active fonts and translated labels. |
+| `gui_state.py` and `gui/controller.py` | Canonical queue, stable row IDs, typed events, worker adapters, run cancellation and final reconciliation. |
+| `gui/presentation.py` and `gui/details.py` | Queue labels, filters, eligibility and a modeless inspector bound to one row ID. |
+| `gui/queue_actions.py` and `gui/bulk_name_dialog.py` | Priority changes, filename expansion and review of estimated output paths. |
+| `gui_staging.py` | Active row membership, changes to pending rows and one-time consent for the next batch. |
+| `gui_queue_transfer.py` and `gui/queue_transfer_dialog.py` | Portable JSON encoding, validation, duplicate review and consent to use imported directories. |
+| `gui/destination_validation.py` | Folder creation, resolution and error reporting for a frozen launch request. |
+| `gui/settings_autosave.py` | Debounced snapshots, write generations, revision conflicts and coordination with synchronous saves. |
+| `gui/activity.py` | Session log limits, filters and best-effort masking for copied diagnostics. |
+| `gui/merge_model.py` and `gui/pdf_dialogs.py` | Merge candidates, source exclusions, page range review and result actions. |
+| `gui/pdf_actions_dialog.py` and `pdf_sequence.py` | Confirmed per-row exports, optional merge order and handling of failed inputs after a download. |
 | `scribd_dwlder/models.py` | Plain exceptions, page/font/download options, jobs, results, and batch summaries without I/O behavior. |
 | `scribd_dwlder/pdfworker.py` | Single dedicated thread for application PyMuPDF work, including page counts, assembly, merge and extraction. |
-| core.py | Public compatibility imports and one document context for preparation, assets, rendering and publication. |
-| batch.py | Bounded scheduling, combined cancellation and ordered summaries. |
-| network.py and parsing.py | Transfer deadlines and budgets, then deterministic metadata and page parsing. |
-| assets.py and renderer.py | Image and font resolution, profile leases and Chromium rendering. |
-| pdf.py and filesystem.py | Serialized native work and atomic output transactions. |
+| `core.py` | Public compatibility imports and one document context for preparation, assets, rendering and publication. |
+| `batch.py` | Bounded scheduling, combined cancellation and ordered summaries. |
+| `network.py` and `parsing.py` | Transfer deadlines and budgets, then deterministic metadata and page parsing. |
+| `assets.py`, `browser.py` and `renderer.py` | Image and font resolution, browser discovery, profile leases and Chromium rendering. |
+| `pdf.py` and `filesystem.py` | Serialized native work and atomic output transactions. |
 | `scribd_dwlder/htmlsafe.py` | Allowlist sanitizing for page HTML, inline CSS, font CSS, and Scribd asset URLs. |
 | `scribd_dwlder/settings.py` | Platform-specific settings location and atomic JSON persistence. |
 | `scribd_dwlder/i18n.py`, `scribd_dwlder/locales/` | Runtime language selection, English fallback, and translated catalogs. |
@@ -36,45 +45,74 @@ The application has no server, account database, telemetry service, or backgroun
 | `packaging/windows/` | PyInstaller GUI/CLI specs, runtime notices, archive builder, and packaged-application smoke tests. |
 | `tests/`, `.github/workflows/` | Network-free regression tests plus cross-platform CI and tested Windows release automation. |
 
-The link editor keeps one Text widget for the session so folding it preserves undo. Only the `pin_input` preference is saved for this panel. Startup opens the editor for an empty queue, a pinned editor or a clipboard suggestion.
+### Workspace behavior
+
+The link editor keeps one Text widget for the session so folding it preserves undo. Only the `pin_input` preference is saved for this panel. Startup opens the editor for an empty queue, a pinned editor or a clipboard suggestion. Table shortcuts are scoped to the queue so text fields keep their editing keys. Enter and double-click use the same action.
 
 Activity and transfer controls share a fixed dock. The queue absorbs spare vertical space. The log remembers a requested height between 64 and 480 pixels, bounded on screen by a third of the current client height. A short viewport retains workspace scrolling for overflow.
 
-Activity retains timestamped text, severity, and optional run and stable row IDs in memory on the Tk thread. It evicts the oldest records at the entry or character limit and shortens long entries at line boundaries. The view filters the retained records. Incremental updates preserve the reading position when the reader scrolls away from the bottom. Full exports ignore the view filters. The redacted copy applies best-effort masking to the exported text.
+Activity keeps timestamps, severity and optional run and row IDs on the Tk thread. It limits each entry to 16 Ki characters and evicts the oldest entries to stay within 1,500 entries and 512 Ki characters. Filters affect the view. Incremental updates preserve the reading position when the reader scrolls away from the bottom. Full exports include all retained records. Review masked copies before sharing them.
 
-The selection bar wraps eligible commands using their requested widths. Opening requires a single selected row or the last valid saved PDF when no row is selected. The inspector retains its own command targets across selection changes.
+The selection bar wraps eligible commands using their requested widths. Opening requires a single selected row or the last valid saved PDF when no row is selected. The inspector retains its own command targets across selection changes. It rechecks row identity after nested dialogs. Correcting a failed row preserves its error until explicit retry.
 
 ## High-level data flow
 
 ```mermaid
 flowchart TD
-    VBS["VBScript / run.py"] --> GUI["Tkinter GUI"]
+    VBS["VBScript, run.py or python -m scribd_dwlder.gui"] --> GUI["Tkinter GUI"]
     WINDOWS["Packaged Windows GUI"] --> GUI
     WINDOWSCLI["Packaged Windows CLI"] --> CLI
     MODULE["python -m scribd_dwlder"] --> CLI["CLI"]
     INSTALLED["scribd-downloader"] --> CLI
 
-    GUI --> VIEW["gui.widgets + gui.themes"]
-    GUI --> STATE["gui_state.QueueState and typed events"]
-    GUI --> SETTINGS["Atomic JSON settings and queue"]
-    GUI --> CONTROLLER["Queue controller"] --> SCHEDULE
-    CLI --> BATCH["download_documents()"]
+    GUI --> STATE["QueueState and staging"]
+    STATE --> SAVE["Debounced settings snapshot"] --> SETTINGS["Settings JSON and backup"]
+    STATE --> CONTROLLER["Queue controller"] --> CHECK["Destination worker"]
+    CHECK -->|Current run approved by Tk| SCHEDULE
+    CLI -->|Batch| BATCH["download_documents()"]
+    CLI -->|Single input without destination override| DOCUMENT
 
     BATCH --> SCHEDULE["batch.schedule"] --> DOCUMENT["core.download_document"]
     DOCUMENT --> METADATA["network + parsing"]
-    METADATA --> PAGES["Fetch page JSONP, images, and fonts"]
-    PAGES --> SAFE["Validate URLs and sanitize HTML/CSS"]
-    SAFE --> IMAGE["Image-only pages"]
-    SAFE --> TEXT["HTML/text pages"]
+    METADATA --> PAGES["Fetch and validate page JSONP"]
+    PAGES --> SAFE["Sanitize markup and validate asset URLs"]
+    SAFE --> ASSETS["Resolve images and embedded fonts"]
+    ASSETS --> IMAGE["Image-only pages"]
+    ASSETS --> TEXT["HTML/text pages"]
     TEXT --> PROFILE["renderer profile lease"] --> BROWSER["Offline headless Chromium rendering"]
-    IMAGE --> ASSEMBLE["PyMuPDF assembly"]
+    IMAGE --> ASSEMBLE["Page assembly request"]
     BROWSER --> ASSEMBLE
-    ASSEMBLE --> WORKER["pdfworker single thread"] --> PUBLISH["Temporary-file transaction and no-clobber publication"]
+    ASSEMBLE --> WORKER["Serialized PDF worker"] --> PUBLISH["Atomic output publication"]
 
     GUI --> PDFTOOLS["Merge / page-range export"]
     CLI --> PDFTOOLS
     PDFTOOLS --> WORKER
+    GUI -->|After batch completion| SEQUENCE["Confirmed PDF Actions"] --> WORKER
 ```
+
+### GUI run lifecycle
+
+The queue owns every row. A run captures its own membership, options and destinations. The table can filter or reorder eligible pending rows without changing the job indices used by a running worker.
+
+```mermaid
+flowchart TD
+    INPUT["Reviewed links or queue transfer"] --> QUEUE["Pending rows in queue order"]
+    QUEUE -->|Start| CHECK["Check folders for this run ID"]
+    CHECK -->|Error or cancellation| IDLE["Return to queue"]
+    CHECK -->|Validated| RUN["Schedule frozen jobs"]
+    RUN -->|Each final result| TK["Update row and Activity on Tk"]
+    TK --> SAVE["Schedule settings save"]
+    RUN -->|Ordered summary| DONE["Reconcile results and show completion actions"]
+    DONE -->|Configured and eligible| PDF["Export ranges then merge"]
+    DONE -->|No PDF work| NEXT{"Clean finish and consent?"}
+    PDF --> NEXT
+    NEXT -->|No| IDLE
+    NEXT -->|Yes| STAGED["Consume eligible staged rows once"]
+    STAGED -->|Rows remain| CHECK
+    STAGED -->|No rows| IDLE
+```
+
+Imported rows always require a manual start. Cancellation, shutdown, a paused finish or failed work prevents the automatic handoff. A blocked folder check may return after cancellation. Its retired run ID prevents it from launching a download.
 
 ## Download pipeline
 
@@ -88,7 +126,7 @@ flowchart TD
 6. Sanitize page markup and classify pages as image-only or HTML/text.
 7. Fetch embedded font CSS and deduplicated images. Font rules retain embedded data fonts rather than remote resources.
 8. Replace downloaded image references with local filenames and blank unresolved references so the renderer cannot fetch them.
-9. Render HTML pages in bounded batches through Edge, Chrome, or Chromium.
+9. Render HTML pages in bounded batches through Edge, Chrome, Chromium or Brave.
 10. Insert original image assets or rendered PDF pages in source order.
 11. Save to an operation-owned temporary file and publish without overwriting a file created concurrently by another process.
 12. Release output reservations, browser-profile locks, executors, and temporary resources.
@@ -103,7 +141,7 @@ flowchart TD
   Actions review closes, it releases references to its child widgets on that
   thread. PDF Actions also unregisters Tcl variable traces before destroying
   its controls. The caller receives a plain Python result.
-- Running stage labels use progress milestones in core.py and pdf.py. Keep RUNNING_STAGES aligned with those percentages. Only task events determine outcomes. Worker text stays available in Details.
+- Running stage labels use progress milestones in `core.py` and `pdf.py`. Keep `RUNNING_STAGES` in `gui/presentation.py` aligned with those percentages. Only task events determine outcomes. Worker text stays available in Details.
 - Draft parsing is local. The GUI reviews input against a snapshot of queued
   document IDs and retains unmatched lines in the text editor. Only accepted
   normalized links become queue entries. The public link extractor returns
@@ -148,13 +186,13 @@ flowchart TD
   scheduler. Its result callback maps each job index to a stable queue row.
   The Tk thread applies each outcome once and retires the row's cancellation
   event. The ordered summary fills any missing results before notifying users.
-- Core callbacks place events on a `queue.Queue`; the Tk thread polls it every 80 ms.
+- Core callbacks place events on a `queue.Queue`. The window owns one polling timer, normally 80 ms and shortened to 15 ms while folder validation is pending. The same callback checks completed settings writes.
 - Every batch has a monotonically increasing run ID. Events from old runs are discarded.
 - Global cancellation, per-item cancellation, and pause use `threading.Event` objects.
 - A cancellation request changes the displayed stage while the job remains
   unresolved. Only the scheduler's outcome confirms a cancellation or a save.
   Queue-wide retry and restart target failures and cancellations separately.
-- Closing during a run or asynchronous PDF operation keeps polling active and defers settings persistence/window destruction until the terminal event.
+- During shutdown, the window continues polling until active downloads, PDF work and any in-flight autosave have finished. The final synchronous save must succeed before Tk is destroyed. A failed save leaves the window open.
 - PDF merge and page export use separate operation IDs and background threads so large files do not block Tk painting and input. Export first inspects the selected file on the serialized PDF worker. Tk validates the range against that page count, then extraction validates it again against the reopened source before publication. Result actions capture the output path independently of the queue selection and are suppressed during shutdown.
 - Merge review takes an immutable snapshot in queue order. The worker identifies aliases and reads bookmark titles on the serialized PDF thread. Reordering in the dialog changes only its local list. The writer rechecks source protection and keeps atomic output publication.
 - Optional post-download PDF actions bind a confirmed order, ranges and targets
@@ -187,6 +225,7 @@ The rendering boundary includes:
 - Full-input Scribd URL validation and lookalike-host rejection.
 - HTTP/HTTPS asset allowlists for Scribd and Scribd Assets hosts.
 - Manual redirect handling so every target is validated before a request is made. The asset session skips Requests' automatic preparation of the next request, closes redirect responses unread and uses the remaining time for subsequent hops.
+- Direct asset connections wait for headers within the remaining deadline. A watchdog checks cancellation every 100 ms during the header read. External proxy adapters retain the transport timeout. Body polling begins after headers arrive.
 - Streamed response bodies with a default 128 MiB decompressed per-asset limit,
   cancellation checks, response-closing watchdogs for blocked reads, total transfer
   deadlines, and deterministic response closure. Limits are configurable through
@@ -213,33 +252,56 @@ Downloads, merge, and page export use operation-owned sibling temporary files. C
 
 Source/output alias checks use resolved paths and `samefile()` where available. Merge and extraction reject an output that aliases any source.
 
-Download publication uses an atomic create-if-absent hard link where supported, with Windows no-replace rename as a fallback. If another process wins the selected name, the downloader chooses the next numeric suffix instead of overwriting it. Merge and extraction intentionally replace an existing, non-source destination selected by the caller only after successful completion.
+| Operation | Destination behavior |
+| --- | --- |
+| Download or automatically named CLI page export | Claim a free name atomically. Try the next suffix if the chosen name becomes occupied. |
+| Standalone GUI page export or merge, or an explicit CLI merge target | Protect the source files. An existing, unrelated destination can be replaced after a successful write. |
+| GUI PDF Actions configured before a batch | Protect source paths and confirmed targets. Publish each output only if its destination is still free. A target conflict stops the sequence under either failure policy. |
+
+Publication without replacement uses a hard link where supported, with a Windows no-replace rename fallback. For a configured sequence, `pdf_sequence.py` stages each output in a temporary directory under its destination parent. A later failure or cancellation leaves already published exports in place.
+
+The default sequence policy checks all participating sources and ranges before writing. The optional skip policy can omit failed inputs and exports. A successful range export supplies that row's merge input. A failed export never substitutes the original. An included row without a range uses its original. Merging requires at least two usable files in the confirmed order.
 
 The Tk thread snapshots the latest batch totals, saved paths and failed task IDs. Its summary and menus remain available through queue selection changes. Failure actions resolve the current row by ID. Folder actions open an existing destination and report launch errors in the window and Activity. Cancellation and deferred close suppress automatic folder opens.
 
 ## Settings and localization
 
-Queue edits and terminal item events schedule a 350 ms debounce on the Tk
-thread. A worker writes each immutable snapshot with its expected settings
-revision. The Tk poll accepts the result and submits newer edits as needed.
-Close and explicit history clearing fence any pending write before saving.
+### Session state and recovery
 
-Queue transfer files carry ordered input records in a separate versioned JSON
-format. Import validates the bounded file and previews conflicts and proposed
-directories without probing those directories. New rows require a manual start.
+| Data | Lifetime and recovery |
+| --- | --- |
+| Preferences and remembered queue | Stored in `settings.json`, with a 4 MiB limit. `SCRIBD_CONFIG_PATH` can override the file location. A running row restores as Pending. A manual restart downloads the document from the beginning. |
+| Missing PDF | The saved path and metadata remain available for Locate or an explicit new download. |
+| Draft, selection, Activity, cleanup undo and automatic start consent | Session state. Restoring the queue cannot trigger an unattended batch. |
+| Queue transfer | A versioned input list with URLs, optional names and folders. Imports create new row IDs. The file carries no settings, job outcomes or run IDs. |
+
+Queue edits and terminal item events reset a 350 ms timer on the Tk thread.
+When the timer expires, Tk serializes the current generation. A worker writes
+the snapshot with its expected settings revision. Only one write can be in
+flight. Tk accepts the result for that request and submits newer edits as
+needed. Closing or clearing history waits for a pending write before the
+final synchronous save.
+
+Queue transfer version 1 accepts up to 10,000 rows and 4 MiB of JSON. The import dialog previews duplicates and proposed folders without probing the filesystem. On confirmation the application rechecks document IDs and, when queue history is enabled, checks that the proposed settings snapshot will fit. Export writes a sibling temporary file and checks for aliases of the settings file, backup and lock before replacement.
 
 `settings.py` stores GUI preferences and queue entries in JSON. Reads are size-bounded and tolerate malformed/deeply nested input. Writes use a same-directory temporary file, UTF-8 encoding, flush/fsync, atomic replacement, a best-effort directory fsync, and a `settings.json.bak` backup. A cross-process lock and optimistic revision check prevent one running instance from silently overwriting newer settings; the GUI requires an explicit overwrite choice.
 
-The application supports English, Romanian, French, and German. Locale catalogs are tested for exact key and placeholder parity. Core messages and retained Activity entries keep the language used at production time. Live GUI status and controls are translated when the language changes.
+The GUI reads legacy notification booleans as fallbacks for individual preferences. Startup clipboard suggestions run only when enabled and ignore bare IDs. Disabling queue history omits queue records and sanitizes the previous settings copy under the same lock. Clearing history applies that save immediately while retaining the working queue and PDFs. It also clears session Activity, batch results and cleanup undo.
+
+### Performance and language
+
+Tk validates performance and troubleshooting edits before a run can change rows or create folders. The run snapshots concurrency, rendering batch size, request attempts, network timeout and the per-pass browser timeout. Invalid edits leave the last valid values available for persistence. Invalid stored troubleshooting values use model defaults. The local browser test renders a generated page in a disposable profile through the GUI PDF dispatcher. It uses its own deadline and makes no document requests.
+
+The application supports English, Romanian, French and German. Locale catalogs are tested for exact key and placeholder parity. Core messages and retained Activity entries keep the language used at production time. Live GUI status and controls are translated when the language changes.
 
 ## External dependencies
 
-- `curl_cffi`: browser-impersonating document-page requests.
-- `requests`: page, image, and font HTTP requests with per-thread sessions.
-- `PyMuPDF`: PDF assembly, page insertion, metadata, TOC handling, merging, and export.
-- `Pillow`: fallback conversion for image formats PyMuPDF cannot insert directly.
-- Tkinter/Tcl-Tk: GUI and normal startup dialogs.
-- Edge, Chrome, or Chromium: selectable-text page rendering.
+- `curl_cffi` fetches the document page.
+- `requests` and `urllib3` handle page, image and font requests with per-thread sessions and bounded waits.
+- `PyMuPDF` handles assembly, page insertion, metadata, bookmarks, merging and export.
+- `Pillow` converts images that PyMuPDF cannot insert directly.
+- Tkinter and Tcl/Tk provide the GUI and startup dialogs.
+- Edge, Chrome, Chromium or Brave renders selectable text. An explicit executable takes priority. Otherwise `browser.py` checks `SCRIBD_BROWSER`, `CHROME_PATH` and `BROWSER_PATH` before platform-specific candidates.
 
 ## Windows distribution
 
@@ -269,9 +331,15 @@ tested artifact to GitHub Releases. Corresponding source archives are attached
 by GitHub. General CI additionally validates wheel/sdist installations and adds
 macOS/newer-Python smoke jobs and branch coverage.
 
+## Compatibility and ownership
+
+`tests/test_public_contract.py` protects public call signatures, lazy exports, exception identities, CLI flags and defaults. The CLI returns 0 for success, 1 for expected operational or input errors, 2 for argument parser errors or unexpected download errors and 130 for interruption. See [CLI exports, merges and exit codes](README.md#cli-exports-merges-and-exit-codes).
+
+The CLI calls `download_document()` directly for a single input without `--dest` and `download_documents()` otherwise. The GUI calls the internal scheduler with a per-item observer. Both use the same document operation. Each document owns its workspace, asset executor, byte budgets and output reservation. The renderer holds a profile lease through printing. The shared PDF thread owns native PDF handles. Combined cancellation signals stop new submissions and are checked before publication. Workers finish or acknowledge interruption before cleanup. Only the owning transaction removes its temporary file.
+
 ## Testing strategy
 
-The normal test suite is fully offline and uses fixtures, temporary directories, fake transports, mocked processes, and display-free GUI harnesses. Coverage includes:
+The offline suite uses fixtures, temporary directories, fake transports, mocked processes and display-independent GUI harnesses. Real Tk tests exercise widgets, modal dialogs, keyboard actions, translated layouts and multi-batch recovery. They run serially. Browser integration tests use local fixtures with an installed Chromium-based browser. See the [test map](CONTRIBUTING.md#test-map) for the suites covering each area.
 
 - URL, page-range, filename, and localization validation.
 - Settings round trips and atomic failure behavior.
@@ -279,33 +347,9 @@ The normal test suite is fully offline and uses fixtures, temporary directories,
 - Active HTML/CSS, unsafe redirects, and empty/challenge pages.
 - Cancellation quiescence, progress accounting, and browser process behavior.
 - GUI run isolation, deferred close, persistence failures, queue restoration, and asynchronous PDF operations.
+- Queue transfer conflicts, settings autosave, destination cancellation, priority changes and one-time staged starts.
+- Page exports, merge order, bookmarks, target conflicts and partial PDF sequences.
 - Recursive cleanup and symlink/reparse-point handling.
 - Packaging and console startup smoke checks.
 
-Live Scribd compatibility and visual PDF fidelity still require a separate manual test with documents the user has the right to download; external services are not part of deterministic CI.
-
-Direct asset connections wait for headers within the remaining deadline. A watchdog checks cancellation every 100 ms during the header read. Connections managed by external proxy adapters retain the transport timeout. Body polling begins only after headers arrive.
-
-## Compatibility and ownership during the 1.3 split
-
-The 1.2.3 call shapes, lazy exports, exception identities, CLI flags and defaults
-are recorded in tests/test_public_contract.py. The CLI returns 0 for success,
-1 for operational errors, 2 for invalid arguments and 130 for interruption.
-The browser integration suite exercises direct downloads. The batch adapter
-supplies that operation to the scheduler. It reports 1-based indices and returns
-items in input order. Worker threads deliver typed GUI events to the Tk thread.
-
-The dependency direction is from the CLI and GUI to core, then to the scheduler
-and document stages. Each document owns a workspace, asset executor, byte budgets
-and output reservation. The renderer leases its profile until printing completes.
-The shared PDF thread owns native handles. Per-item and global cancellation reach
-workers through a combined event. They stop new submissions and are checked before
-publication. Native operations finish or acknowledge interruption before cleanup.
-Only the owning transaction removes its sibling temporary file. The Tk thread
-reconciles terminal events before saving the queue and closing.
-
-The GUI reads legacy notification booleans as fallback for separately validated preferences. Startup clipboard suggestions read only when enabled and extract document links without bare IDs. A privacy save omits queue records and also sanitizes the previous settings copy under the same lock. Clearing history applies that save immediately while retaining the working queue and PDFs. It also clears session Activity, batch results and cleanup undo.
-
-Settings validates performance edits on the Tk thread and snapshots them before a download mutates queue rows or creates folders. Invalid edits leave the last valid value available for persistence. Browser discovery uses a lightweight module. An explicit local rendering test uses the GUI PDF operation dispatcher and a generated page in a disposable profile. It performs no document fetches and cleans up through the existing Chromium temporary-directory routine.
-
-The same snapshot carries request attempts, request timeouts and the per-pass browser timeout. The GUI uses the model defaults for invalid persisted troubleshooting values. It makes no changes to the CLI, the local browser test deadline, the scheduler’s cancellation events or the response and temporary-file budgets.
+Live Scribd compatibility and visual PDF fidelity still require a separate manual test with documents the user has the right to download. Automated CI uses offline fixtures.

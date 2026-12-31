@@ -4,8 +4,10 @@ A push to main builds a Windows candidate. **Pushing a v-prefixed tag can
 publish binaries immediately.** The [Windows package workflow](../.github/workflows/windows-release.yml)
 waits for its own build. The [Tests workflow](../.github/workflows/tests.yml)
 runs independently. Check both on the same main commit before tagging.
-Use a branch for manual verification. Running the workflow on an existing
-release tag can overwrite public assets and notes.
+Use a branch for manual verification. The Windows workflow also runs on pull
+requests to main, manual dispatch and pushes of tags matching `v*`. Its publish
+job runs for tag refs beginning with `v` and can overwrite existing assets and
+notes. Never use a published tag for a test run.
 
 ## Prepare the candidate
 
@@ -14,7 +16,10 @@ release tag can overwrite public assets and notes.
   steps in the [changelog](../CHANGELOG.md#upgrade-and-rollback).
 - [ ] Set the version in `scribd_dwlder/__init__.py`. Keep the dynamic version
   in `pyproject.toml`. Check the changelog, [Windows notes](../packaging/windows/RELEASE_NOTES.md),
-  versioned links, CLI output and intended tag against that version.
+  [README](../README.md) version and checksum examples, CLI output and intended
+  tag against that version. Move only changes included in this candidate out
+  of Unreleased. Check the [Windows quick start](../packaging/windows/README-Windows.txt)
+  against the package contents.
 - [ ] Run the [focused tests](../CONTRIBUTING.md#test-map) and all
   [contributor checks](../CONTRIBUTING.md#checks) in a development environment.
   Check `git diff --check` before committing. The distribution check runs the
@@ -26,8 +31,10 @@ release tag can overwrite public assets and notes.
 ## Verify the exact source
 
 Use a disposable, clean checkout of that commit on Windows x64 with a fresh
-Python 3.12 virtual environment, Tk and Edge or Chromium. The builder replaces
-previous output under `dist/windows`. Keep older archives in a separate location.
+Python 3.12 virtual environment, Tk, a desktop and a supported Chromium-based
+browser. The builder replaces previous output under `dist/windows`. Keep older
+archives in a separate location. The commands assume the Windows Python
+launcher, Git, and GitHub CLI authenticated for the intended repository.
 Run the following blocks in the same PowerShell 7.4+ session at the repository
 root. Stop on any error. Supply the reviewed commit and version independently.
 
@@ -49,6 +56,12 @@ function Confirm-ReleaseSource {
     }
 }
 Confirm-ReleaseSource
+if ((Test-Path -LiteralPath .venv) -or (Test-Path -LiteralPath dist/windows)) {
+    throw 'Use a fresh checkout. Preserve any existing environments and builds.'
+}
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -c "import platform, sys, tkinter; assert sys.version_info[:2] == (3, 12) and platform.machine().upper() == 'AMD64' and sys.maxsize > 2**32"
 ~~~
 
 ## Build and test Windows x64
@@ -60,7 +73,7 @@ python -m scribd_dwlder --version
 scribd-downloader --version
 $env:SCRIBD_REQUIRED_BROWSER = '1'
 $env:SCRIBD_REQUIRE_TK = '1'
-python -m pytest -q tests/test_browser_integration.py tests/test_gui_widgets.py
+python -m pytest -q
 python packaging/windows/build.py
 python packaging/windows/smoke_test.py
 python packaging/windows/validate_release.py --directory dist/windows --tag $tag --revision $revision
@@ -75,7 +88,12 @@ python packaging/windows/smoke_test.py --bundle (Join-Path $extract 'ScribdPDFDo
 - [ ] Use isolated settings to test `run.py`, the VBS launcher and both executables.
   Exercise pause, resume, selected cancellation, retry, close while busy,
   language changes, persistence, merge and page export. Check upgrades and
-  rollback with copies of settings.
+  rollback with copies of settings. Confirm that a restored running item is
+  pending and that saved PDFs survive the round trip.
+- [ ] Check filtered selections and queue-wide commands, cancel during folder
+  validation and close the import and PDF Actions dialogs. Verify that imported
+  rows require manual start. Try a staged batch after successful PDF actions
+  and after an output conflict. Only the successful run may start it automatically.
 - [ ] Inspect page order, clipping, selectable text, images, transparency,
   bookmarks and links. Check for stray files and browser processes after
   success, failure, timeout and cancellation.
@@ -111,7 +129,12 @@ source archives and exact Windows asset names. Use GitHub CLI to download
 both published files into a fresh folder.
 
 ~~~powershell
-gh release view $tag --json name,url,assets,isDraft,isPrerelease
+$release = gh release view $tag --json name,url,assets,isDraft,isPrerelease,tagName | ConvertFrom-Json
+if ($release.isDraft -or $release.isPrerelease -or $release.tagName -cne $tag) {
+    throw 'Unexpected release state or tag'
+}
+$release | Select-Object name,url,tagName
+$release.assets | Select-Object name,size,digest
 $public = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
 gh release download $tag --dir $public --pattern $metadata.archive --pattern $metadata.checksum
 $zip = Join-Path $public $metadata.archive
@@ -120,16 +143,30 @@ $record = (Get-Content -Raw (Join-Path $public $metadata.checksum)).Trim() -spli
 if ($record.Count -ne 2 -or $record[0] -ne $digest -or $record[1] -cne $metadata.archive) {
     throw 'Public checksum or filename mismatch'
 }
+foreach ($name in $metadata.archive, $metadata.checksum) {
+    $asset = @($release.assets | Where-Object { $_.name -ceq $name })
+    $actual = (Get-FileHash -LiteralPath (Join-Path $public $name) -Algorithm SHA256).Hash
+    if ($asset.Count -ne 1 -or $asset[0].digest -ne "sha256:$actual") {
+        throw "Missing asset or unexpected GitHub digest for $name"
+    }
+}
 Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $public 'unpacked')
 $bundle = Join-Path $public 'unpacked/ScribdPDFDownloader'
+$info = Get-Content -Raw -LiteralPath (Join-Path $bundle 'BUILD-INFO.json') | ConvertFrom-Json
+if ($info.version -cne $version -or $info.source_revision -cne $revision) {
+    throw 'Published bundle does not match the approved source'
+}
 & (Join-Path $bundle 'ScribdDownloaderCLI.exe') --version
 python packaging/windows/smoke_test.py --bundle $bundle
 ~~~
 
-Check the displayed version and the source revision in the extracted
-`BUILD-INFO.json`. Record the release URL, tag, commit, run links, public SHA-256,
-smoke results and remaining limitations. Keep the evidence before disposing
-of the checkout and temporary folders.
+Check the displayed CLI version. The hosted and local builds can have different
+hashes. Use the published checksum and GitHub asset digests for
+the download. Record the release URL, tag, commit, workflow links, public SHA-256,
+smoke results and remaining limitations in the active release record. Confirm
+the publication date in the changelog on main. Preserve the evidence before
+disposing of the checkout and temporary folders. The workflow artifact expires
+after 14 days.
 
 ## Recover from a failure
 

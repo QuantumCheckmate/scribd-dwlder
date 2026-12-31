@@ -1,7 +1,26 @@
 # Current handoff
 
-- Status: The [GUI plan](docs/archive/1.5.0/GUI_PLAN.md) and its release checkpoints and cleanup are complete. The [progress tracker](docs/archive/1.5.0/GUI_PROGRESS.md) records the implementation, archive and verification evidence. Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [release guide](docs/RELEASING.md) for future work.
-- Verified revision: `a0e19c3454350e8df1e5c56bf44da7777d430ae9` passed all seven [gui-improvements Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52838945914), all seven [main Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52840413999), and the [main Windows package workflow](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52840414028). E02g changed only the priority autosave fixture. Its 27 focused Windows tests passed with real Tk.
-- Releases: 1.4.0, 1.4.1 and 1.5.0 are public. The planned 1.3.2 checkpoint was folded into 1.4.0. The v1.5.0 tag points to `857f4cf442f58392aa8e9fda53dab3a96a00b654`. Keep that tag and its assets unchanged.
-- Retention: The audit passed 39 archive links and 10 retained ZIPs. Six verified duplicate extractions totaling 1.40 GB were retired. Recovery archives, unique builds, settings and user data were preserved.
-- Next step: No GUI plan work remains. See [GUI acceptance](docs/archive/1.5.0/GUI_ACCEPTANCE.md) for manual verification limits and deferred ideas. This documentation commit follows the tested revision and should be the common tip of `main` and `gui-improvements`.
+## Current state
+
+This documentation refresh on `main` is based on `ded6c232c597577def6f8ea182825512a5a2b69d`. No application code, version, published assets or historical records changed.
+
+- Project documentation includes [agent guidance](AGENTS.md), the [user guide](README.md), [architecture](ARCHITECTURE.md), [contributor checks](CONTRIBUTING.md), the [changelog](CHANGELOG.md), this handoff and the [release guide](docs/RELEASING.md).
+- The Windows [quick start](packaging/windows/README-Windows.txt), [release notes](packaging/windows/RELEASE_NOTES.md) and [notice index](packaging/windows/THIRD_PARTY_NOTICES.md) were updated in source.
+
+## Releases and completed work
+
+- Versions 1.4.0, 1.4.1 and 1.5.0 are public. The planned 1.3.2 checkpoint was folded into 1.4.0. The [1.5.0 release](https://github.com/QuantumCheckmate/scribd-dwlder/releases/tag/v1.5.0) was published on December 30, 2026 from `857f4cf442f58392aa8e9fda53dab3a96a00b654`.
+- Two later fixes on `main` keep dialog cleanup on the Tk thread. They cover queue import widgets (`8b74ec4`) and PDF Actions callbacks and controls (`4e9cc75`). Both are [unreleased](CHANGELOG.md#unreleased). Preserve the published tag and assets.
+- The [GUI plan](docs/archive/1.5.0/GUI_PLAN.md) is complete. The [archived tracker](docs/archive/1.5.0/GUI_PROGRESS.md) records the commits, benchmarks and workflow results. See [GUI acceptance](docs/archive/1.5.0/GUI_ACCEPTANCE.md) for manual verification limits and deferred ideas. The temporary GUI and release branches have been retired.
+- Local build cleanup is complete. Recovery archives, release checkouts, settings and user files were preserved. The local cleanup report remains outside version control. Inspect ignored folders and registered worktrees before any future cleanup.
+
+## Verification
+
+- The last recorded GUI closeout checks on `a0e19c3454350e8df1e5c56bf44da7777d430ae9` passed all seven [main Tests jobs](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52840413999) and the [Windows package workflow](https://github.com/QuantumCheckmate/scribd-dwlder/actions/runs/52840414028).
+- For this documentation pass, the offline Windows suite passed 753 tests and 149 subtests with Tk and Chromium required and no skips. The initial restricted run encountered Windows permissions errors. Ruff and both CLI version checks passed.
+- Checked Markdown links and headings, PowerShell syntax, test module coverage in the contributor guide, Windows document packaging and the saved 1.5.0 archives. No new release was published.
+- In a disposable copy, mypy 1.18.2 passed on all six configured modules. The extracted source distribution passed 753 tests and 149 subtests with Tk and Chromium required. Wheel installation, module locations and both installed CLI entry points passed.
+
+## Next step
+
+No GUI plan or release task is pending. Start future work from the actual branch and working tree using [AGENTS.md](AGENTS.md).
