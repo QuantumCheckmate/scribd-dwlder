@@ -1,6 +1,10 @@
 """English (default) translation catalog."""
 
 TRANSLATIONS = {
+    "help.tip.pending": "Includes all pending entries. Leaves the links in the editor in place.",
+    "help.tip.pdf": "Review page ranges and merge order before starting the pending downloads.",
+    "help.tip.masking": "Common links and paths are masked. Check the copied text before sharing.",
+    "help.tip.workers": "Performance settings apply to the next batch.",
     "help.hide": "Hide help",
     "help.transfer.title": "Queue transfer",
     "help.f1": "F1 opens Help for the focused control or panel. In a review dialog, F1 shows help inside that dialog.",

@@ -187,6 +187,17 @@ def _check_offline_help(directory):
         root.update()
         window = app._help_window
         assert window.winfo_viewable() and root.grab_current() is None
+        tips = app._help_tips
+        from scribd_dwlder.gui.help_topics import TIPS
+
+        app.pdf_actions_btn.event_generate("<Enter>")
+        assert tips.target is app.pdf_actions_btn and tips.timer is not None
+        root.after_cancel(tips.timer)
+        tips._show(app.pdf_actions_btn, TIPS["pdf"])
+        assert tips.window is not None and root.grab_current() is None
+        assert tips.escape(app.pdf_actions_btn) == "break" and tips.window is None
+        app.pdf_actions_btn.event_generate("<FocusIn>")
+        assert tips.timer is not None
         window.related.current(2)
         window.related.event_generate("<<ComboboxSelected>>")
         assert window.topic == "pdf" and "1-3,5,8-" in window.text.get("1.0", "end")
@@ -195,6 +206,7 @@ def _check_offline_help(directory):
         assert window.topic == "home"
         for language in i18n.LANGUAGES:
             app.set_language(language)
+            assert tips.timer is None and tips.window is None
             root.update()
             assert i18n.t("help.home") in window.text.get("1.0", "end")
         app.set_theme("light")

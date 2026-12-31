@@ -1,6 +1,10 @@
 """French translation catalog."""
 
 TRANSLATIONS = {
+    "help.tip.pending": "Inclut tous les documents en attente et laisse les liens dans la zone de saisie.",
+    "help.tip.pdf": "Vérifiez les plages et l’ordre de fusion avant de lancer les téléchargements en attente.",
+    "help.tip.masking": "Les liens et chemins courants sont masqués. Vérifiez le texte copié avant de le partager.",
+    "help.tip.workers": "Les paramètres de performance s’appliquent au prochain lot.",
     "help.hide": "Masquer l’aide",
     "help.transfer.title": "Transfert de la file",
     "help.f1": "F1 ouvre l’aide de la commande ou du panneau qui a le focus. Dans une fenêtre de vérification, l’aide s’affiche dans cette même fenêtre.",

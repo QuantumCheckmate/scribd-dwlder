@@ -1,6 +1,10 @@
 """Romanian translation catalog."""
 
 TRANSLATIONS = {
+    "help.tip.pending": "Include toate documentele în așteptare și păstrează linkurile în casetă.",
+    "help.tip.pdf": "Verifică intervalele și ordinea combinării înainte de a porni descărcările în așteptare.",
+    "help.tip.masking": "Linkurile și căile uzuale sunt mascate. Verifică textul copiat înainte de a-l partaja.",
+    "help.tip.workers": "Setările de performanță se aplică lotului următor.",
     "help.hide": "Ascunde ajutorul",
     "help.transfer.title": "Transferul cozii",
     "help.f1": "F1 deschide ajutorul pentru comanda sau panoul cu focalizare. Într-o fereastră de verificare, ajutorul apare în aceeași fereastră.",

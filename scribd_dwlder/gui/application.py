@@ -250,6 +250,15 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
 
         self._configure_window()
         self._build_ui(commands=self)
+        from .help_tips import HelpTips
+
+        self._help_tips = HelpTips(self.root, self._palette)
+        for widget, name in (
+            (self.queued_only_btn, "pending"), (self.remove_finished_btn, "cleanup"),
+            (self.pdf_actions_btn, "pdf"), (self.redact_log_btn, "masking"),
+            (self.advanced_toggle_btn, "workers"),
+        ):
+            self._help_tips.attach(widget, name)
         self.root.bind("<F1>", self._on_help_key, add="+")
         for name, *_limits in BATCH_FIELDS.values():
             getattr(self, name).trace_add("write", self._performance_changed)
@@ -275,6 +284,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
         """Switch the interface language and retranslate all visible text."""
         code = normalize_language(language)
         changed = code != self.language
+        self._help_tips.dismiss()
         self.language = set_ui_language(code)
         self.language_var.set(LANGUAGES[self.language])
         self._retranslate()
@@ -296,6 +306,7 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
     def _open_help(self, topic="home", origin=None):
         from .help_window import HelpWindow
 
+        self._help_tips.dismiss()
         window = getattr(self, "_help_window", None)
         if window is None or not window.winfo_exists():
             window = self._help_window = HelpWindow(self.root, origin or self.help_btn, self._palette())
@@ -1543,6 +1554,9 @@ class ScribdDownloaderGUI(QueueController, WidgetMixin, ThemeMixin):
             self._poll_after_id = None
             self._closing = False
             self._destroyed = True
+            tips = getattr(self, "_help_tips", None)
+            if tips is not None:
+                tips.dismiss()
             self.root.destroy()
         finally:
             self._finishing_close = False

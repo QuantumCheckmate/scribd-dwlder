@@ -19,8 +19,8 @@ Record the verified commit and supporting evidence after each step. Use the same
 | H07 | Offline Help window and navigation | Verified locally | 5372303 |
 | H08 | Download, queue and PDF guides | Verified locally | b28ba9d |
 | H09 | Control and shortcut reference | Verified locally | ebcf88b |
-| H10 | F1 and modal dialog help | Verified locally | See branch history |
-| H11 | Hover and keyboard tips | Pending | Pending |
+| H10 | F1 and modal dialog help | Verified locally | 8735a8c |
+| H11 | Hover and keyboard tips | Verified locally | See branch history |
 | H12 | Prepare and verify 1.6.0 | Pending | Pending |
 | H13 | Cross-language terminology | Pending | Pending |
 | H14 | CLI validation and dialog buttons | Pending | Pending |
@@ -53,3 +53,4 @@ For each candidate, record both workflow links for the same main commit, local c
 - H08 passed 41 catalog and real Tk Help checks. Navigation and cross-links open the expected topics. The guides use the queue and generated PDF behavior verified in H02–H05.
 - H09 groups controls by surface and uses live catalog labels in the reference. All 41 catalog and Help checks passed. The final audit will compare individual controls with their handlers.
 - H10 passed the catalog, reference, keyboard, queue transfer and PDF checks. The PDF Actions fixture verified that F1 leaves the grab and focus in the review. The corrected fixture passed on rerun after using the review table as the keyboard target.
+- H11 passed the real Tk Help fixture with simulated hover, keyboard focus, Escape and language-change cancellation.

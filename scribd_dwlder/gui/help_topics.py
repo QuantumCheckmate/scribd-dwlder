@@ -2,6 +2,14 @@
 
 from ..i18n import t
 
+TIPS = {
+    "pending": "help.tip.pending",
+    "cleanup": "gui.cleanup_before",
+    "pdf": "help.tip.pdf",
+    "masking": "help.tip.masking",
+    "workers": "help.tip.workers",
+}
+
 TOPICS = {
     "home": ("help.home",),
     "downloads": ("help.downloads.start", "help.downloads.folder", "gui.start_scope_draft"),

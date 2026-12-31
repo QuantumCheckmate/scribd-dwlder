@@ -1,6 +1,10 @@
 """German translation catalog."""
 
 TRANSLATIONS = {
+    "help.tip.pending": "Erfasst alle wartenden Einträge. Links im Eingabefeld bleiben stehen.",
+    "help.tip.pdf": "Seitenbereiche und Reihenfolge vor dem Start ausstehender Downloads prüfen.",
+    "help.tip.masking": "Gängige Links und Pfade werden maskiert. Den kopierten Text vor dem Teilen prüfen.",
+    "help.tip.workers": "Leistungseinstellungen gelten für den nächsten Durchlauf.",
     "help.hide": "Hilfe ausblenden",
     "help.transfer.title": "Warteschlange übertragen",
     "help.f1": "F1 öffnet die Hilfe zum fokussierten Bedienelement oder Bereich. In einem Prüfdialog erscheint die Hilfe im selben Fenster.",
